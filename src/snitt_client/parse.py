@@ -27,6 +27,11 @@ _LINK_TITLE_BY_HOST = {
     "www.myanimelist.net": "MyAnimeList",
     "crunchyroll.com": "Crunchyroll",
     "www.crunchyroll.com": "Crunchyroll",
+    "imdb.com": "IMDb",
+    "www.imdb.com": "IMDb",
+    "en.wikipedia.org": "Wikipedia",
+    "wikipedia.org": "Wikipedia",
+    "www.wikipedia.org": "Wikipedia",
 }
 _BOOK_ID_RE = re.compile(r"bookmarkable_id=(\d+).*bookmarkable_type=Book|bookmarkable_type=Book.*bookmarkable_id=(\d+)")
 _RATER_RE = re.compile(
@@ -336,27 +341,34 @@ def parse_link_confirm_form(html: str) -> dict[str, str] | None:
     """Parse the Mentés confirm form returned by POST ``…/linkek/add``.
 
     Live Snitt flow (2026-11): ``linkek/add`` often responds with ``#new_link``
-    posting to ``/filmek/<slug>/linkek`` and requiring ``link[title]``.
+    posting to ``/filmek/<slug>/linkek`` and requiring ``link[title]``. The
+    prefilled title may be scraped from the target page; callers must overwrite
+    it with the user-preferred title before POST.
 
     :param str html: Response body from the first add POST.
     :rtype: dict[str, str] | None
     :returns: ``action``, ``link[link]``, ``link[title]`` when a confirm form is present.
     """
     soup = BeautifulSoup(html, "html.parser")
-    form = soup.select_one("form#new_link") or soup.select_one("form.new_link")
+    form = (
+        soup.select_one("form#new_link")
+        or soup.select_one("form.new_link")
+        or soup.select_one("form.add_link")
+        or soup.select_one("form[action*='/linkek']")
+    )
     if form is None:
+        return None
+    title_input = form.select_one("input#link_title, input[name='link[title]']")
+    if title_input is None:
         return None
     action = (form.get("action") or "").strip()
     if not action:
         return None
     link_input = form.select_one("input#link_link, input[name='link[link]']")
-    title_input = form.select_one("input#link_title, input[name='link[title]']")
     if link_input is None:
         return None
     link_value = (link_input.get("value") or "").strip()
-    title_value = ""
-    if title_input is not None:
-        title_value = (title_input.get("value") or "").strip()
+    title_value = (title_input.get("value") or "").strip()
     if not link_value:
         return None
     if not title_value:
@@ -365,6 +377,44 @@ def parse_link_confirm_form(html: str) -> dict[str, str] | None:
         "action": action,
         "link[link]": link_value,
         "link[title]": title_value,
+        "commit": "Mentés",
+        "utf8": "✓",
+    }
+
+
+def parse_link_edit_form(html: str) -> dict[str, str] | None:
+    """Parse GET ``/linkek/<id>/szerkesztes`` edit form when the viewer may edit.
+
+    Verified (2026-12, own link): ``form.edit_link#edit_link_<id>`` posts to
+    ``/linkek/<id>`` with ``_method=patch``, ``link[link]``, ``link[title]``,
+    ``commit=Mentés``. Other users' szerkesztes pages have no ``edit_link`` form.
+
+    :param str html: Edit-page HTML.
+    :rtype: dict[str, str] | None
+    :returns: action/fields when editable; ``None`` when not allowed / missing.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    form = soup.select_one("form.edit_link") or soup.select_one("form[id^='edit_link_']")
+    if form is None:
+        return None
+    action = (form.get("action") or "").strip()
+    if not action:
+        return None
+    link_input = form.select_one("input#link_link, input[name='link[link]']")
+    title_input = form.select_one("input#link_title, input[name='link[title]']")
+    if link_input is None or title_input is None:
+        return None
+    link_value = (link_input.get("value") or "").strip()
+    title_value = (title_input.get("value") or "").strip()
+    if not link_value:
+        return None
+    method_input = form.select_one("input[name='_method']")
+    method_value = (method_input.get("value") if method_input is not None else None) or "patch"
+    return {
+        "action": action,
+        "link[link]": link_value,
+        "link[title]": title_value,
+        "_method": method_value,
         "commit": "Mentés",
         "utf8": "✓",
     }

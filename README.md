@@ -96,7 +96,7 @@ Then use `docs/cursor-mcp.json.example` in `~/.cursor/mcp.json` (or project `.cu
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "29"
+        "SNITT_MCP_CATALOG_REV": "30"
       }
     },
     "snitt-sheets": {
@@ -128,7 +128,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When **new tools** are added, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `29` for SN-29 list descriptions) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When **new tools** are added, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `30` for link title update tools) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ### Tool names
 
@@ -149,7 +149,9 @@ When **new tools** are added, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG
 | `snitt_list_links` | GET `/filmek/<slug>/linkek` list |
 | `snitt_list_streaming` | szerkesztés Streaming catalog + sheet |
 | `snitt_plan_add_link` | dry-run POST `…/linkek/add` |
-| `snitt_apply_link` | gated POST (`allow_save=true`) |
+| `snitt_apply_link` | gated POST; Mentés title = user/host default (not scrape) |
+| `snitt_plan_update_link` | dry-run PATCH `/linkek/<id>` (own links only) |
+| `snitt_apply_update_link` | gated PATCH title/url (`allow_save=true`) |
 | `snitt_plan_add_streaming` | dry-run POST `…/streaming?service=<id>` |
 | `snitt_apply_streaming` | gated POST (`allow_save=true`) |
 | `snitt_verify_sheet` | re-fetch; optional `expected_tag` |

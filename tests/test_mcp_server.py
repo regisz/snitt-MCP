@@ -83,6 +83,7 @@ def test_apply_tools_refuse_without_allow_save() -> None:
         ("snitt_apply_genre", {"slug": "nyarido-szamitas", "name": "thriller"}),
         ("snitt_apply_description", {"slug": "nyarido-szamitas", "text": "példa"}),
         ("snitt_apply_link", {"slug": "nyarido-szamitas", "url": "https://example.com/x"}),
+        ("snitt_apply_update_link", {"link_id": 1, "title": "Wikipedia"}),
         ("snitt_apply_streaming", {"slug": "nyarido-szamitas", "service_name": "Netflix"}),
         ("snitt_apply_mark_watched", {"slug": "nyarido-szamitas"}),
         ("snitt_apply_favorite", {"slug": "nyarido-szamitas", "want_favorite": True}),

@@ -23,6 +23,7 @@ from snitt_client.models import (
     FavoritePlan,
     LinkEntry,
     LinkPlan,
+    LinkUpdatePlan,
     RatingEntry,
     RatingPlan,
     ReviewPlan,
@@ -43,6 +44,7 @@ from snitt_client.parse import (
     extract_leirasok_ids,
     parse_leirasok_list_html,
     parse_link_confirm_form,
+    parse_link_edit_form,
     parse_linkek_list_html,
     parse_sheet_html,
     parse_streaming_edit_html,
@@ -390,11 +392,13 @@ class SnittClient:
             raise SnittClientError("Link URL must start with http:// or https://.")
         existing = self.list_links(slug)
         already = any(entry.url.rstrip("/") == cleaned.rstrip("/") for entry in existing)
+        explicit = bool((title or "").strip())
         resolved_title = (title or "").strip() or default_link_title(cleaned)
         notes = [
             "Verified GET /filmek/<slug>/linkek/uj → POST /filmek/<slug>/linkek/add.",
             "Fields (step 1): utf8, link[link], commit=Hozzáad (data-remote).",
             "Often followed by Mentés confirm: POST /filmek/<slug>/linkek with link[title].",
+            "Mentés link[title] always uses the plan title (user title or host default), never Snitt's scraped page title.",
             "Súgó: only lawful sources; illegal torrent/download links are not tolerated.",
         ]
         if already:
@@ -412,6 +416,7 @@ class SnittClient:
             },
             url=cleaned,
             already_present=already,
+            title_explicit=explicit,
             notes=tuple(notes),
         )
 
@@ -871,11 +876,122 @@ class SnittClient:
             verify_details=details,
         )
 
+    def plan_update_link(self, link_id: int, title: str, *, url: str | None = None) -> LinkUpdatePlan:
+        """Build a dry-run plan to PATCH an existing link title (own links only).
+
+        Verified UI: gear → ``GET /linkek/<id>/szerkesztes`` → ``form.edit_link``
+        posts ``PATCH /linkek/<id>`` with ``link[link]``, ``link[title]``,
+        ``commit=Mentés``. Other users' links have no edit form (not editable).
+
+        :param int link_id: Snitt link id.
+        :param str title: New display title.
+        :param str | None url: Optional URL override; default keeps current.
+        :rtype: LinkUpdatePlan
+        """
+        cleaned_title = (title or "").strip()
+        if not cleaned_title:
+            raise SnittClientError("Link title is empty.")
+        response = self._client.get(f"/linkek/{link_id}/szerkesztes")
+        response.raise_for_status()
+        form = parse_link_edit_form(response.text)
+        notes = [
+            "Verified GET /linkek/<id>/szerkesztes → PATCH /linkek/<id> (_method=patch).",
+            "Only links you added are editable (edit_link form missing otherwise).",
+        ]
+        if form is None:
+            notes.append("No edit_link form — refusing (not owner / not editable).")
+            return LinkUpdatePlan(
+                kind="link_update",
+                link_id=link_id,
+                method="POST",
+                path=f"/linkek/{link_id}",
+                fields={},
+                url=(url or "").strip(),
+                current_title=None,
+                title=cleaned_title,
+                editable=False,
+                notes=tuple(notes),
+            )
+        current_url = form["link[link]"]
+        resolved_url = (url or "").strip() or current_url
+        if not (resolved_url.startswith("http://") or resolved_url.startswith("https://")):
+            raise SnittClientError("Link URL must start with http:// or https://.")
+        return LinkUpdatePlan(
+            kind="link_update",
+            link_id=link_id,
+            method="POST",
+            path=form["action"] or f"/linkek/{link_id}",
+            fields={
+                "utf8": form.get("utf8", "✓"),
+                "_method": form.get("_method", "patch"),
+                "link[link]": resolved_url,
+                "link[title]": cleaned_title,
+                "commit": form.get("commit", "Mentés"),
+            },
+            url=resolved_url,
+            current_title=form.get("link[title]") or None,
+            title=cleaned_title,
+            editable=True,
+            notes=tuple(notes),
+        )
+
+    def save_update_link(
+        self, plan: LinkUpdatePlan, *, allow_save: bool, sheet: SheetSnapshot | None = None
+    ) -> SaveResult:
+        """PATCH a link update plan only when allow_save is True.
+
+        :param LinkUpdatePlan plan: Dry-run update plan.
+        :param bool allow_save: Explicit write gate.
+        :param SheetSnapshot | None sheet: Optional sheet for CSRF (fetched if needed).
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing save: pass allow_save=True only with explicit permission.")
+        if not plan.editable or not plan.fields:
+            raise SnittClientError(
+                f"Refusing save: link {plan.link_id} is not editable (only own added links)."
+            )
+        if sheet is not None and sheet.csrf_token:
+            csrf_token = sheet.csrf_token
+        else:
+            # edit page also carries csrf-token meta
+            edit_html = self._client.get(f"/linkek/{plan.link_id}/szerkesztes").text
+            csrf_token = parse_sheet_html(edit_html, slug="link-edit").csrf_token
+        if not csrf_token:
+            raise SnittClientError("Missing csrf-token meta; cannot PATCH link.")
+        response = self._client.post(
+            plan.path,
+            data=plan.fields,
+            headers=self._write_headers(csrf_token),
+        )
+        body = response.text
+        verified = None
+        details: dict[str, Any] = {"link_id": plan.link_id, "title": plan.title}
+        if response.status_code == 200:
+            # re-fetch edit form or list is slug-dependent; verify via edit page title
+            edit_after = self._client.get(f"/linkek/{plan.link_id}/szerkesztes")
+            form_after = parse_link_edit_form(edit_after.text) if edit_after.status_code == 200 else None
+            if form_after is not None:
+                verified = form_after.get("link[title]") == plan.title and form_after.get("link[link]") == plan.url
+                details["current_title_after"] = form_after.get("link[title]")
+            else:
+                verified = False
+                details["error"] = "edit form missing after save"
+        return SaveResult(
+            ok=response.status_code == 200 and bool(verified),
+            status_code=response.status_code,
+            response_content_type=response.headers.get("content-type"),
+            response_body=body[:4000],
+            verified=verified,
+            verify_details=details,
+        )
+
     def save_link(self, plan: LinkPlan, *, allow_save: bool, sheet: SheetSnapshot | None = None) -> SaveResult:
         """POST a link plan only when allow_save is True, then verify on linkek list.
 
         Step 1 posts ``…/linkek/add``. If Snitt returns the Mentés confirm form,
-        step 2 posts ``…/linkek`` with ``link[title]``.
+        step 2 posts ``…/linkek`` with ``link[title]`` set to the **plan title**
+        (explicit user title or host default) — never Snitt's scraped page title.
 
         :param LinkPlan plan: Dry-run link plan.
         :param bool allow_save: Explicit write gate.
@@ -889,6 +1005,7 @@ class SnittClient:
         snapshot = sheet or self.fetch_sheet(plan.slug)
         if not snapshot.csrf_token:
             raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        preferred_title = (plan.fields.get("link[title]") or "").strip() or default_link_title(plan.url)
         step1_fields = {
             "utf8": plan.fields.get("utf8", "✓"),
             "link[link]": plan.fields.get("link[link]", plan.url),
@@ -901,34 +1018,58 @@ class SnittClient:
         )
         body = response.text
         confirm = parse_link_confirm_form(body) if response.status_code == 200 else None
+        snitt_suggested = None
         if confirm is not None:
-            preferred_title = (plan.fields.get("link[title]") or "").strip()
-            if preferred_title:
-                confirm["link[title]"] = preferred_title
-            elif not confirm.get("link[title]"):
-                confirm["link[title]"] = default_link_title(plan.url)
+            snitt_suggested = (confirm.get("link[title]") or "").strip() or None
+            # always overwrite scraped Mentés title with the plan/user preference
             response = self._client.post(
                 confirm["action"],
                 data={
                     "utf8": confirm.get("utf8", "✓"),
                     "link[link]": confirm["link[link]"],
-                    "link[title]": confirm["link[title]"],
+                    "link[title]": preferred_title,
                     "commit": confirm.get("commit", "Mentés"),
                 },
                 headers=self._write_headers(snapshot.csrf_token),
             )
             body = response.text
         verified = None
-        details: dict[str, Any] = {}
+        details: dict[str, Any] = {
+            "preferred_title": preferred_title,
+            "title_explicit": plan.title_explicit,
+            "snitt_suggested_title": snitt_suggested,
+            "used_confirm_step": confirm is not None,
+        }
         if response.status_code == 200:
             after = self.list_links(plan.slug)
-            verified = any(entry.url.rstrip("/") == plan.url.rstrip("/") for entry in after)
-            details = {
-                "link_count": len(after),
-                "matching_ids": [entry.link_id for entry in after if entry.url.rstrip("/") == plan.url.rstrip("/")],
-                "links_nav_after": self.fetch_sheet(plan.slug).links_nav_text,
-                "used_confirm_step": confirm is not None,
-            }
+            matches = [entry for entry in after if entry.url.rstrip("/") == plan.url.rstrip("/")]
+            verified = bool(matches)
+            details["link_count"] = len(after)
+            details["matching_ids"] = [entry.link_id for entry in matches]
+            details["links_nav_after"] = self.fetch_sheet(plan.slug).links_nav_text
+            if matches and matches[0].title != preferred_title:
+                # safety net: own newly-added link still shows scraped title → PATCH
+                try:
+                    fix_plan = self.plan_update_link(matches[0].link_id, preferred_title, url=plan.url)
+                    if fix_plan.editable:
+                        fix = self.save_update_link(fix_plan, allow_save=True, sheet=snapshot)
+                        details["title_fix_applied"] = True
+                        details["title_fix_ok"] = fix.ok
+                        if fix.ok:
+                            after = self.list_links(plan.slug)
+                            matches = [entry for entry in after if entry.url.rstrip("/") == plan.url.rstrip("/")]
+                    else:
+                        details["title_fix_applied"] = False
+                        details["title_fix_error"] = "not editable"
+                except SnittClientError as exc:
+                    details["title_fix_applied"] = False
+                    details["title_fix_error"] = str(exc)
+            if matches:
+                details["title_after"] = matches[0].title
+                if plan.title_explicit:
+                    verified = matches[0].title == preferred_title
+                else:
+                    verified = True
         return SaveResult(
             ok=response.status_code == 200 and bool(verified),
             status_code=response.status_code,

@@ -32,6 +32,8 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_list_streaming",
     "snitt_plan_add_link",
     "snitt_apply_link",
+    "snitt_plan_update_link",
+    "snitt_apply_update_link",
     "snitt_plan_add_streaming",
     "snitt_apply_streaming",
     "snitt_verify_sheet",
@@ -290,7 +292,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_apply_link",
         description=(
             "POST a link only when allow_save=true, then verify on linkek list. "
-            "Handles Snitt Mentés confirm (link[title]). Default refuses writes."
+            "Mentés confirm always uses the provided title (or host default), never Snitt's scraped page title. "
+            "Default refuses writes."
         ),
     )
     def snitt_apply_link(
@@ -306,6 +309,45 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
             with factory() as client:
                 plan = client.plan_add_link(slug, url, title=title)
                 result = client.save_link(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_update_link",
+        description=(
+            "Dry-run plan to PATCH an existing link title via /linkek/<id>/szerkesztes. "
+            "Only links you added are editable (no edit form otherwise)."
+        ),
+    )
+    def snitt_plan_update_link(link_id: int, title: str, url: str | None = None) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_update_link(link_id, title, url=url)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_update_link",
+        description=(
+            "PATCH link title/url only when allow_save=true (own added links only). "
+            "Default refuses writes."
+        ),
+    )
+    def snitt_apply_update_link(
+        link_id: int, title: str, allow_save: bool = False, url: str | None = None
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_update_link first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_update_link(link_id, title, url=url)
+                result = client.save_update_link(plan, allow_save=True)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)

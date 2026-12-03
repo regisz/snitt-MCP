@@ -99,8 +99,19 @@ def build_parser() -> argparse.ArgumentParser:
     apply_link = sub.add_parser("apply-link", help="Save link (requires --allow-save)")
     apply_link.add_argument("--slug", required=True)
     apply_link.add_argument("--url", required=True)
-    apply_link.add_argument("--title", help="Optional Mentés-step display title")
+    apply_link.add_argument("--title", help="Mentés-step display title (preferred over Snitt scrape)")
     apply_link.add_argument("--allow-save", action="store_true")
+
+    plan_update_link = sub.add_parser("plan-update-link", help="Dry-run plan to PATCH own link title")
+    plan_update_link.add_argument("--link-id", type=int, required=True)
+    plan_update_link.add_argument("--title", required=True)
+    plan_update_link.add_argument("--url", help="Optional URL override (default: keep current)")
+
+    apply_update_link = sub.add_parser("apply-update-link", help="PATCH own link title (requires --allow-save)")
+    apply_update_link.add_argument("--link-id", type=int, required=True)
+    apply_update_link.add_argument("--title", required=True)
+    apply_update_link.add_argument("--url", help="Optional URL override (default: keep current)")
+    apply_update_link.add_argument("--allow-save", action="store_true")
 
     plan_streaming = sub.add_parser("plan-streaming", help="Dry-run plan for streaming service add")
     plan_streaming.add_argument("--slug", required=True)
@@ -289,6 +300,15 @@ def main(argv: list[str] | None = None) -> int:
                     return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
                 plan = client.plan_add_link(args.slug, args.url, title=args.title)
                 result = client.save_link(plan, allow_save=True)
+                return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
+            if args.command == "plan-update-link":
+                plan = client.plan_update_link(args.link_id, args.title, url=args.url)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-update-link":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_update_link(args.link_id, args.title, url=args.url)
+                result = client.save_update_link(plan, allow_save=True)
                 return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
             if args.command == "plan-streaming":
                 plan = client.plan_add_streaming(

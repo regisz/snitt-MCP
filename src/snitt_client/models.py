@@ -222,6 +222,7 @@ class LinkPlan:
     fields: dict[str, str]
     url: str
     already_present: bool
+    title_explicit: bool = False
     notes: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
@@ -237,6 +238,41 @@ class LinkPlan:
             "fields": dict(self.fields),
             "url": self.url,
             "already_present": self.already_present,
+            "title_explicit": self.title_explicit,
+            "notes": list(self.notes),
+        }
+
+
+@dataclass(frozen=True)
+class LinkUpdatePlan:
+    """Dry-run plan for PATCH /linkek/<id> (own links only)."""
+
+    kind: str
+    link_id: int
+    method: str
+    path: str
+    fields: dict[str, str]
+    url: str
+    current_title: str | None
+    title: str
+    editable: bool
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "link_id": self.link_id,
+            "method": self.method,
+            "path": self.path,
+            "fields": dict(self.fields),
+            "url": self.url,
+            "current_title": self.current_title,
+            "title": self.title,
+            "editable": self.editable,
             "notes": list(self.notes),
         }
 
