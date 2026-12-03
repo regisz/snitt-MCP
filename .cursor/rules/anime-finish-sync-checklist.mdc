@@ -1,0 +1,32 @@
+---
+description: Anime finish/rating/kedvenc sync checklist + kötelező önellenőrzés
+alwaysApply: true
+---
+
+# Anime finish / értékelés / kedvenc — sync + önellenőrzés
+
+Ha a felhasználó egy anime-t **befejez**, **értékel**, **kedvenc**el, vagy **véleményt** ad:
+
+## Célplatformok (amit érint)
+
+| Mező | Sheet | Snitt | MAL | AniList | AniDB | Crunchyroll |
+|------|-------|-------|-----|---------|-------|-------------|
+| Részek / Completed | igen | filmnézések | status+eps | status+progress | MYLIST | ep/series watched ha CR |
+| Pont / csillag | Értékelés + 10/5★ | `snitt_apply_set_rating` (1–10) | score | score | permanent VOTE | `crunchyroll_rate_series` a sheet **5 csillag** oszlopából (1–5) |
+| Kedvenc | `N x Igen` | favorite (bináris) | — | `toggle_favourite` ha még nincs | — | — |
+| Vélemény / review | Vélemény (spoilernél `{{…}}` nélkül) | review (`{{spoiler}}` OK) | **soha** | **soha** | **soha** | — |
+
+Snitt csillag és review **külön** művelet — review POST nem helyettesíti a `set_rating`-et.
+
+## Kötelező önellenőrzés (írások után)
+
+Minden finish/rating/kedvenc/vélemény sync **végén** olvasással ellenőrizd újra (ne csak a write válaszra hagyatkozz):
+
+1. **Sheet** — Értékelés, Kedvenc, Meddig, Megnézett részek, Vélemény
+2. **Snitt** — personal stars ≠ 0; kedvenc ha kell; review szöveg; watch span / részek
+3. **MAL** — status, score, num_episodes_watched
+4. **AniList** — status, score, progress; `isFavourite` ha kedvenc
+5. **AniDB** — mylist ep span; permanent vote érték
+6. **Crunchyroll** — series rating (`Ns`) a sheet 5★ szerint; watched szint ha CR-en nézte
+
+Hiányt pótolj azonnal, majd ismét ellenőrizd a javított mezőt.

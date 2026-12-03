@@ -1,0 +1,13 @@
+---
+description: Kedvenc jelölésnél Snitt + AniList szinkron
+alwaysApply: true
+---
+
+# Anime kedvenc
+
+Ha a felhasználó egy anime-nél **kedvenc**et mond (1× / 2× / 3×):
+
+1. **Snitt.hu** — favorite bekapcsolása (`snitt_apply_favorite`, `want_favorite=true`)
+2. **AniList** — `toggle_favourite` `kind=ANIME` a cím AniList media id-jére, ha még nincs kedvenc
+
+A Google Sheet `N x Igen` szintje csak a sheeten él; Snitt és AniList bináris.
