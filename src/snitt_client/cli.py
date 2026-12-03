@@ -80,6 +80,11 @@ def build_parser() -> argparse.ArgumentParser:
     apply_description.add_argument("--text-file")
     apply_description.add_argument("--allow-save", action="store_true")
 
+    list_descriptions = sub.add_parser(
+        "list-descriptions", help="List descriptions on /filmek/<slug>/leirasok"
+    )
+    list_descriptions.add_argument("--slug", required=True)
+
     list_links = sub.add_parser("list-links", help="List external links on /filmek/<slug>/linkek")
     list_links.add_argument("--slug", required=True)
 
@@ -259,6 +264,15 @@ def main(argv: list[str] | None = None) -> int:
                 plan = client.plan_add_description(args.slug, text)
                 result = client.save_description(plan, allow_save=True)
                 return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
+            if args.command == "list-descriptions":
+                descriptions = client.list_descriptions(args.slug)
+                return _print_json(
+                    {
+                        "ok": True,
+                        "count": len(descriptions),
+                        "descriptions": [entry.to_dict() for entry in descriptions],
+                    }
+                )
             if args.command == "list-links":
                 links = client.list_links(args.slug)
                 return _print_json({"ok": True, "count": len(links), "links": [entry.to_dict() for entry in links]})

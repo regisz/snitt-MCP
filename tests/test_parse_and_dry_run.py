@@ -10,7 +10,14 @@ import httpx
 import pytest
 
 from snitt_client.client import SnittClient, SnittClientError
-from snitt_client.parse import parse_linkek_list_html, parse_sheet_html, parse_streaming_edit_html
+from snitt_client.parse import (
+    description_list_contains_text,
+    extract_leirasok_ids,
+    parse_leirasok_list_html,
+    parse_linkek_list_html,
+    parse_sheet_html,
+    parse_streaming_edit_html,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -112,6 +119,36 @@ def test_list_open_tags_and_genres_use_q_param() -> None:
             client.list_genres("   ")
     assert ("/api/open_tags_with_names.json", "harc") in seen
     assert ("/api/genres_with_names.json", "a") in seen
+
+
+def test_parse_leirasok_list_fixture() -> None:
+    html = (FIXTURES / "leirasok_nyarido_fragment.html").read_text(encoding="utf-8")
+    entries = parse_leirasok_list_html(html)
+    assert [entry.description_id for entry in entries] == [55221, 82461]
+    assert entries[0].username == "Damien_Lambert"
+    assert entries[0].path == "/leirasok/55221"
+    assert entries[0].created_at == "2022-04-11T09:47:35+02:00"
+    assert entries[0].text.startswith("Szülei korai halála után")
+    assert entries[1].username == "balage"
+    assert entries[1].text.startswith("Davion tapasztalt sárkánylovag")
+    assert extract_leirasok_ids(html) == ["/leirasok/55221", "/leirasok/82461"]
+    assert description_list_contains_text(html, "Davion tapasztalt sárkánylovag") is True
+    empty = parse_leirasok_list_html((FIXTURES / "leirasok_empty_fragment.html").read_text(encoding="utf-8"))
+    assert empty == []
+
+
+def test_list_descriptions_client_uses_leirasok_path() -> None:
+    html = (FIXTURES / "leirasok_nyarido_fragment.html").read_text(encoding="utf-8")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/filmek/nyarido-szamitas/leirasok":
+            return httpx.Response(200, text=html)
+        return httpx.Response(404, text="missing")
+
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler)) as client:
+        entries = client.list_descriptions("nyarido-szamitas")
+        assert len(entries) == 2
+        assert entries[0].description_id == 55221
 
 
 def test_parse_linkek_and_streaming_edit_fixtures() -> None:

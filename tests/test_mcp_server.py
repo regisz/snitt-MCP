@@ -22,6 +22,7 @@ def _fixture_factory() -> SnittClient:
     open_tags = json.dumps([{"id": 42, "name": "politika"}])
     open_tags_harc = (FIXTURES / "open_tags_harc.json").read_text(encoding="utf-8")
     linkek = (FIXTURES / "linkek_nyarido_fragment.html").read_text(encoding="utf-8")
+    leirasok = (FIXTURES / "leirasok_nyarido_fragment.html").read_text(encoding="utf-8")
     szerkesztes = (FIXTURES / "szerkesztes_streaming_nyarido_fragment.html").read_text(encoding="utf-8")
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -30,6 +31,8 @@ def _fixture_factory() -> SnittClient:
             raise AssertionError(f"Unexpected live POST in MCP unit test: {path}")
         if path == "/filmek/nyarido-szamitas":
             return httpx.Response(200, text=html)
+        if path == "/filmek/nyarido-szamitas/leirasok":
+            return httpx.Response(200, text=leirasok)
         if path == "/filmek/nyarido-szamitas/linkek":
             return httpx.Response(200, text=linkek)
         if path == "/filmek/nyarido-szamitas/szerkesztes":
@@ -134,6 +137,11 @@ def test_list_tags_and_genres_via_mcp_tools() -> None:
 
 def test_list_and_plan_links_streaming_via_mcp() -> None:
     mcp = create_mcp(client_factory=_fixture_factory)
+    descriptions = _call(mcp, "snitt_list_descriptions", {"slug": "nyarido-szamitas"})
+    assert descriptions["ok"] is True
+    assert descriptions["count"] == 2
+    assert descriptions["descriptions"][0]["description_id"] == 55221
+    assert descriptions["descriptions"][1]["text"].startswith("Davion tapasztalt sárkánylovag")
     links = _call(mcp, "snitt_list_links", {"slug": "nyarido-szamitas"})
     assert links["ok"] is True
     assert links["count"] == 3

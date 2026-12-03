@@ -27,6 +27,7 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_apply_tag",
     "snitt_apply_genre",
     "snitt_apply_description",
+    "snitt_list_descriptions",
     "snitt_list_links",
     "snitt_list_streaming",
     "snitt_plan_add_link",
@@ -227,6 +228,22 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
                 plan = client.plan_add_description(slug, text)
                 result = client.save_description(plan, allow_save=True)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_list_descriptions",
+        description="List descriptions from GET /filmek/<slug>/leirasok (read-only HTML parse).",
+    )
+    def snitt_list_descriptions(slug: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                descriptions = client.list_descriptions(slug)
+                return {
+                    "ok": True,
+                    "count": len(descriptions),
+                    "descriptions": [entry.to_dict() for entry in descriptions],
+                }
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 

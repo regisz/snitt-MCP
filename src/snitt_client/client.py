@@ -18,6 +18,7 @@ from snitt_client.history_parse import (
 )
 from snitt_client.models import (
     DeletePlan,
+    DescriptionEntry,
     DescriptionPlan,
     FavoritePlan,
     LinkEntry,
@@ -40,6 +41,7 @@ from snitt_client.parse import (
     default_link_title,
     description_list_contains_text,
     extract_leirasok_ids,
+    parse_leirasok_list_html,
     parse_link_confirm_form,
     parse_linkek_list_html,
     parse_sheet_html,
@@ -319,6 +321,16 @@ class SnittClient:
                 "Verify via /filmek/<slug>/leirasok list and /leirasok/<id>.",
             ),
         )
+
+    def list_descriptions(self, slug: str) -> list[DescriptionEntry]:
+        """GET ``/filmek/<slug>/leirasok`` and parse description list entries.
+
+        :param str slug: Film slug.
+        :rtype: list[DescriptionEntry]
+        """
+        response = self._client.get(f"/filmek/{slug}/leirasok")
+        response.raise_for_status()
+        return parse_leirasok_list_html(response.text)
 
     def list_links(self, slug: str) -> list[LinkEntry]:
         """GET ``/filmek/<slug>/linkek`` and parse external link entries.

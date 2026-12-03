@@ -7,7 +7,15 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
-from snitt_client.models import EpisodeOption, LinkEntry, SheetSnapshot, StreamingRef, TagRef, WatchingFormSnapshot
+from snitt_client.models import (
+    DescriptionEntry,
+    EpisodeOption,
+    LinkEntry,
+    SheetSnapshot,
+    StreamingRef,
+    TagRef,
+    WatchingFormSnapshot,
+)
 
 BASE_URL = "https://snitt.hu"
 _LINK_TITLE_BY_HOST = {
@@ -33,6 +41,7 @@ _FAVORITE_ID_RE = re.compile(r"^/kedvenc-filmek/(\d+)$")
 _STREAMING_FILTER_RE = re.compile(r"/filmek/streaming\?streaming=(\d+)")
 _STREAMING_SERVICE_RE = re.compile(r"/filmek/[^/]+/streaming\?service=(\d+)")
 _LINK_ID_RE = re.compile(r"^link_(\d+)$")
+_DESCRIPTION_ID_RE = re.compile(r"^description_(\d+)$")
 
 
 def parse_sheet_html(html: str, slug: str, base_url: str = BASE_URL) -> SheetSnapshot:
@@ -198,7 +207,9 @@ def description_list_contains_text(html: str, needle: str) -> bool:
     :param str needle: Substring to look for.
     :rtype: bool
     """
-    return needle in html
+    if needle in html:
+        return True
+    return any(needle in entry.text for entry in parse_leirasok_list_html(html))
 
 
 def extract_leirasok_ids(html: str) -> list[str]:
@@ -207,7 +218,49 @@ def extract_leirasok_ids(html: str) -> list[str]:
     :param str html: HTML from GET /filmek/<slug>/leirasok.
     :rtype: list[str]
     """
+    parsed = [entry.path for entry in parse_leirasok_list_html(html)]
+    if parsed:
+        return sorted(set(parsed))
     return sorted(set(re.findall(r'href="(/leirasok/\d+)"', html)))
+
+
+def parse_leirasok_list_html(html: str) -> list[DescriptionEntry]:
+    """Parse GET ``/filmek/<slug>/leirasok`` list items (``div.item.description``).
+
+    Verified structure (live 2026-12): ``#description_<id>``, author
+    ``a.user_selector``, ``time.date[datetime]``, body in ``div.atom``.
+    No separate JSON list endpoint is mapped; pending vs approved is not a
+    reliable list-item field for non-editor HTML (editor ``Jóváhagyás`` control
+    is role UI, not status).
+
+    :param str html: Description list HTML.
+    :rtype: list[DescriptionEntry]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    entries: list[DescriptionEntry] = []
+    for item in soup.select("div.item.description"):
+        item_id = item.get("id") or ""
+        id_match = _DESCRIPTION_ID_RE.match(item_id)
+        if not id_match:
+            continue
+        description_id = int(id_match.group(1))
+        atom = item.select_one("div.atom")
+        text = atom.get_text(" ", strip=True) if atom is not None else ""
+        if not text:
+            continue
+        user = item.select_one("a.user_selector")
+        time_el = item.select_one("time.date")
+        created_at = time_el.get("datetime") if time_el is not None else None
+        entries.append(
+            DescriptionEntry(
+                description_id=description_id,
+                text=text,
+                path=f"/leirasok/{description_id}",
+                username=user.get_text(" ", strip=True) if user else None,
+                created_at=created_at,
+            )
+        )
+    return entries
 
 
 def _parse_sheet_streaming(soup: BeautifulSoup) -> list[StreamingRef]:

@@ -48,6 +48,7 @@ snitt plan-tag --slug grancrest-senki --name politika
 
 # dry-run description plan (no POST)
 snitt plan-description --slug dota-a-sarkany-vere --text "példa szöveg"
+snitt list-descriptions --slug nyarido-szamitas
 
 # streaming + links (GET / dry-run; no POST)
 snitt list-streaming --slug nyarido-szamitas
@@ -95,7 +96,7 @@ Then use `docs/cursor-mcp.json.example` in `~/.cursor/mcp.json` (or project `.cu
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "28"
+        "SNITT_MCP_CATALOG_REV": "29"
       }
     },
     "snitt-sheets": {
@@ -127,7 +128,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When **new tools** are added, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `28` for SN-28 streaming/links) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When **new tools** are added, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `29` for SN-29 list descriptions) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ### Tool names
 
@@ -144,6 +145,7 @@ When **new tools** are added, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG
 | `snitt_apply_tag` | gated POST (`allow_save=true`) |
 | `snitt_apply_genre` | gated POST (`allow_save=true`) |
 | `snitt_apply_description` | gated POST (`allow_save=true`) |
+| `snitt_list_descriptions` | GET `/filmek/<slug>/leirasok` list |
 | `snitt_list_links` | GET `/filmek/<slug>/linkek` list |
 | `snitt_list_streaming` | szerkesztés Streaming catalog + sheet |
 | `snitt_plan_add_link` | dry-run POST `…/linkek/add` |

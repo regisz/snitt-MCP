@@ -56,6 +56,24 @@ class LinkEntry:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class DescriptionEntry:
+    """One description from GET /filmek/<slug>/leirasok."""
+
+    description_id: int
+    text: str
+    path: str
+    username: str | None = None
+    created_at: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
 @dataclass
 class SheetSnapshot:
     """Parsed film sheet state from GET /filmek/<slug>."""
