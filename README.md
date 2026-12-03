@@ -96,7 +96,7 @@ Then use `docs/cursor-mcp.json.example` in `~/.cursor/mcp.json` (or project `.cu
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "29"
+        "SNITT_MCP_CATALOG_REV": "30"
       }
     },
     "snitt-sheets": {
@@ -128,7 +128,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When **new tools** are added, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `29` for SN-29 list descriptions) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When **new tools** or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `30` for readOnlyHint on list/fetch/resolve/verify) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ### Tool names
 
