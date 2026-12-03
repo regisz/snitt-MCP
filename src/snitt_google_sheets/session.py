@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials as UserCredentials
 from google.oauth2.service_account import Credentials as ServiceAccountCredentials
@@ -96,9 +97,13 @@ def load_oauth_credentials(
     if creds and creds.valid:
         return creds
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        _save_oauth_token(creds, token_file)
-        return creds
+        try:
+            creds.refresh(Request())
+            _save_oauth_token(creds, token_file)
+            return creds
+        except RefreshError:
+            # Revoked/expired refresh token — fall through to browser login when interactive.
+            creds = None
     if not interactive:
         return None
     if not secrets_file.is_file():
