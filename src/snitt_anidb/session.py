@@ -1,4 +1,4 @@
-"""Load AniDB UDP identity from ENV/config; password prefers process memory."""
+"""Load AniDB UDP identity from ENV/config; password resolution is separate."""
 
 from __future__ import annotations
 
@@ -17,8 +17,9 @@ DEFAULT_CONFIG_PATH = Path.home() / ".config" / "snitt" / "anidb.cfg"
 DEFAULT_PROTOVER = 3
 
 PASSWORD_REQUIRED_MSG = (
-    "AniDB password not set in process memory; call anidb_set_password first "
-    "(or set ANIDB_PASS as a temporary fallback — prefer omitting it from mcp.json / anidb.cfg)."
+    "AniDB password not available; call anidb_set_password, or store it via secret-tool "
+    "(service=snitt-anidb) / ~/.config/snitt/anidb.pass (mode 0600). "
+    "Legacy ANIDB_PASS / cfg pass is deprecated last-resort only — never put it in mcp.json."
 )
 
 
@@ -119,11 +120,11 @@ def load_credentials(
 
     Non-secret fields (user / client / clientver / protover) come from ENV or
     ``~/.config/snitt/anidb.cfg``. Password is optional by default so MCP can
-    inject it into process memory via ``anidb_set_password``. ``ANIDB_PASS`` /
-    cfg ``pass`` remain a temporary fallback — prefer omitting them from
-    ``mcp.json``.
+    inject it into process memory via ``anidb_set_password`` or resolve from
+    Secret Service / ``anidb.pass``. ``ANIDB_PASS`` / cfg ``pass`` remain a
+    **deprecated** last-resort fallback — omit them from ``mcp.json``.
 
-    ENV: ``ANIDB_USER``, ``ANIDB_PASS`` (optional), ``ANIDB_CLIENT``,
+    ENV: ``ANIDB_USER``, ``ANIDB_PASS`` (deprecated optional), ``ANIDB_CLIENT``,
     ``ANIDB_CLIENTVER``, optional ``ANIDB_PROTOVER``. File keys match.
     ENV overrides file keys.
 

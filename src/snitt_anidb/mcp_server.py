@@ -22,6 +22,8 @@ TOOL_NAMES: tuple[str, ...] = (
     "anidb_mylist_stats",
     "anidb_plan_mark_watched",
     "anidb_mark_watched",
+    "anidb_plan_set_watched_date",
+    "anidb_set_watched_date",
     "anidb_plan_vote",
     "anidb_vote",
     "anidb_reset_ban_latch",
@@ -48,10 +50,10 @@ def _error_payload(exc: Exception) -> dict[str, Any]:
 def create_mcp(client_factory: ClientFactory | None = None) -> FastMCP:
     """Create a FastMCP server for AniDB session / mylist tools.
 
-    Non-secret identity comes from ENV/local config. Website password is set
-    once via ``anidb_set_password`` into shared process memory (never disk;
-    tool result never echoes it). ``ANIDB_PASS`` remains an optional fallback.
-    Writes require ``allow_save=true``. Prefer plan_* dry-runs first.
+    Non-secret identity comes from ENV/local config. Website password order:
+    ``anidb_set_password`` (memory) → Secret Service / ``anidb.pass`` →
+    deprecated ``ANIDB_PASS``. Tool results never echo the password. Writes
+    require ``allow_save=true``. Prefer plan_* dry-runs first.
 
     :param ClientFactory | None client_factory: Optional factory for tests.
     :rtype: FastMCP
@@ -61,12 +63,15 @@ def create_mcp(client_factory: ClientFactory | None = None) -> FastMCP:
         name="snitt-anidb",
         instructions=(
             "AniDB UDP tools (paced client; IP ban risk if flooded). "
-            "Prefer anidb_session_status and dry-run anidb_plan_mark_watched / anidb_plan_vote first. "
-            "Before AUTH tools: call anidb_set_password once (password stays in MCP process "
-            "memory only; result is ok/ready — never echoed). Optional anidb_clear_credentials "
-            "clears password + session. "
-            "Identity: ANIDB_USER/CLIENT/CLIENTVER or ~/.config/snitt/anidb.cfg — omit ANIDB_PASS "
-            "from mcp.json. Writes require allow_save=true only with explicit permission. "
+            "Prefer anidb_session_status and dry-run anidb_plan_mark_watched / "
+            "anidb_plan_set_watched_date / anidb_plan_vote first. "
+            "Before AUTH tools: prefer anidb_set_password once (memory; ok/ready only), or "
+            "secret-tool service=snitt-anidb / ~/.config/snitt/anidb.pass (0600). "
+            "Optional anidb_clear_credentials clears memory password + session. "
+            "Identity: ANIDB_USER/CLIENT/CLIENTVER or ~/.config/snitt/anidb.cfg — never put "
+            "password in mcp.json. Writes require allow_save=true only with explicit permission. "
+            "Watched date: anidb_set_watched_date date-only YYYY-MM-DD or dd.mm.yyyy "
+            "(UDP MYLISTADD edit viewed=1&viewdate=unix @ 00:00 UTC; prefer lid). "
             "Permanent Vote is anidb_vote stars 1–10 (UDP VOTE type=1, value=stars*100). "
             "Client name must be registered with AniDB. "
             "On ban, tools stop until anidb_reset_ban_latch after the ban window."
@@ -191,6 +196,57 @@ def create_mcp(client_factory: ClientFactory | None = None) -> FastMCP:
                 state=state,
                 edit=edit,
                 lid=lid,
+            )
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="anidb_plan_set_watched_date",
+        description=(
+            "Dry-run MYLISTADD edit preview for watched date (no UDP). "
+            "Date-only YYYY-MM-DD or dd.mm.yyyy → viewdate unix @ 00:00 UTC. Prefer lid."
+        ),
+    )
+    def anidb_plan_set_watched_date(
+        watched_date: str,
+        lid: int | None = None,
+        aid: int | None = None,
+        epno: int | None = None,
+    ) -> dict[str, Any]:
+        try:
+            return factory().plan_set_watched_date(
+                watched_date=watched_date, lid=lid, aid=aid, epno=epno
+            )
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="anidb_set_watched_date",
+        description=(
+            "MYLISTADD edit viewed=1&viewdate only when allow_save=true. "
+            "Date-only (YYYY-MM-DD or dd.mm.yyyy); prefer lid. Default refuses writes."
+        ),
+    )
+    def anidb_set_watched_date(
+        watched_date: str,
+        allow_save: bool = False,
+        lid: int | None = None,
+        aid: int | None = None,
+        epno: int | None = None,
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use anidb_plan_set_watched_date first",
+            }
+        try:
+            return factory().set_watched_date(
+                watched_date=watched_date,
+                allow_save=True,
+                lid=lid,
+                aid=aid,
+                epno=epno,
             )
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)

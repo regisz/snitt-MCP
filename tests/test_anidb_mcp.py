@@ -5,11 +5,21 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from snitt_anidb.client import AniDBClient
 from snitt_anidb.mcp_server import TOOL_NAMES, create_mcp, list_tool_names
 from snitt_anidb.rate_limit import FloodRateLimiter
 from snitt_anidb.session import AniDBCredentials
 from snitt_anidb.transport import MockUdpTransport
+
+
+@pytest.fixture(autouse=True)
+def _no_external_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "snitt_anidb.client.resolve_stored_password",
+        lambda _username, pass_file=None: (None, None),
+    )
 
 
 def _creds() -> AniDBCredentials:
@@ -76,6 +86,42 @@ def test_plan_and_refuse_vote() -> None:
     assert refused["ok"] is False
     assert "allow_save" in refused["error"]
     assert transport.sent == []
+
+
+def test_plan_and_refuse_set_watched_date() -> None:
+    transport = MockUdpTransport()
+    mcp = create_mcp(client_factory=_factory(transport))
+    plan = _call(mcp, "anidb_plan_set_watched_date", {"watched_date": "2024-12-31", "lid": 99})
+    assert plan["ok"] is True
+    assert plan["dry_run"] is True
+    assert plan["params"]["viewdate"] == 1735603200
+    assert plan["params"]["viewed"] == 1
+    refused = _call(mcp, "anidb_set_watched_date", {"watched_date": "2024-12-31", "lid": 99})
+    assert refused["ok"] is False
+    assert "allow_save" in refused["error"]
+    assert transport.sent == []
+
+
+def test_set_watched_date_via_mcp() -> None:
+    transport = MockUdpTransport()
+    transport.queue("200 sess LOGIN ACCEPTED", "311 MYLIST ENTRY EDITED\n1")
+    limiter = FloodRateLimiter(sleeper=lambda _s: None)
+    client = AniDBClient(
+        credentials=_creds(),
+        transport=transport,
+        rate_limiter=limiter,
+        create_socket=False,
+    )
+    mcp = create_mcp(client_factory=lambda: client)
+    result = _call(
+        mcp,
+        "anidb_set_watched_date",
+        {"watched_date": "31.12.2024", "lid": 99, "allow_save": True},
+    )
+    assert result["ok"] is True
+    assert result["watched_date"] == "2024-12-31"
+    assert result["viewdate_unix"] == 1735603200
+    assert any(b"viewdate=1735603200" in payload for payload in transport.sent)
 
 
 def test_vote_via_mcp() -> None:

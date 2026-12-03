@@ -12,6 +12,15 @@ from snitt_anidb.session import AniDBAuthError, AniDBCredentials, load_credentia
 from snitt_anidb.transport import MockUdpTransport
 
 
+@pytest.fixture(autouse=True)
+def _no_external_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep offline client tests free of live secret-tool / pass-file side effects."""
+    monkeypatch.setattr(
+        "snitt_anidb.client.resolve_stored_password",
+        lambda _username, pass_file=None: (None, None),
+    )
+
+
 def _creds() -> AniDBCredentials:
     return AniDBCredentials(
         user="testuser",
@@ -192,6 +201,36 @@ def test_mark_watched_edits_when_already_in_mylist() -> None:
     assert result["ok"] is True
     assert result.get("edited_existing") is True
     assert sum(1 for payload in transport.sent if b"MYLISTADD" in payload) == 2
+
+
+def test_plan_and_gated_set_watched_date() -> None:
+    transport = MockUdpTransport()
+    transport.queue("200 sess LOGIN ACCEPTED", "311 MYLIST ENTRY EDITED\n1")
+    client = _client(transport)
+    plan = client.plan_set_watched_date(watched_date="2024-12-31", lid=99)
+    assert plan["dry_run"] is True
+    assert plan["params"] == {"lid": 99, "edit": 1, "viewed": 1, "viewdate": 1735603200}
+    assert plan["watched_date"] == "2024-12-31"
+    assert "state" not in plan["params"]
+    ui_plan = client.plan_set_watched_date(watched_date="31.12.2024", aid=42, epno=3)
+    assert ui_plan["watched_date"] == "2024-12-31"
+    assert ui_plan["params"]["viewdate"] == 1735603200
+    assert ui_plan["params"]["generic"] == 1
+    assert ui_plan["params"]["edit"] == 1
+    refused = client.set_watched_date(watched_date="2024-12-31", lid=99, allow_save=False)
+    assert refused["ok"] is False
+    assert "allow_save" in refused["error"]
+    assert len(transport.sent) == 0
+    done = client.set_watched_date(watched_date="2024-12-31", lid=99, allow_save=True)
+    assert done["ok"] is True
+    assert done["viewdate_unix"] == 1735603200
+    assert any(b"MYLISTADD" in payload and b"viewdate=1735603200" in payload for payload in transport.sent)
+    with pytest.raises(AniDBClientError):
+        client.plan_set_watched_date(watched_date="2024-12-31T18:00:00", lid=1)
+    with pytest.raises(AniDBClientError):
+        client.plan_set_watched_date(watched_date="2024-12-31")
+    with pytest.raises(AniDBClientError):
+        client.plan_set_watched_date(watched_date="not-a-date", lid=1)
 
 
 def test_ban_latch_on_504_and_blocks_until_reset() -> None:

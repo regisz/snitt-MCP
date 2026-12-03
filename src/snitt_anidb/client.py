@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import getpass
+import re
 import threading
+from datetime import date, datetime, timezone
 from typing import Any
 from urllib.parse import unquote
 
@@ -16,6 +18,7 @@ from snitt_anidb.protocol import (
     parse_reply,
 )
 from snitt_anidb.rate_limit import FloodRateLimiter
+from snitt_anidb.password import resolve_stored_password
 from snitt_anidb.session import (
     PASSWORD_REQUIRED_MSG,
     AniDBAuthError,
@@ -31,6 +34,10 @@ AUTH_OK = frozenset({200, 201})
 VOTE_TYPE_PERMANENT = 1
 VOTE_TYPE_TEMPORARY = 2
 VOTE_OK_CODES = frozenset({260, 261, 262})  # VOTED / VOTE FOUND / VOTE UPDATED
+# Date-only inputs mirroring AniDB mylist UI (Watched Yes + dd.mm.yyyy; no time field).
+_WATCHED_DATE_ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_WATCHED_DATE_UI = re.compile(r"^(\d{2})\.(\d{2})\.(\d{4})$")
+MYLISTADD_EDIT_OK = frozenset({210, 311})
 
 
 class AniDBClientError(RuntimeError):
@@ -45,9 +52,10 @@ class AniDBClient:
     """Paced AniDB UDP client with one shared session and a ban latch.
 
     Non-secret identity (user / client / clientver) comes from ENV/local config.
-    Website password prefers process memory (``set_password`` / ``prompt_password``);
-    ``ANIDB_PASS`` remains an optional temporary fallback. Live sockets are only
-    created when a transport is not injected — tests should inject
+    Website password order: process memory → Secret Service (``secret-tool`` /
+    ``kwallet-query``) → ``~/.config/snitt/anidb.pass`` → deprecated
+    ``ANIDB_PASS``/cfg → ``getpass`` when ``interactive=True``. Live sockets are
+    only created when a transport is not injected — tests should inject
     :class:`~snitt_anidb.transport.MockUdpTransport`.
 
     :param AniDBCredentials | None credentials: Optional explicit credentials.
@@ -78,6 +86,7 @@ class AniDBClient:
         self._lock = threading.RLock()
         self._session_key: str | None = None
         self._memory_password: str | None = None
+        self._password_source: str | None = None
         self._banned = False
         self._ban_reason: str | None = None
         self._last_reply: AniDBReply | None = None
@@ -132,12 +141,13 @@ class AniDBClient:
             self._ban_reason = None
             return {"ok": True, "banned": False, "message": "Ban latch cleared (local only)"}
 
-    def set_password(self, password: str) -> dict[str, Any]:
+    def set_password(self, password: str, *, source: str = "memory") -> dict[str, Any]:
         """Store the website password in process memory only (never disk/logs).
 
         Does not echo the password. Does not contact AniDB.
 
         :param str password: AniDB website password.
+        :param str source: Non-secret label for ``password_source`` status.
         :rtype: dict[str, Any]
         :raises AniDBAuthError: If password is empty.
         """
@@ -145,6 +155,7 @@ class AniDBClient:
             raise AniDBAuthError("Password must be a non-empty string")
         with self._lock:
             self._memory_password = password
+            self._password_source = source
             return {"ok": True, "ready": True}
 
     def prompt_password(self, prompt: str = "AniDB website password: ") -> dict[str, Any]:
@@ -155,7 +166,7 @@ class AniDBClient:
         :param str prompt: getpass prompt text.
         :rtype: dict[str, Any]
         """
-        return self.set_password(getpass.getpass(prompt))
+        return self.set_password(getpass.getpass(prompt), source="getpass")
 
     def clear_credentials(self) -> dict[str, Any]:
         """Clear in-memory password and session (local logout; best-effort UDP LOGOUT).
@@ -171,6 +182,7 @@ class AniDBClient:
                 except Exception:  # noqa: BLE001 — best-effort logout
                     pass
             self._memory_password = None
+            self._password_source = None
             self._session_key = None
             self._authed_user = None
             if self._credentials is not None and self._credentials.password:
@@ -192,10 +204,10 @@ class AniDBClient:
         creds_error: str | None = None
         if load_creds:
             try:
-                # status must not require password; show redacted identity + flags
+                # status must not unlock wallet; show redacted identity + flags
                 base = self._load_identity()
                 with self._lock:
-                    effective = self._effective_password(base)
+                    effective = self._effective_password(base, probe_external=False)
                 creds_info = base.with_password(effective or "").redacted()
             except AniDBAuthError as exc:
                 creds_error = str(exc)
@@ -208,6 +220,7 @@ class AniDBClient:
                 "banned": self._banned,
                 "ban_reason": self._ban_reason,
                 "password_in_memory": bool(self._memory_password),
+                "password_source": self._password_source,
                 "credentials": creds_info,
                 "credentials_error": creds_error,
                 "rate_limit": self._rate_limiter.status(),
@@ -426,6 +439,84 @@ class AniDBClient:
             "entry": map_fields(MYLIST_FIELDS, reply.fields) if reply.fields else None,
         }
 
+    def plan_set_watched_date(
+        self,
+        *,
+        watched_date: str,
+        lid: int | None = None,
+        aid: int | None = None,
+        epno: int | None = None,
+    ) -> dict[str, Any]:
+        """Build a MYLISTADD edit preview that sets ``viewdate`` (date-only; no UDP).
+
+        Uses verified UDP optional fields ``viewed`` + ``viewdate`` with ``edit=1``.
+        Prefer ``lid`` (less server load per wiki); otherwise ``aid`` + ``epno`` + ``generic=1``.
+
+        :param str watched_date: Date-only ``YYYY-MM-DD`` or AniDB UI ``dd.mm.yyyy``.
+        :param int | None lid: MyList id (preferred for edit).
+        :param int | None aid: Anime id when ``lid`` is omitted.
+        :param int | None epno: Episode number when ``lid`` is omitted.
+        :rtype: dict[str, Any]
+        """
+        iso_date, viewdate_unix, params = self._set_watched_date_params(
+            watched_date=watched_date, lid=lid, aid=aid, epno=epno
+        )
+        command = encode_command("MYLISTADD", {**params, "s": "<session>"})
+        return {
+            "ok": True,
+            "dry_run": True,
+            "command": "MYLISTADD",
+            "params": params,
+            "watched_date": iso_date,
+            "viewdate_unix": viewdate_unix,
+            "preview": command,
+            "note": (
+                "No UDP sent. Call set_watched_date with allow_save=True after explicit approval. "
+                "Date-only → viewdate at 00:00:00 UTC (AniDB UI has no time field)."
+            ),
+        }
+
+    def set_watched_date(
+        self,
+        *,
+        watched_date: str,
+        allow_save: bool = False,
+        lid: int | None = None,
+        aid: int | None = None,
+        epno: int | None = None,
+    ) -> dict[str, Any]:
+        """MYLISTADD edit ``viewdate``; refuses unless ``allow_save`` is True.
+
+        :param str watched_date: Date-only ``YYYY-MM-DD`` or ``dd.mm.yyyy``.
+        :param bool allow_save: Write gate (default False).
+        :param int | None lid: MyList id (preferred).
+        :param int | None aid: Anime id when ``lid`` is omitted.
+        :param int | None epno: Episode number when ``lid`` is omitted.
+        :rtype: dict[str, Any]
+        """
+        plan = self.plan_set_watched_date(
+            watched_date=watched_date, lid=lid, aid=aid, epno=epno
+        )
+        if not allow_save:
+            return {
+                "ok": False,
+                "error": "Refusing write without allow_save=True",
+                "dry_run_hint": "Use plan_set_watched_date / anidb_plan_set_watched_date first",
+                "plan": plan,
+            }
+        _iso, _unix, params = self._set_watched_date_params(
+            watched_date=watched_date, lid=lid, aid=aid, epno=epno
+        )
+        reply = self._command("MYLISTADD", params, require_auth=True)
+        return {
+            "ok": reply.code in MYLISTADD_EDIT_OK,
+            "reply": reply.to_dict(),
+            "plan": plan,
+            "watched_date": plan["watched_date"],
+            "viewdate_unix": plan["viewdate_unix"],
+            "entry": map_fields(MYLIST_FIELDS, reply.fields) if reply.fields else None,
+        }
+
     def plan_vote(
         self,
         *,
@@ -516,6 +607,64 @@ class AniDBClient:
         }
 
     @staticmethod
+    def _parse_watched_date(watched_date: str) -> tuple[str, int]:
+        """Parse date-only input to ISO date + unix ``viewdate`` (00:00:00 UTC).
+
+        Accepts ``YYYY-MM-DD`` or AniDB mylist UI ``dd.mm.yyyy``. Rejects time
+        components. UDP ``viewdate`` is int4 unix seconds (wiki).
+
+        :param str watched_date: Date-only string.
+        :rtype: tuple[str, int]
+        :raises AniDBClientError: On invalid or non-date-only input.
+        """
+        raw = (watched_date or "").strip()
+        if not raw:
+            raise AniDBClientError("watched_date is required (YYYY-MM-DD or dd.mm.yyyy)")
+        if "T" in raw or " " in raw or ":" in raw:
+            raise AniDBClientError("watched_date must be date-only (no time); AniDB UI has no time field")
+        match = _WATCHED_DATE_ISO.match(raw)
+        if match:
+            year, month, day = (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        else:
+            match = _WATCHED_DATE_UI.match(raw)
+            if not match:
+                raise AniDBClientError("watched_date must be YYYY-MM-DD or dd.mm.yyyy")
+            day, month, year = (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        try:
+            day_value = date(year, month, day)
+        except ValueError as exc:
+            raise AniDBClientError(f"invalid watched_date calendar day: {raw}") from exc
+        viewdate = int(datetime(day_value.year, day_value.month, day_value.day, tzinfo=timezone.utc).timestamp())
+        return day_value.isoformat(), viewdate
+
+    @classmethod
+    def _set_watched_date_params(
+        cls,
+        *,
+        watched_date: str,
+        lid: int | None,
+        aid: int | None,
+        epno: int | None,
+    ) -> tuple[str, int, dict[str, Any]]:
+        """Build MYLISTADD edit params for ``viewed=1`` + ``viewdate`` (wiki optional fields).
+
+        Prefer ``lid`` + ``edit=1``; else ``aid`` + ``generic=1`` + ``epno`` + ``edit=1``.
+        Omits ``state`` so an edit retains the existing state (wiki: unsupplied optionals unchanged).
+
+        :rtype: tuple[str, int, dict[str, Any]]
+        """
+        iso_date, viewdate = cls._parse_watched_date(watched_date)
+        if lid is not None:
+            return iso_date, viewdate, {"lid": lid, "edit": 1, "viewed": 1, "viewdate": viewdate}
+        if aid is None or epno is None:
+            raise AniDBClientError("set_watched_date requires lid, or both aid and epno")
+        return (
+            iso_date,
+            viewdate,
+            {"aid": aid, "generic": 1, "epno": epno, "edit": 1, "viewed": 1, "viewdate": viewdate},
+        )
+
+    @staticmethod
     def _mylistadd_params(
         *,
         aid: int,
@@ -543,22 +692,70 @@ class AniDBClient:
             params["edit"] = 1
         return params
 
+    def hydrate_password(self, *, allow_prompt: bool | None = None) -> dict[str, Any]:
+        """Resolve password into process memory without contacting AniDB.
+
+        Order: memory → ``secret-tool`` / ``kwallet-query`` → ``anidb.pass`` →
+        deprecated ``ANIDB_PASS``/cfg → ``getpass`` when allowed. Never echoes
+        the password; ``source`` is a non-secret label only.
+
+        :param bool | None allow_prompt: Override interactive getpass; default
+            follows ``self._interactive``.
+        :rtype: dict[str, Any]
+        """
+        prompt = self._interactive if allow_prompt is None else allow_prompt
+        base = self._load_identity()
+        with self._lock:
+            password = self._effective_password(base, probe_external=True)
+        if not password and prompt:
+            self.prompt_password()
+            with self._lock:
+                password = self._memory_password or ""
+        with self._lock:
+            return {
+                "ok": True,
+                "ready": bool(password),
+                "password_in_memory": bool(self._memory_password),
+                "password_source": self._password_source,
+            }
+
     def _load_identity(self) -> AniDBCredentials:
         if self._credentials is not None:
             return self._credentials
         return load_credentials(require_password=False)
 
-    def _effective_password(self, base: AniDBCredentials) -> str:
+    def _effective_password(self, base: AniDBCredentials, *, probe_external: bool = True) -> str:
+        """Return password using the documented priority chain (never logs it).
+
+        :param AniDBCredentials base: Identity (may carry deprecated legacy password).
+        :param bool probe_external: When True, try wallet/file and cache into memory.
+        :rtype: str
+        """
         if self._memory_password:
+            if not self._password_source:
+                self._password_source = "memory"
             return self._memory_password
-        return base.password or ""
+        if probe_external:
+            stored, source = resolve_stored_password(base.user)
+            if stored:
+                self._memory_password = stored
+                self._password_source = source
+                return stored
+        if base.password:
+            # Deprecated last-resort: ANIDB_PASS / cfg pass — still never logged.
+            self._memory_password = base.password
+            self._password_source = "legacy-env-or-cfg"
+            return base.password
+        return ""
 
     def _get_credentials(self) -> AniDBCredentials:
         base = self._load_identity()
-        password = self._effective_password(base)
+        with self._lock:
+            password = self._effective_password(base, probe_external=True)
         if not password and self._interactive:
             self.prompt_password()
-            password = self._memory_password or ""
+            with self._lock:
+                password = self._memory_password or ""
         if not password:
             raise AniDBAuthError(PASSWORD_REQUIRED_MSG)
         return base.with_password(password)

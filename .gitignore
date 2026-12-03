@@ -16,6 +16,8 @@ mcp.json
 client_secret*.json
 service_account*.json
 *.pem
+*.pass
+anidb.pass
 
 # Local session / config (no tracked *.cfg in repo)
 *.cfg

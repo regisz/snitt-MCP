@@ -20,8 +20,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argument_parser(
         prog="snitt-anidb",
         description=(
-            "AniDB helpers. Password is prompted via getpass into process memory "
-            "(not written to disk). Prefer omitting ANIDB_PASS from env/mcp.json."
+            "AniDB helpers. Password: memory → secret-tool/KWallet → anidb.pass → "
+            "getpass (interactive). Prefer omitting ANIDB_PASS from env/mcp.json."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -35,25 +35,20 @@ def _print_json(payload: dict[str, Any]) -> None:
 
 
 def run_session_status(client: AniDBClient) -> int:
-    """Ensure password (getpass if missing) then print redacted session status.
+    """Hydrate password (wallet/file/legacy, else getpass) then print status.
 
     :param AniDBClient client: Interactive client.
     :rtype: int
     """
-    status = client.session_status()
-    if not status.get("password_in_memory"):
-        creds = status.get("credentials") or {}
-        if not creds.get("password_set"):
-            try:
-                client.prompt_password()
-            except (EOFError, KeyboardInterrupt) as exc:
-                _print_json({"ok": False, "error": f"Password prompt cancelled: {exc}"})
-                return 1
-            except AniDBAuthError as exc:
-                _print_json({"ok": False, "error": str(exc), "error_type": type(exc).__name__})
-                return 1
-            status = client.session_status()
-    _print_json(status)
+    try:
+        client.hydrate_password(allow_prompt=True)
+    except (EOFError, KeyboardInterrupt) as exc:
+        _print_json({"ok": False, "error": f"Password prompt cancelled: {exc}"})
+        return 1
+    except AniDBAuthError as exc:
+        _print_json({"ok": False, "error": str(exc), "error_type": type(exc).__name__})
+        return 1
+    _print_json(client.session_status())
     return 0
 
 

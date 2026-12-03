@@ -24,29 +24,50 @@ UDP `AUTH` needs a **registered** `client` / `clientver`:
 
 Website password is used for AUTH. Profile “API password” is only for optional ENCRYPT — unused here.
 
-## Credentials (password in process memory)
+## Credentials (password sources)
 
-**Prefer: do not put the website password in `mcp.json` or `anidb.cfg`.**
+**Never put the website password in `mcp.json` or git.** Prefer wallet or a local `0600` file over env/cfg.
 
-Non-secret identity (ENV or file):
+Non-secret identity (ENV or `~/.config/snitt/anidb.cfg`):
 
 - `ANIDB_USER`
 - `ANIDB_CLIENT` — registered client name
 - `ANIDB_CLIENTVER` — integer
 - `ANIDB_PROTOVER` — optional, default `3`
-- `ANIDB_CONFIG_FILE` — optional path override
+- `ANIDB_CONFIG_FILE` — optional identity-config path override
+- `ANIDB_PASS_FILE` — optional override for the password file (default `~/.config/snitt/anidb.pass`)
 
-Password:
+### Password resolution order (AUTH / hydrate)
 
-1. **MCP (preferred):** call tool `anidb_set_password` once per MCP process. Stored only on the shared `AniDBClient` in memory. Tool result is `{ok, ready}` only — never echoes the password. Never written to disk. Never logged by the client.
-2. **CLI:** `snitt-anidb session-status` (or any `AniDBClient(interactive=True)`) prompts once with `getpass.getpass` into memory for that process.
-3. **Optional fallback:** `ANIDB_PASS` / cfg `pass` still works if present, but **omit it from `mcp.json`**.
+1. **Process memory** — MCP tool `anidb_set_password` (result `{ok, ready}` only; never echoed/logged) or a previous resolve in this process.
+2. **Secret Service / KWallet** — `secret-tool` first (libsecret), then optional `kwallet-query` fallback.
+3. **Local file** — `~/.config/snitt/anidb.pass` (plain text, **mode `0600`** required; rejected if group/other bits are set). Not the identity `anidb.cfg`.
+4. **`getpass`** — interactive CLI only (`AniDBClient(interactive=True)` / `snitt-anidb session-status`).
+5. **Deprecated last resort:** `ANIDB_PASS` or cfg `pass`/`password` — still read, but do not use for new setups.
 
-Clear with `anidb_clear_credentials` (clears memory password + session; best-effort UDP `LOGOUT`).
+Clear memory + session with `anidb_clear_credentials` (best-effort UDP `LOGOUT`). Restarting the MCP process clears memory; wallet/file still apply on the next AUTH.
 
-If AUTH tools run without a password, they fail with: *call anidb_set_password first*.
+If nothing is available (non-interactive), AUTH fails with a message that points at `anidb_set_password` / `secret-tool` / `anidb.pass`.
 
-Or file `~/.config/snitt/anidb.cfg` (no password):
+### Store with `secret-tool` (recommended on KDE/Manjaro)
+
+```bash
+# prompts once; stores in the desktop keyring (Secret Service → often KWallet)
+secret-tool store --label='AniDB (snitt)' service snitt-anidb username YOUR_USER
+```
+
+Lookup attributes used by the client: `service=snitt-anidb`, `username=<ANIDB_USER>`.
+
+Optional native KWallet entry if Secret Service is empty: wallet `kdewallet`, folder `Passwords`, entry `snitt-anidb/<username>` (`kwallet-query`).
+
+### Local password file
+
+```bash
+install -m 600 /dev/null ~/.config/snitt/anidb.pass
+# put the website password alone on one line (no quotes); never commit this file
+```
+
+Identity cfg (no password):
 
 ```ini
 # ~/.config/snitt/anidb.cfg
@@ -54,7 +75,7 @@ user=YOUR_USER
 client=snittanidb
 clientver=1
 # protover=3
-# pass=  # prefer omit — use anidb_set_password / getpass instead
+# pass=  # deprecated — prefer secret-tool / anidb.pass / anidb_set_password
 ```
 
 ## Flood rules / ban latch
@@ -80,7 +101,7 @@ Entry points: `snitt-anidb-mcp` (stdio MCP), `snitt-anidb` (CLI helpers).
 
 ## Cursor `mcp.json` snippet
 
-Omit `ANIDB_PASS` — set the password in chat via `anidb_set_password` after the server starts:
+Never put `ANIDB_PASS` in `mcp.json`. Prefer wallet/`anidb.pass`, or call `anidb_set_password` after the server starts:
 
 ```json
 "snitt-anidb": {
@@ -99,12 +120,11 @@ Or omit `env` and use `~/.config/snitt/anidb.cfg` (still omit `pass`).
 ### How Balázs uses it in Cursor chat
 
 1. Ensure `mcp.json` has user/client/clientver only (no password).
-2. Reload MCP / restart the `snitt-anidb` server.
-3. In chat: ask the agent to call `anidb_set_password` with the website password (or invoke the tool yourself). Expect `{ "ok": true, "ready": true }` — password must not appear in the tool result.
-4. Then use `anidb_session_status` / lookup / mylist tools as usual (session stays in that MCP process).
-5. Optional: `anidb_clear_credentials` when done (clears memory password + session).
-
-Restarting the MCP server clears memory; set the password again.
+2. One-time: `secret-tool store … service snitt-anidb username …` **or** `~/.config/snitt/anidb.pass` mode `0600` **or** plan to call `anidb_set_password` each MCP restart.
+3. Reload MCP / restart the `snitt-anidb` server.
+4. If using memory-only: ask the agent to call `anidb_set_password` (expect `{ "ok": true, "ready": true }` — password must not appear in the result). Wallet/file hydrate automatically on AUTH.
+5. Then use `anidb_session_status` / lookup / mylist tools (session stays in that MCP process).
+6. Optional: `anidb_clear_credentials` clears memory password + session (does not delete wallet/file).
 
 ## MCP tools
 
@@ -118,9 +138,22 @@ Restarting the MCP server clears memory; set the password again.
 | `anidb_mylist_stats` | `MYLISTSTATS` |
 | `anidb_plan_mark_watched` | Dry-run `MYLISTADD` preview |
 | `anidb_mark_watched` | Gated write (`allow_save=true`) |
+| `anidb_plan_set_watched_date` | Dry-run `MYLISTADD` edit preview for watched date |
+| `anidb_set_watched_date` | Gated `MYLISTADD` edit (`allow_save=true`) |
 | `anidb_plan_vote` | Dry-run `VOTE` preview (UI 1–10 → `value=stars*100`; default permanent) |
 | `anidb_vote` | Gated `VOTE` (`allow_save=true`; `temporary=true` for Temporary Vote) |
 | `anidb_reset_ban_latch` | Clear local ban latch |
+
+### Watched date (`viewdate`)
+
+AniDB mylist UI: **Watched Yes** + date field only (`dd.mm.yyyy` hint; no time). UDP (wiki `MYLISTADD` optional params):
+
+- `edit=1`
+- `viewed=1` (required so `viewdate` is not disregarded)
+- `viewdate={int4}` — unix seconds
+- Prefer `lid=…&edit=1` (less server load); else `aid` + `generic=1` + `epno`
+
+Tool input is **date-only**: `YYYY-MM-DD` or UI `dd.mm.yyyy`. Mapped to `viewdate` at **00:00:00 UTC** (no time component). `state` / other optionals are omitted on edit so existing values stay (wiki: unsupplied optionals unchanged).
 
 Permanent Vote maps to UDP `VOTE type=1&id={aid}&value={stars*100}`. AniDB rejects permanent votes until finished airing (`363 PERMVOTE NOT ALLOWED`); use Temporary Vote in that case.
 
