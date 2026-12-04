@@ -631,3 +631,79 @@ class RatingEntry:
             "community_average_percent": self.community_average_percent,
             "notes": list(self.notes),
         }
+
+
+@dataclass(frozen=True)
+class EpisodeEntry:
+    """One row from GET ``/filmek/<slug>/epizodok``."""
+
+    episode_id: int
+    episode_number: int | None
+    english_title: str | None
+    original_title: str | None
+    original_air_date: str | None
+    edit_path: str
+    detail_path: str
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class EpisodeFormSnapshot:
+    """Parsed GET ``/epizodok/<id>/szerkesztes`` edit modal (field set varies)."""
+
+    episode_id: int
+    action: str
+    fields: dict[str, str]
+    editable_keys: tuple[str, ...]
+    hibajavitas_keys: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "episode_id": self.episode_id,
+            "action": self.action,
+            "fields": dict(self.fields),
+            "editable_keys": list(self.editable_keys),
+            "hibajavitas_keys": list(self.hibajavitas_keys),
+        }
+
+
+@dataclass(frozen=True)
+class EpisodeUpdatePlan:
+    """Dry-run plan for POST ``/epizodok/<id>/setup`` (``_method=patch``)."""
+
+    kind: str
+    episode_id: int
+    method: str
+    path: str
+    fields: dict[str, str]
+    requested: dict[str, str | None]
+    skipped_keys: tuple[str, ...]
+    editable: bool
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "episode_id": self.episode_id,
+            "method": self.method,
+            "path": self.path,
+            "fields": dict(self.fields),
+            "requested": dict(self.requested),
+            "skipped_keys": list(self.skipped_keys),
+            "editable": self.editable,
+            "notes": list(self.notes),
+        }

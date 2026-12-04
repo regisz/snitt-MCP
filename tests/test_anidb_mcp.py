@@ -162,6 +162,26 @@ def test_lookup_via_mcp() -> None:
     assert result["anime"]["romaji"] == "Title"
 
 
+def test_lookup_episode_tool() -> None:
+    transport = MockUdpTransport()
+    transport.queue(
+        "200 sess LOGIN ACCEPTED",
+        "240 EPISODE\n7|1|24|0|0|2|EN|RO|JP|20240101|1",
+    )
+    limiter = FloodRateLimiter(sleeper=lambda _s: None)
+    client = AniDBClient(
+        credentials=_creds(),
+        transport=transport,
+        rate_limiter=limiter,
+        create_socket=False,
+    )
+    mcp = create_mcp(client_factory=lambda: client)
+    result = _call(mcp, "anidb_lookup_episode", {"eid": 7})
+    assert result["ok"] is True
+    assert result["snitt_fields"]["english_title"] == "EN"
+    assert result["snitt_fields"]["original_air_date"] == "2024-01-01"
+
+
 def test_reset_ban_latch_tool() -> None:
     transport = MockUdpTransport()
     transport.queue("504 CLIENT BANNED - x")

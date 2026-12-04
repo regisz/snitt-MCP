@@ -16,10 +16,14 @@ from snitt_client.history_parse import (
     parse_ertekelesek_list_html,
     parse_filmnezesek_list_html,
 )
+from snitt_client.episode_titles import air_date_to_form_fields, form_fields_to_air_date
 from snitt_client.models import (
     DeletePlan,
     DescriptionEntry,
     DescriptionPlan,
+    EpisodeEntry,
+    EpisodeFormSnapshot,
+    EpisodeUpdatePlan,
     FavoritePlan,
     LinkEntry,
     LinkPlan,
@@ -42,6 +46,8 @@ from snitt_client.parse import (
     default_link_title,
     description_list_contains_text,
     extract_leirasok_ids,
+    parse_episode_edit_form,
+    parse_epizodok_list_html,
     parse_leirasok_list_html,
     parse_link_confirm_form,
     parse_link_edit_form,
@@ -867,6 +873,213 @@ class SnittClient:
                 "list_contains_verify_substring": verified,
                 "sheet_after_nav": self.fetch_sheet(plan.slug).description_nav_text,
             }
+        return SaveResult(
+            ok=response.status_code == 200 and bool(verified),
+            status_code=response.status_code,
+            response_content_type=response.headers.get("content-type"),
+            response_body=body[:4000],
+            verified=verified,
+            verify_details=details,
+        )
+
+    def list_episodes(self, slug: str) -> list[EpisodeEntry]:
+        """GET ``/filmek/<slug>/epizodok`` and parse episode rows.
+
+        :param str slug: Film slug.
+        :rtype: list[EpisodeEntry]
+        """
+        response = self._client.get(f"/filmek/{slug}/epizodok")
+        response.raise_for_status()
+        return parse_epizodok_list_html(response.text)
+
+    def fetch_episode(self, episode_id: int) -> EpisodeFormSnapshot:
+        """GET ``/epizodok/<id>/szerkesztes`` (XHR modal) and parse editable fields.
+
+        :param int episode_id: Snitt episode id.
+        :rtype: EpisodeFormSnapshot
+        """
+        response = self._client.get(
+            f"/epizodok/{episode_id}/szerkesztes",
+            headers={
+                "Accept": JS_ACCEPT,
+                "X-Requested-With": "XMLHttpRequest",
+            },
+        )
+        response.raise_for_status()
+        form = parse_episode_edit_form(response.text, episode_id=episode_id)
+        if form is None:
+            raise SnittClientError(f"No edit_episode form for episode_id={episode_id}.")
+        return form
+
+    def plan_update_episode(
+        self,
+        episode_id: int,
+        *,
+        title: str | None = None,
+        english_title: str | None = None,
+        original_title: str | None = None,
+        written_by: str | None = None,
+        directed_by: str | None = None,
+        original_air_date: date | str | None = None,
+    ) -> EpisodeUpdatePlan:
+        """Build a dry-run plan for POST ``/epizodok/<id>/setup`` (``_method=patch``).
+
+        Only fields present on the live Mentés form are planned. When English /
+        original / air date are already set, Snitt omits those inputs and shows
+        hibajavítás links instead — those keys are reported in ``skipped_keys``.
+
+        :param int episode_id: Snitt episode id.
+        :param str | None title: Magyar cím (empty string clears when editable).
+        :param str | None english_title: Angol cím.
+        :param str | None original_title: Eredeti cím (prefer ``format_original_title``).
+        :param str | None written_by: Írta.
+        :param str | None directed_by: Rendezte.
+        :param date | str | None original_air_date: ``YYYY-MM-DD`` or ``date``.
+        :rtype: EpisodeUpdatePlan
+        """
+        form = self.fetch_episode(episode_id)
+        editable = set(form.editable_keys)
+        notes = [
+            "Verified GET /epizodok/<id>/szerkesztes → POST /epizodok/<id>/setup (_method=patch, commit=Mentés).",
+            "Field set depends on whether english/original/air date are already filled.",
+            "Írta/Rendezte are optional; MVP focuses on titles + air date.",
+        ]
+        if form.hibajavitas_keys:
+            notes.append(
+                "Locked fields via hibajavítás: " + ", ".join(form.hibajavitas_keys)
+                + " (direct Mentés inputs absent; hibajavitasok/uj currently not automated)."
+            )
+        requested: dict[str, str | None] = {
+            "title": title,
+            "english_title": english_title,
+            "original_title": original_title,
+            "written_by": written_by,
+            "directed_by": directed_by,
+            "original_air_date": (
+                original_air_date.isoformat()
+                if isinstance(original_air_date, date)
+                else (str(original_air_date) if original_air_date is not None else None)
+            ),
+        }
+        fields: dict[str, str] = {
+            "utf8": form.fields.get("utf8", "✓"),
+            "_method": form.fields.get("_method", "patch"),
+            "commit": form.fields.get("commit", "Mentés"),
+        }
+        # start from current form values for every episode[*] input so omitted keys keep prior values
+        for key, value in form.fields.items():
+            if key.startswith("episode["):
+                fields[key] = value
+        skipped: list[str] = []
+
+        def _apply_text(form_key: str, logical: str, value: str | None) -> None:
+            if value is None:
+                return
+            if form_key not in editable:
+                skipped.append(logical)
+                return
+            fields[form_key] = value
+
+        _apply_text("episode[title]", "title", None if title is None else title)
+        _apply_text("episode[english_title]", "english_title", None if english_title is None else english_title)
+        _apply_text("episode[original_title]", "original_title", None if original_title is None else original_title)
+        _apply_text("episode[written_by]", "written_by", None if written_by is None else written_by)
+        _apply_text("episode[directed_by]", "directed_by", None if directed_by is None else directed_by)
+        if original_air_date is not None:
+            if isinstance(original_air_date, date):
+                air = original_air_date
+            else:
+                try:
+                    air = date.fromisoformat(str(original_air_date).strip()[:10])
+                except ValueError as exc:
+                    raise SnittClientError(f"Invalid original_air_date {original_air_date!r}; use YYYY-MM-DD.") from exc
+            date_fields = air_date_to_form_fields(air)
+            if "episode[original_air_date(1i)]" not in editable:
+                skipped.append("original_air_date")
+            else:
+                fields.update(date_fields)
+        changed = any(
+            key.startswith("episode[") and fields.get(key) != form.fields.get(key)
+            for key in fields
+        )
+        if not changed and not skipped:
+            notes.append("No field changes requested.")
+        if skipped:
+            notes.append("Skipped (not on Mentés form): " + ", ".join(skipped))
+        return EpisodeUpdatePlan(
+            kind="episode_update",
+            episode_id=episode_id,
+            method="POST",
+            path=form.action or f"/epizodok/{episode_id}/setup",
+            fields=fields,
+            requested=requested,
+            skipped_keys=tuple(skipped),
+            editable=bool(editable),
+            notes=tuple(notes),
+        )
+
+    def save_update_episode(
+        self,
+        plan: EpisodeUpdatePlan,
+        *,
+        allow_save: bool,
+        csrf_token: str | None = None,
+        slug: str | None = None,
+    ) -> SaveResult:
+        """POST an episode update plan only when allow_save is True.
+
+        :param EpisodeUpdatePlan plan: Dry-run update plan.
+        :param bool allow_save: Explicit write gate.
+        :param str | None csrf_token: Optional CSRF from a sheet fetch.
+        :param str | None slug: Optional slug to fetch CSRF when token omitted.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing save: pass allow_save=True only with explicit permission.")
+        if not plan.editable or not any(k.startswith("episode[") for k in plan.fields):
+            raise SnittClientError(f"Refusing save: episode {plan.episode_id} has no editable Mentés fields.")
+        token = csrf_token
+        if not token and slug:
+            token = self.fetch_sheet(slug).csrf_token
+        if not token:
+            # list page carries csrf-token meta
+            list_guess = self._client.get(f"/epizodok/{plan.episode_id}")
+            token = parse_sheet_html(list_guess.text, slug="episode-detail").csrf_token
+        if not token:
+            raise SnittClientError("Missing csrf-token meta; cannot PATCH episode.")
+        response = self._client.post(
+            plan.path,
+            data=plan.fields,
+            headers=self._write_headers(token),
+        )
+        body = response.text
+        verified = None
+        details: dict[str, Any] = {
+            "episode_id": plan.episode_id,
+            "skipped_keys": list(plan.skipped_keys),
+        }
+        if response.status_code == 200:
+            form_after = self.fetch_episode(plan.episode_id)
+            details["editable_keys_after"] = list(form_after.editable_keys)
+            checks: list[bool] = []
+            mapping = {
+                "episode[title]": plan.requested.get("title"),
+                "episode[english_title]": plan.requested.get("english_title"),
+                "episode[original_title]": plan.requested.get("original_title"),
+                "episode[written_by]": plan.requested.get("written_by"),
+                "episode[directed_by]": plan.requested.get("directed_by"),
+            }
+            for form_key, expected in mapping.items():
+                if expected is None or form_key not in form_after.fields:
+                    continue
+                checks.append(form_after.fields.get(form_key) == expected)
+                details[form_key] = form_after.fields.get(form_key)
+            air_req = plan.requested.get("original_air_date")
+            if air_req is not None and "episode[original_air_date(1i)]" in form_after.fields:
+                air_after = form_fields_to_air_date(form_after.fields)
+                checks.append(air_after.isoformat() == str(air_req)[:10] if air_after else False)
+                details["original_air_date"] = air_after.isoformat() if air_after else None
+            verified = all(checks) if checks else True
         return SaveResult(
             ok=response.status_code == 200 and bool(verified),
             status_code=response.status_code,

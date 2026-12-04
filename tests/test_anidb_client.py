@@ -147,6 +147,23 @@ def test_auth_lookup_mylist_and_stats() -> None:
     assert "pass=secret" in transport.sent[0].decode() or "pass=" in transport.sent[0].decode()
 
 
+def test_lookup_episode_maps_snitt_fields() -> None:
+    transport = MockUdpTransport()
+    transport.queue(
+        "200 sess LOGIN ACCEPTED",
+        "240 EPISODE\n99|42|24|0|0|1|English Title|Romaji Title|漢字|20231009|1",
+    )
+    client = _client(transport)
+    result = client.lookup_episode(aid=42, epno=1)
+    assert result["ok"] is True
+    assert result["episode"]["eid"] == "99"
+    assert result["episode"]["eng"] == "English Title"
+    assert result["snitt_fields"]["english_title"] == "English Title"
+    assert result["snitt_fields"]["original_title"] == "Romaji Title (漢字)"
+    assert result["snitt_fields"]["original_air_date"] == "2023-10-09"
+    assert "EP " in transport.sent[1].decode()
+
+
 def test_plan_and_gated_mark_watched() -> None:
     transport = MockUdpTransport()
     transport.queue("200 sess LOGIN ACCEPTED", "210 MYLIST ENTRY ADDED\n99")

@@ -30,10 +30,14 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_list_descriptions",
     "snitt_list_links",
     "snitt_list_streaming",
+    "snitt_list_episodes",
+    "snitt_fetch_episode",
     "snitt_plan_add_link",
     "snitt_apply_link",
     "snitt_plan_update_link",
     "snitt_apply_update_link",
+    "snitt_plan_update_episode",
+    "snitt_apply_update_episode",
     "snitt_plan_add_streaming",
     "snitt_apply_streaming",
     "snitt_verify_sheet",
@@ -309,6 +313,108 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
             with factory() as client:
                 plan = client.plan_add_link(slug, url, title=title)
                 result = client.save_link(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_list_episodes",
+        description=(
+            "List episodes for a sheet (GET /filmek/<slug>/epizodok): id, number, "
+            "english/original titles, air date. Read-only."
+        ),
+    )
+    def snitt_list_episodes(slug: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                rows = client.list_episodes(slug)
+                return {"ok": True, "slug": slug, "episodes": [row.to_dict() for row in rows]}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_fetch_episode",
+        description=(
+            "GET /epizodok/<id>/szerkesztes modal fields (title/english/original/air date when editable). "
+            "Read-only; field set shrinks after titles are filled."
+        ),
+    )
+    def snitt_fetch_episode(episode_id: int) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                form = client.fetch_episode(episode_id)
+                return {"ok": True, "episode": form.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_update_episode",
+        description=(
+            "Dry-run Mentés plan for episode titles/air date (POST /epizodok/<id>/setup). "
+            "Omit unchanged fields; magyar only when a Hungarian title exists. "
+            "Skipped keys = not on current Mentés form (use hibajavítás manually)."
+        ),
+    )
+    def snitt_plan_update_episode(
+        episode_id: int,
+        title: str | None = None,
+        english_title: str | None = None,
+        original_title: str | None = None,
+        written_by: str | None = None,
+        directed_by: str | None = None,
+        original_air_date: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_update_episode(
+                    episode_id,
+                    title=title,
+                    english_title=english_title,
+                    original_title=original_title,
+                    written_by=written_by,
+                    directed_by=directed_by,
+                    original_air_date=original_air_date,
+                )
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_update_episode",
+        description=(
+            "POST episode Mentés only when allow_save=true, then re-fetch verify. "
+            "Default refuses writes. Prefer snitt_plan_update_episode first."
+        ),
+    )
+    def snitt_apply_update_episode(
+        episode_id: int,
+        allow_save: bool = False,
+        title: str | None = None,
+        english_title: str | None = None,
+        original_title: str | None = None,
+        written_by: str | None = None,
+        directed_by: str | None = None,
+        original_air_date: str | None = None,
+        slug: str | None = None,
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_update_episode first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_update_episode(
+                    episode_id,
+                    title=title,
+                    english_title=english_title,
+                    original_title=original_title,
+                    written_by=written_by,
+                    directed_by=directed_by,
+                    original_air_date=original_air_date,
+                )
+                result = client.save_update_episode(plan, allow_save=True, slug=slug)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)

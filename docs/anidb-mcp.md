@@ -134,6 +134,7 @@ Or omit `env` and use `~/.config/snitt/anidb.cfg` (still omit `pass`).
 | `anidb_set_password` | Store password in process memory (`ok`/`ready` only) |
 | `anidb_clear_credentials` | Clear memory password + session |
 | `anidb_lookup_anime` | `ANIME` by `aid` or exact `aname` |
+| `anidb_lookup_episode` | Single `EP` by `eid` or `aid`+`epno` (+ `snitt_fields` mapping); not a season dump |
 | `anidb_mylist_get` | Bounded `MYLIST` |
 | `anidb_mylist_stats` | `MYLISTSTATS` |
 | `anidb_plan_mark_watched` | Dry-run `MYLISTADD` preview |
@@ -158,6 +159,8 @@ Tool input is **date-only**: `YYYY-MM-DD` or UI `dd.mm.yyyy`. Mapped to `viewdat
 Permanent Vote maps to UDP `VOTE type=1&id={aid}&value={stars*100}`. AniDB rejects permanent votes until finished airing (`363 PERMVOTE NOT ALLOWED`); use Temporary Vote in that case.
 
 Fuzzy search is **not** implemented (UDP has no safe fuzzy search without flooding; use exact name or aid).
+
+Full episode lists: do **not** loop `anidb_lookup_episode` for a whole season (flood/ban risk). Prefer npm **`mal-mcp`** `get_anime_episodes`, then `snitt_client.episode_titles` helpers / `snitt_plan_update_episode`.
 
 ## Live traffic policy
 

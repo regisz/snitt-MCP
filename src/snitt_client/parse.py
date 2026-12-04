@@ -7,8 +7,11 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
+from snitt_client.episode_titles import parse_snitt_air_date_text
 from snitt_client.models import (
     DescriptionEntry,
+    EpisodeEntry,
+    EpisodeFormSnapshot,
     EpisodeOption,
     LinkEntry,
     SheetSnapshot,
@@ -493,3 +496,131 @@ def parse_streaming_edit_html(html: str) -> list[StreamingRef]:
         seen_names.add(name)
         results.append(StreamingRef(name=name, service_id=None, already_present=True, can_add=False))
     return results
+
+
+_EPISODE_NUMBER_RE = re.compile(r"(\d+)\.\s*rész")
+
+
+def parse_epizodok_list_html(html: str) -> list[EpisodeEntry]:
+    """Parse GET ``/filmek/<slug>/epizodok`` episode table rows.
+
+    Verified (Hyouken S1, 2026-12): ``N. rész``, first ``em`` = English title,
+    second ``em`` = Eredeti, ``div.date`` = air date; gear → ``/epizodok/<id>/szerkesztes``.
+
+    :param str html: Epizódok list HTML.
+    :rtype: list[EpisodeEntry]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    results: list[EpisodeEntry] = []
+    seen: set[int] = set()
+    for anchor in soup.select('a[href*="/epizodok/"][href$="/szerkesztes"]'):
+        href = (anchor.get("href") or "").strip()
+        match = re.search(r"/epizodok/(\d+)/szerkesztes", href)
+        if match is None:
+            continue
+        episode_id = int(match.group(1))
+        if episode_id in seen:
+            continue
+        row = anchor.find_parent("tr")
+        if row is None:
+            continue
+        seen.add(episode_id)
+        number_cell = row.find("td")
+        number_text = number_cell.get_text(" ", strip=True) if number_cell is not None else ""
+        number_match = _EPISODE_NUMBER_RE.search(number_text)
+        episode_number = int(number_match.group(1)) if number_match else None
+        wider = row.select_one("td.wider") or row
+        ems = [em.get_text(" ", strip=True) for em in wider.find_all("em")]
+        english = ems[0] if len(ems) >= 1 and ems[0] else None
+        original = ems[1] if len(ems) >= 2 and ems[1] else None
+        date_el = wider.select_one("div.date")
+        date_text = date_el.get_text(" ", strip=True) if date_el is not None else None
+        air = parse_snitt_air_date_text(date_text)
+        results.append(
+            EpisodeEntry(
+                episode_id=episode_id,
+                episode_number=episode_number,
+                english_title=english,
+                original_title=original,
+                original_air_date=air.isoformat() if air else None,
+                edit_path=f"/epizodok/{episode_id}/szerkesztes",
+                detail_path=f"/epizodok/{episode_id}",
+            )
+        )
+    results.sort(key=lambda item: (item.episode_number is None, item.episode_number or 0, item.episode_id))
+    return results
+
+
+def parse_episode_edit_form(html: str, *, episode_id: int | None = None) -> EpisodeFormSnapshot | None:
+    """Parse GET ``/epizodok/<id>/szerkesztes`` modal HTML.
+
+    Empty English/original/air-date episodes expose the full Mentés form
+    (``english_title``, ``original_title``, multiparameter date). When those
+    values are already set, the modal keeps only ``title`` / ``written_by`` /
+    ``directed_by`` plus hibajavítás links for the locked fields.
+
+    :param str html: Edit modal HTML (XHR fragment or full page).
+    :param int | None episode_id: Optional id override when the form id is missing.
+    :rtype: EpisodeFormSnapshot | None
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    form = soup.select_one("form.edit_episode") or soup.select_one("form[id^='edit_episode_']")
+    if form is None:
+        return None
+    action = (form.get("action") or "").strip()
+    if not action:
+        return None
+    form_id = form.get("id") or ""
+    resolved_id = episode_id
+    id_match = re.search(r"edit_episode_(\d+)", form_id)
+    if id_match:
+        resolved_id = int(id_match.group(1))
+    if resolved_id is None:
+        action_match = re.search(r"/epizodok/(\d+)/", action)
+        if action_match:
+            resolved_id = int(action_match.group(1))
+    if resolved_id is None:
+        return None
+    fields: dict[str, str] = {}
+    editable: list[str] = []
+    for el in form.find_all(["input", "select", "textarea"]):
+        name = el.get("name")
+        if not name or name == "authenticity_token":
+            continue
+        if el.name == "select":
+            selected = None
+            for opt in el.find_all("option"):
+                if opt.has_attr("selected"):
+                    selected = opt
+                    break
+            if selected is not None:
+                fields[name] = selected.get("value") or ""
+            else:
+                # no explicit selected → blank option value when present
+                blank = el.find("option", attrs={"value": ""})
+                fields[name] = "" if blank is not None else ""
+        elif el.name == "textarea":
+            fields[name] = el.get_text() or ""
+        else:
+            fields[name] = el.get("value") or ""
+        if name.startswith("episode["):
+            editable.append(name)
+    if "utf8" not in fields:
+        fields["utf8"] = "✓"
+    if "_method" not in fields:
+        fields["_method"] = "patch"
+    if "commit" not in fields:
+        fields["commit"] = "Mentés"
+    hibajavitas: list[str] = []
+    for anchor in soup.select('a[href*="hibajavitasok"][href*="Episode"]'):
+        href = anchor.get("href") or ""
+        key_match = re.search(r"[?&]key=([a-z_]+)", href)
+        if key_match:
+            hibajavitas.append(key_match.group(1))
+    return EpisodeFormSnapshot(
+        episode_id=resolved_id,
+        action=action,
+        fields=fields,
+        editable_keys=tuple(dict.fromkeys(editable)),
+        hibajavitas_keys=tuple(dict.fromkeys(hibajavitas)),
+    )

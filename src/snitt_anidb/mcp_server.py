@@ -18,6 +18,7 @@ TOOL_NAMES: tuple[str, ...] = (
     "anidb_set_password",
     "anidb_clear_credentials",
     "anidb_lookup_anime",
+    "anidb_lookup_episode",
     "anidb_mylist_get",
     "anidb_mylist_stats",
     "anidb_plan_mark_watched",
@@ -120,6 +121,22 @@ def create_mcp(client_factory: ClientFactory | None = None) -> FastMCP:
     def anidb_lookup_anime(aid: int | None = None, aname: str | None = None) -> dict[str, Any]:
         try:
             return factory().lookup_anime(aid=aid, aname=aname)
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="anidb_lookup_episode",
+        description=(
+            "Look up one episode by eid or aid+epno (EP; paced AUTH). "
+            "Not a full season dump — prefer mal-mcp get_anime_episodes for bulk titles. "
+            "Returns snitt_fields title mapping helper output."
+        ),
+    )
+    def anidb_lookup_episode(
+        eid: int | None = None, aid: int | None = None, epno: str | None = None
+    ) -> dict[str, Any]:
+        try:
+            return factory().lookup_episode(eid=eid, aid=aid, epno=epno)
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 
