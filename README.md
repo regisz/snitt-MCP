@@ -7,7 +7,7 @@ Endpoints and field names come from Project mapping captures only (no invented A
 ## Setup
 
 ```bash
-cd "/home/balage/devel-magán/snitt.hu - MCP"
+cd /home/balage/devel-magan/snitt-mcp
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,mcp]"
@@ -78,16 +78,9 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
 
 1. Install with MCP extras: `pip install -e ".[mcp]"`
 2. Ensure session via `SNITT_COOKIE` or `~/.snitt-hu-downloader.cfg` (not in chat / not in git).
-3. **Path with spaces:** Cursor `spawn` splits on spaces, so do **not** put
-   `…/snitt.hu - MCP/…` directly in `command`. Prefer a space-free symlink
-   (already useful on this machine):
-
-```bash
-mkdir -p /home/balage/devel-magan
-ln -sfn "/home/balage/devel-magán/snitt.hu - MCP" /home/balage/devel-magan/snitt-mcp
-```
-
-Then use `docs/cursor-mcp.json.example` in `~/.cursor/mcp.json` (or project `.cursor/mcp.json`):
+3. Use the canonical repo path (no spaces) in `command`, e.g. `docs/cursor-mcp.json.example`
+   in `~/.cursor/mcp.json` (or project `.cursor/mcp.json`). A compatibility symlink may exist at
+   `~/devel-magán/snitt.hu - MCP` → `devel-magan/snitt-mcp`; do not point MCP `command` at the old name.
 
 ```json
 {
@@ -96,7 +89,7 @@ Then use `docs/cursor-mcp.json.example` in `~/.cursor/mcp.json` (or project `.cu
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "30"
+        "SNITT_MCP_CATALOG_REV": "32"
       }
     },
     "snitt-sheets": {
@@ -128,7 +121,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When **new tools** or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `30` for readOnlyHint on list/fetch/resolve/verify) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `32` for episode title tools plus readOnlyHint on list/fetch/resolve/verify) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ### Tool names
 
@@ -149,7 +142,13 @@ When **new tools** or tool annotations change, bump local `mcp.json` `snitt.env.
 | `snitt_list_links` | GET `/filmek/<slug>/linkek` list |
 | `snitt_list_streaming` | szerkesztés Streaming catalog + sheet |
 | `snitt_plan_add_link` | dry-run POST `…/linkek/add` |
-| `snitt_apply_link` | gated POST (`allow_save=true`) |
+| `snitt_apply_link` | gated POST; Mentés title = user/host default (not scrape) |
+| `snitt_plan_update_link` | dry-run PATCH `/linkek/<id>` (own links only) |
+| `snitt_apply_update_link` | gated PATCH title/url (`allow_save=true`) |
+| `snitt_list_episodes` | GET `/filmek/<slug>/epizodok` list |
+| `snitt_fetch_episode` | GET `/epizodok/<id>/szerkesztes` modal fields |
+| `snitt_plan_update_episode` | dry-run Mentés (`POST …/setup`, titles + air date) |
+| `snitt_apply_update_episode` | gated Mentés (`allow_save=true`) |
 | `snitt_plan_add_streaming` | dry-run POST `…/streaming?service=<id>` |
 | `snitt_apply_streaming` | gated POST (`allow_save=true`) |
 | `snitt_verify_sheet` | re-fetch; optional `expected_tag` |

@@ -23,7 +23,7 @@ Direct Sheets API via `gspread` — **no CSV export**. Refresh token stays on di
 ## First login (Balázs)
 
 ```bash
-cd "/home/balage/devel-magán/snitt.hu - MCP"   # or: cd /home/balage/devel-magan/snitt-mcp
+cd /home/balage/devel-magan/snitt-mcp
 source .venv/bin/activate
 pip install -e ".[sheets]"
 snitt-sheets-auth

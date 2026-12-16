@@ -164,6 +164,111 @@ def test_parse_linkek_and_streaming_edit_fixtures() -> None:
     assert by_name["Crunchyroll"].service_id == 12
 
 
+def test_parse_link_confirm_and_edit_forms() -> None:
+    from snitt_client.parse import parse_link_confirm_form, parse_link_edit_form
+
+    confirm = parse_link_confirm_form((FIXTURES / "linkek_confirm_mentes_fragment.html").read_text(encoding="utf-8"))
+    assert confirm is not None
+    assert confirm["link[title]"] == "The Faraway Paladin - Wikipedia"
+    assert confirm["link[link]"].startswith("https://en.wikipedia.org/")
+    own = parse_link_edit_form((FIXTURES / "linkek_edit_own_fragment.html").read_text(encoding="utf-8"))
+    assert own is not None
+    assert own["_method"] == "patch"
+    assert own["action"] == "/linkek/102245"
+    denied = parse_link_edit_form((FIXTURES / "linkek_edit_denied_fragment.html").read_text(encoding="utf-8"))
+    assert denied is None
+
+
+def test_save_link_prefers_user_title_over_snitt_scrape() -> None:
+    from urllib.parse import parse_qsl
+
+    sheet = (FIXTURES / "sheet_nyarido_fragment.html").read_text(encoding="utf-8")
+    linkek_before = (FIXTURES / "linkek_nyarido_fragment.html").read_text(encoding="utf-8")
+    confirm = (FIXTURES / "linkek_confirm_mentes_fragment.html").read_text(encoding="utf-8")
+    linkek_after = """<!DOCTYPE html><html><head><meta name="csrf-token" content="TEST_CSRF_TOKEN"/></head><body>
+<div class="item link" id="link_99901"><div class="item_content">
+<a class="user_selector" href="/tagok/balage">balage</a>
+<h3><a class="external" href="https://en.wikipedia.org/wiki/The_Faraway_Paladin">Wikipedia</a></h3>
+</div></div>
+</body></html>"""
+    posts: list[tuple[str, dict[str, str]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "POST":
+            form = dict(parse_qsl(request.content.decode()))
+            posts.append((path, form))
+            if path.endswith("/linkek/add"):
+                return httpx.Response(200, text=confirm)
+            if path.endswith("/linkek") and form.get("commit") == "Mentés":
+                return httpx.Response(200, text="ok")
+            raise AssertionError(f"Unexpected POST {path} {form}")
+        if path == "/filmek/nyarido-szamitas":
+            return httpx.Response(200, text=sheet)
+        if path == "/filmek/nyarido-szamitas/linkek":
+            # after Mentés, list includes the new short title
+            return httpx.Response(200, text=linkek_after if posts else linkek_before)
+        return httpx.Response(404, text="missing")
+
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler)) as client:
+        plan = client.plan_add_link(
+            "nyarido-szamitas",
+            "https://en.wikipedia.org/wiki/The_Faraway_Paladin",
+            title="Wikipedia",
+        )
+        assert plan.title_explicit is True
+        result = client.save_link(plan, allow_save=True)
+        assert result.ok is True
+        assert len(posts) == 2
+        assert posts[0][0].endswith("/linkek/add")
+        assert posts[1][1]["link[title]"] == "Wikipedia"
+        assert posts[1][1]["link[title]"] != "The Faraway Paladin - Wikipedia"
+        assert result.verify_details["preferred_title"] == "Wikipedia"
+        assert result.verify_details["snitt_suggested_title"] == "The Faraway Paladin - Wikipedia"
+
+
+def test_plan_update_link_own_vs_denied() -> None:
+    own = (FIXTURES / "linkek_edit_own_fragment.html").read_text(encoding="utf-8")
+    denied = (FIXTURES / "linkek_edit_denied_fragment.html").read_text(encoding="utf-8")
+    sheet = (FIXTURES / "sheet_nyarido_fragment.html").read_text(encoding="utf-8")
+    posts: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "POST" and path == "/linkek/102245":
+            from urllib.parse import parse_qsl
+
+            posts.append(dict(parse_qsl(request.content.decode())))
+            # return updated edit page
+            updated = own.replace("The Faraway Paladin - Wikipedia", "Wikipedia")
+            return httpx.Response(200, text=updated)
+        if path == "/linkek/102245/szerkesztes":
+            html = own if not posts else own.replace("The Faraway Paladin - Wikipedia", "Wikipedia")
+            return httpx.Response(200, text=html)
+        if path == "/linkek/75045/szerkesztes":
+            return httpx.Response(200, text=denied)
+        if path == "/filmek/nyarido-szamitas":
+            return httpx.Response(200, text=sheet)
+        return httpx.Response(404, text="missing")
+
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler)) as client:
+        denied_plan = client.plan_update_link(75045, "MyAnimeList")
+        assert denied_plan.editable is False
+        with pytest.raises(SnittClientError, match="not editable"):
+            client.save_update_link(denied_plan, allow_save=True)
+        plan = client.plan_update_link(102245, "Wikipedia")
+        assert plan.editable is True
+        assert plan.current_title == "The Faraway Paladin - Wikipedia"
+        assert plan.fields["_method"] == "patch"
+        assert plan.fields["link[title]"] == "Wikipedia"
+        with pytest.raises(SnittClientError, match="allow_save"):
+            client.save_update_link(plan, allow_save=False)
+        result = client.save_update_link(plan, allow_save=True)
+        assert result.ok is True
+        assert posts and posts[0]["link[title]"] == "Wikipedia"
+        assert posts[0]["_method"] == "patch"
+
+
 def test_plan_link_and_streaming_dry_run() -> None:
     sheet = (FIXTURES / "sheet_nyarido_fragment.html").read_text(encoding="utf-8")
     linkek = (FIXTURES / "linkek_nyarido_fragment.html").read_text(encoding="utf-8")

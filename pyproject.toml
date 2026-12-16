@@ -21,6 +21,17 @@ crunchyroll = []  # unofficial httpx client under snitt_crunchyroll (httpx alrea
 dev = ["pytest>=8.0", "mcp>=1.9,<2", "gspread>=6", "google-auth>=2", "google-auth-oauthlib>=1.2"]
 all = ["mcp>=1.9,<2", "gspread>=6", "google-auth>=2", "google-auth-oauthlib>=1.2"]
 
+# uv installs the "dev" group by default, so a plain `uv sync` keeps the MCP
+# servers' packages instead of removing them. Keep in step with the extras above.
+[dependency-groups]
+dev = [
+  "pytest>=8.0",
+  "mcp>=1.9,<2",
+  "gspread>=6",
+  "google-auth>=2",
+  "google-auth-oauthlib>=1.2",
+]
+
 [project.scripts]
 snitt = "snitt_client.cli:main"
 snitt-mcp = "snitt_client.mcp_server:main"

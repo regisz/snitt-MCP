@@ -135,6 +135,21 @@ MYLIST_FIELDS = (
     "filestate",
 )
 
+# Classic EP (no amask) field order from the UDP wiki.
+EPISODE_FIELDS = (
+    "eid",
+    "aid",
+    "length",
+    "rating",
+    "votes",
+    "epno",
+    "eng",
+    "romaji",
+    "kanji",
+    "aired",
+    "type",
+)
+
 
 def map_fields(names: tuple[str, ...], values: list[str]) -> dict[str, str]:
     """Zip field names to pipe values (extra values kept as ``extra_N``).

@@ -99,8 +99,45 @@ def build_parser() -> argparse.ArgumentParser:
     apply_link = sub.add_parser("apply-link", help="Save link (requires --allow-save)")
     apply_link.add_argument("--slug", required=True)
     apply_link.add_argument("--url", required=True)
-    apply_link.add_argument("--title", help="Optional Mentés-step display title")
+    apply_link.add_argument("--title", help="Mentés-step display title (preferred over Snitt scrape)")
     apply_link.add_argument("--allow-save", action="store_true")
+
+    plan_update_link = sub.add_parser("plan-update-link", help="Dry-run plan to PATCH own link title")
+    plan_update_link.add_argument("--link-id", type=int, required=True)
+    plan_update_link.add_argument("--title", required=True)
+    plan_update_link.add_argument("--url", help="Optional URL override (default: keep current)")
+
+    apply_update_link = sub.add_parser("apply-update-link", help="PATCH own link title (requires --allow-save)")
+    apply_update_link.add_argument("--link-id", type=int, required=True)
+    apply_update_link.add_argument("--title", required=True)
+    apply_update_link.add_argument("--url", help="Optional URL override (default: keep current)")
+    apply_update_link.add_argument("--allow-save", action="store_true")
+
+    list_episodes = sub.add_parser("list-episodes", help="List episodes for a sheet (read-only)")
+    list_episodes.add_argument("--slug", required=True)
+
+    fetch_episode = sub.add_parser("fetch-episode", help="GET episode edit modal fields (read-only)")
+    fetch_episode.add_argument("--episode-id", type=int, required=True)
+
+    plan_episode = sub.add_parser("plan-update-episode", help="Dry-run Mentés plan for episode titles/air date")
+    plan_episode.add_argument("--episode-id", type=int, required=True)
+    plan_episode.add_argument("--title", help="Magyar cím (only when a Hungarian title exists)")
+    plan_episode.add_argument("--english-title")
+    plan_episode.add_argument("--original-title")
+    plan_episode.add_argument("--written-by")
+    plan_episode.add_argument("--directed-by")
+    plan_episode.add_argument("--original-air-date", help="YYYY-MM-DD")
+
+    apply_episode = sub.add_parser("apply-update-episode", help="Save episode Mentés (requires --allow-save)")
+    apply_episode.add_argument("--episode-id", type=int, required=True)
+    apply_episode.add_argument("--title")
+    apply_episode.add_argument("--english-title")
+    apply_episode.add_argument("--original-title")
+    apply_episode.add_argument("--written-by")
+    apply_episode.add_argument("--directed-by")
+    apply_episode.add_argument("--original-air-date", help="YYYY-MM-DD")
+    apply_episode.add_argument("--slug", help="Optional slug for CSRF from sheet")
+    apply_episode.add_argument("--allow-save", action="store_true")
 
     plan_streaming = sub.add_parser("plan-streaming", help="Dry-run plan for streaming service add")
     plan_streaming.add_argument("--slug", required=True)
@@ -289,6 +326,48 @@ def main(argv: list[str] | None = None) -> int:
                     return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
                 plan = client.plan_add_link(args.slug, args.url, title=args.title)
                 result = client.save_link(plan, allow_save=True)
+                return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
+            if args.command == "plan-update-link":
+                plan = client.plan_update_link(args.link_id, args.title, url=args.url)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-update-link":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_update_link(args.link_id, args.title, url=args.url)
+                result = client.save_update_link(plan, allow_save=True)
+                return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
+            if args.command == "list-episodes":
+                episodes = client.list_episodes(args.slug)
+                return _print_json(
+                    {"ok": True, "count": len(episodes), "episodes": [row.to_dict() for row in episodes]}
+                )
+            if args.command == "fetch-episode":
+                form = client.fetch_episode(args.episode_id)
+                return _print_json({"ok": True, "episode": form.to_dict()})
+            if args.command == "plan-update-episode":
+                plan = client.plan_update_episode(
+                    args.episode_id,
+                    title=args.title,
+                    english_title=args.english_title,
+                    original_title=args.original_title,
+                    written_by=args.written_by,
+                    directed_by=args.directed_by,
+                    original_air_date=args.original_air_date,
+                )
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-update-episode":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_update_episode(
+                    args.episode_id,
+                    title=args.title,
+                    english_title=args.english_title,
+                    original_title=args.original_title,
+                    written_by=args.written_by,
+                    directed_by=args.directed_by,
+                    original_air_date=args.original_air_date,
+                )
+                result = client.save_update_episode(plan, allow_save=True, slug=args.slug)
                 return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
             if args.command == "plan-streaming":
                 plan = client.plan_add_streaming(

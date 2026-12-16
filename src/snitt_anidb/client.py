@@ -11,6 +11,7 @@ from urllib.parse import unquote
 
 from snitt_anidb.protocol import (
     ANIME_CLASSIC_FIELDS,
+    EPISODE_FIELDS,
     MYLIST_FIELDS,
     AniDBReply,
     encode_command,
@@ -263,6 +264,69 @@ class AniDBClient:
             return {"ok": False, "error": reply.message, "reply": reply.to_dict()}
         anime = map_fields(ANIME_CLASSIC_FIELDS, reply.fields)
         return {"ok": True, "anime": anime, "reply": reply.to_dict()}
+
+    def lookup_episode(
+        self,
+        *,
+        eid: int | None = None,
+        aid: int | None = None,
+        epno: str | int | None = None,
+    ) -> dict[str, Any]:
+        """Look up one episode (EP; one paced packet).
+
+        Full season dumps are intentionally not implemented (N×EP would flood).
+        Prefer MAL ``get_anime_episodes`` for bulk titles; use this for a single
+        AniDB eid / aid+epno check. Requires AUTH (ask Balázs before live use).
+
+        :param int | None eid: AniDB episode id.
+        :param int | None aid: Anime id (with epno).
+        :param str | int | None epno: Episode number (e.g. ``1`` or ``S2``).
+        :rtype: dict[str, Any]
+        """
+        if eid is not None:
+            params: dict[str, Any] = {"eid": eid}
+        elif aid is not None and epno is not None:
+            params = {"aid": aid, "epno": epno}
+        else:
+            raise AniDBClientError("Provide eid, or aid+epno, for lookup_episode")
+        reply = self._command("EP", params, require_auth=True)
+        if reply.code == 340:
+            return {"ok": False, "error": "NO SUCH EPISODE", "reply": reply.to_dict()}
+        if reply.code != 240:
+            return {"ok": False, "error": reply.message, "reply": reply.to_dict()}
+        episode = map_fields(EPISODE_FIELDS, reply.fields)
+        # snitt-oriented mapping without inventing a bulk list tool
+        from snitt_client.episode_titles import format_original_title, snitt_episode_title_fields
+
+        eng = episode.get("eng") or ""
+        romaji = episode.get("romaji") or ""
+        kanji = episode.get("kanji") or ""
+        titles = snitt_episode_title_fields(
+            english_title=eng or romaji,
+            original_script_title=kanji or None,
+            original_latin_title=romaji or None,
+        )
+        aired = (episode.get("aired") or "").strip()
+        air_iso = None
+        if re.fullmatch(r"\d{8}", aired):
+            air_iso = f"{aired[0:4]}-{aired[4:6]}-{aired[6:8]}"
+        elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", aired):
+            air_iso = aired
+        return {
+            "ok": True,
+            "episode": episode,
+            "snitt_fields": {
+                **titles,
+                "original_air_date": air_iso,
+                "original_title_formatted": format_original_title(
+                    latin_title=romaji or eng, script_title=kanji or None
+                ),
+            },
+            "reply": reply.to_dict(),
+            "notes": [
+                "Single EP only; for full season titles prefer mal-mcp get_anime_episodes.",
+            ],
+        }
 
     def mylist_get(
         self,
