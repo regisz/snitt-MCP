@@ -62,6 +62,20 @@ def test_registered_tool_names_match_contract() -> None:
     assert names == sorted(TOOL_NAMES)
 
 
+def test_read_only_tools_advertise_read_only_hint() -> None:
+    """list_/fetch_/resolve_/verify_* tools set readOnlyHint; apply_* do not."""
+    mcp = create_mcp(client_factory=_fixture_factory)
+    tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
+    read_only_prefixes = ("snitt_list_", "snitt_fetch_", "snitt_resolve_", "snitt_verify_")
+    for name, tool in tools.items():
+        annotations = tool.annotations
+        read_only = bool(annotations and annotations.readOnlyHint)
+        if name.startswith(read_only_prefixes):
+            assert read_only, name
+        elif name.startswith("snitt_apply_"):
+            assert not read_only, name
+
+
 def test_fetch_and_plan_genre_via_mcp_tools() -> None:
     mcp = create_mcp(client_factory=_fixture_factory)
     fetched = _call(mcp, "snitt_fetch_sheet", {"slug": "nyarido-szamitas"})

@@ -4,7 +4,7 @@
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "29"
+        "SNITT_MCP_CATALOG_REV": "30"
       }
     },
     "snitt-sheets": {

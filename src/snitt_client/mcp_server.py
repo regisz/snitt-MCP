@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 from snitt_client.client import SnittClient, SnittClientError
 from snitt_client.session import SessionConfigError
@@ -54,6 +55,9 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_apply_delete_review",
 )
 
+# MCP clients (e.g. Cursor) may skip approval prompts for tools with this hint.
+_READ_ONLY = ToolAnnotations(readOnlyHint=True)
+
 
 def _client_factory(config_path: Path | None = None) -> ClientFactory:
     def factory() -> SnittClient:
@@ -85,7 +89,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         ),
     )
 
-    @mcp.tool(name="snitt_fetch_sheet", description="Fetch and parse a Snitt film sheet by slug (GET only).")
+    @mcp.tool(name="snitt_fetch_sheet", description="Fetch and parse a Snitt film sheet by slug (GET only).", annotations=_READ_ONLY)
     def snitt_fetch_sheet(slug: str) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -94,7 +98,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 
-    @mcp.tool(name="snitt_resolve_tag", description="Resolve an open tag id via /api/open_tags_with_names.json.")
+    @mcp.tool(name="snitt_resolve_tag", description="Resolve an open tag id via /api/open_tags_with_names.json.", annotations=_READ_ONLY)
     def snitt_resolve_tag(name: str) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -103,7 +107,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 
-    @mcp.tool(name="snitt_resolve_genre", description="Resolve a műfaj id via /api/genres_with_names.json.")
+    @mcp.tool(name="snitt_resolve_genre", description="Resolve a műfaj id via /api/genres_with_names.json.", annotations=_READ_ONLY)
     def snitt_resolve_genre(name: str) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -118,6 +122,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
             "List open-tag autocomplete matches (GET /api/open_tags_with_names.json?q=). "
             "Non-empty q required (empty → 403). Broad prefixes may be capped (~20); no verified pagination."
         ),
+        annotations=_READ_ONLY,
     )
     def snitt_list_tags(q: str) -> dict[str, Any]:
         try:
@@ -133,6 +138,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
             "List műfaj autocomplete matches (GET /api/genres_with_names.json?q=). "
             "Non-empty q required (empty → 403). No verified pagination params."
         ),
+        annotations=_READ_ONLY,
     )
     def snitt_list_genres(q: str) -> dict[str, Any]:
         try:
@@ -234,6 +240,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_list_descriptions",
         description="List descriptions from GET /filmek/<slug>/leirasok (read-only HTML parse).",
+        annotations=_READ_ONLY,
     )
     def snitt_list_descriptions(slug: str) -> dict[str, Any]:
         try:
@@ -250,6 +257,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_list_links",
         description="List external links from GET /filmek/<slug>/linkek (read-only).",
+        annotations=_READ_ONLY,
     )
     def snitt_list_links(slug: str) -> dict[str, Any]:
         try:
@@ -265,6 +273,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
             "List Streaming catalog from szerkesztés (Hozzáadás ?service= ids) merged with sheet coverbox. "
             "Read-only GET."
         ),
+        annotations=_READ_ONLY,
     )
     def snitt_list_streaming(slug: str) -> dict[str, Any]:
         try:
@@ -354,6 +363,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_verify_sheet",
         description="Re-fetch a sheet and optionally check that an expected tag/műfaj name is present (GET only).",
+        annotations=_READ_ONLY,
     )
     def snitt_verify_sheet(slug: str, expected_tag: str | None = None) -> dict[str, Any]:
         try:
@@ -372,6 +382,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_list_watchings",
         description="List Balázs filmnézések rows (GET /tagok/<user>/filmnezesek). Optional year/type/tag/place filters.",
+        annotations=_READ_ONLY,
     )
     def snitt_list_watchings(
         year: int | None = None,
@@ -418,6 +429,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_list_ratings",
         description="List Balázs értékelések: personal stars (and stars_percent=stars*10) plus review text when present.",
+        annotations=_READ_ONLY,
     )
     def snitt_list_ratings(
         page: int = 1,
@@ -447,6 +459,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_fetch_rating",
         description="Fetch one értékelés by id: stars, optional review text, rated_at; community_average_percent is site average.",
+        annotations=_READ_ONLY,
     )
     def snitt_fetch_rating(review_id: int) -> dict[str, Any]:
         try:
@@ -459,6 +472,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_fetch_watching_form",
         description="GET mark-watched modal: series episode options or movie in_cinema fields (no POST).",
+        annotations=_READ_ONLY,
     )
     def snitt_fetch_watching_form(slug: str) -> dict[str, Any]:
         try:
