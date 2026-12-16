@@ -4,7 +4,7 @@
       "command": "bash",
       "args": [
         "-lc",
-        "'/home/balage/devel-magán/snitt.hu - MCP/.venv/bin/snitt-mcp'"
+        "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp"
       ]
     }
   }

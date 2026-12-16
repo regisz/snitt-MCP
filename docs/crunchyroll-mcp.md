@@ -18,7 +18,7 @@ Részletes terv: Project store `internal/crunchyroll-mcp-plan.md`.
 3. Lokálisan:
 
 ```bash
-cd "/home/balage/devel-magán/snitt.hu - MCP"
+cd /home/balage/devel-magan/snitt-mcp
 source .venv/bin/activate
 pip install -e ".[all]"
 snitt-crunchyroll login-etp-rt

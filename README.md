@@ -7,7 +7,7 @@ Endpoints and field names come from Project mapping captures only (no invented A
 ## Setup
 
 ```bash
-cd "/home/balage/devel-magán/snitt.hu - MCP"
+cd /home/balage/devel-magan/snitt-mcp
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,mcp]"
@@ -78,16 +78,9 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
 
 1. Install with MCP extras: `pip install -e ".[mcp]"`
 2. Ensure session via `SNITT_COOKIE` or `~/.snitt-hu-downloader.cfg` (not in chat / not in git).
-3. **Path with spaces:** Cursor `spawn` splits on spaces, so do **not** put
-   `…/snitt.hu - MCP/…` directly in `command`. Prefer a space-free symlink
-   (already useful on this machine):
-
-```bash
-mkdir -p /home/balage/devel-magan
-ln -sfn "/home/balage/devel-magán/snitt.hu - MCP" /home/balage/devel-magan/snitt-mcp
-```
-
-Then use `docs/cursor-mcp.json.example` in `~/.cursor/mcp.json` (or project `.cursor/mcp.json`):
+3. Use the canonical repo path (no spaces) in `command`, e.g. `docs/cursor-mcp.json.example`
+   in `~/.cursor/mcp.json` (or project `.cursor/mcp.json`). A compatibility symlink may exist at
+   `~/devel-magán/snitt.hu - MCP` → `devel-magan/snitt-mcp`; do not point MCP `command` at the old name.
 
 ```json
 {
