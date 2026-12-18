@@ -153,7 +153,7 @@ Or omit `env` and use `~/.config/snitt/anidb.cfg` (still omit `pass`).
 | `anidb_set_password` | Store password in process memory (`ok`/`ready` only) |
 | `anidb_clear_credentials` | Clear memory password + session |
 | `anidb_lookup_anime` | `ANIME` by `aid` or exact `aname` |
-| `anidb_lookup_episode` | Single `EP` by `eid` or `aid`+`epno` (+ `snitt_fields` mapping); not a season dump |
+| `anidb_lookup_episode` | Single `EPISODE` by `eid` or `aid`+`epno` (+ `snitt_fields` mapping); not a season dump |
 | `anidb_mylist_get` | Bounded `MYLIST` |
 | `anidb_mylist_stats` | `MYLISTSTATS` |
 | `anidb_plan_mark_watched` | Dry-run `MYLISTADD` preview |

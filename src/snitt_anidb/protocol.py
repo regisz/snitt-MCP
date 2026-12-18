@@ -135,7 +135,7 @@ MYLIST_FIELDS = (
     "filestate",
 )
 
-# Classic EP (no amask) field order from the UDP wiki.
+# Classic EPISODE (no amask) field order from the UDP wiki.
 EPISODE_FIELDS = (
     "eid",
     "aid",

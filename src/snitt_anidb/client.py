@@ -275,9 +275,9 @@ class AniDBClient:
         aid: int | None = None,
         epno: str | int | None = None,
     ) -> dict[str, Any]:
-        """Look up one episode (EP; one paced packet).
+        """Look up one episode (EPISODE; one paced packet).
 
-        Full season dumps are intentionally not implemented (N×EP would flood).
+        Full season dumps are intentionally not implemented (N×EPISODE would flood).
         Prefer MAL ``get_anime_episodes`` for bulk titles; use this for a single
         AniDB eid / aid+epno check. Requires AUTH (ask Balázs before live use).
 
@@ -292,7 +292,7 @@ class AniDBClient:
             params = {"aid": aid, "epno": epno}
         else:
             raise AniDBClientError("Provide eid, or aid+epno, for lookup_episode")
-        reply = self._command("EP", params, require_auth=True)
+        reply = self._command("EPISODE", params, require_auth=True)
         if reply.code == 340:
             return {"ok": False, "error": "NO SUCH EPISODE", "reply": reply.to_dict()}
         if reply.code != 240:
@@ -327,7 +327,7 @@ class AniDBClient:
             },
             "reply": reply.to_dict(),
             "notes": [
-                "Single EP only; for full season titles prefer mal-mcp get_anime_episodes.",
+                "Single EPISODE only; for full season titles prefer mal-mcp get_anime_episodes.",
             ],
         }
 

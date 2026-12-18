@@ -157,11 +157,24 @@ def test_lookup_episode_maps_snitt_fields() -> None:
     result = client.lookup_episode(aid=42, epno=1)
     assert result["ok"] is True
     assert result["episode"]["eid"] == "99"
+    assert result["episode"]["aid"] == "42"
+    assert result["episode"]["length"] == "24"
+    assert result["episode"]["rating"] == "0"
+    assert result["episode"]["votes"] == "0"
+    assert result["episode"]["epno"] == "1"
     assert result["episode"]["eng"] == "English Title"
+    assert result["episode"]["romaji"] == "Romaji Title"
+    assert result["episode"]["kanji"] == "漢字"
+    assert result["episode"]["aired"] == "20231009"
+    assert result["episode"]["type"] == "1"
     assert result["snitt_fields"]["english_title"] == "English Title"
     assert result["snitt_fields"]["original_title"] == "Romaji Title (漢字)"
     assert result["snitt_fields"]["original_air_date"] == "2023-10-09"
-    assert "EP " in transport.sent[1].decode()
+    sent = transport.sent[1].decode()
+    assert sent.startswith("EPISODE ")
+    assert not sent.startswith("EP ")
+    assert "aid=42" in sent
+    assert "epno=1" in sent
 
 
 def test_plan_and_gated_mark_watched() -> None:

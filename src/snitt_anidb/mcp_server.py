@@ -141,7 +141,7 @@ def create_mcp(client_factory: ClientFactory | None = None) -> FastMCP:
     @mcp.tool(
         name="anidb_lookup_episode",
         description=(
-            "Look up one episode by eid or aid+epno (EP; paced AUTH). "
+            "Look up one episode by eid or aid+epno (EPISODE; paced AUTH). "
             "Not a full season dump — prefer mal-mcp get_anime_episodes for bulk titles. "
             "Returns snitt_fields title mapping helper output."
         ),

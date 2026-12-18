@@ -178,8 +178,13 @@ def test_lookup_episode_tool() -> None:
     mcp = create_mcp(client_factory=lambda: client)
     result = _call(mcp, "anidb_lookup_episode", {"eid": 7})
     assert result["ok"] is True
+    assert result["episode"]["eng"] == "EN"
     assert result["snitt_fields"]["english_title"] == "EN"
     assert result["snitt_fields"]["original_air_date"] == "2024-01-01"
+    sent = transport.sent[1].decode()
+    assert sent.startswith("EPISODE ")
+    assert not sent.startswith("EP ")
+    assert "eid=7" in sent
 
 
 def test_reset_ban_latch_tool() -> None:
