@@ -49,6 +49,25 @@ Clear memory + session with `anidb_clear_credentials` (best-effort UDP `LOGOUT`)
 
 If nothing is available (non-interactive), AUTH fails with a message that points at `anidb_set_password` / `secret-tool` / `anidb.pass`.
 
+### Locked wallet
+
+Before a wallet lookup the client reads the default Secret Service collection's `Locked` D-Bus property (`busctl`, else `gdbus`). This never opens an unlock prompt. On KDE Plasma 6 that collection is the KWallet `kdewallet` (served by `ksecretd`).
+
+- **Locked:** the `secret-tool` / `kwallet-query` lookups are skipped, because they would open an unlock prompt and block until the 5 s timeout. The pass file and deprecated env/cfg password still apply.
+- **No password from anywhere else:** AUTH tools return `ok: false` with `code: "wallet_locked"`, `error_type: "AniDBWalletLockedError"`, an `action` text for the agent (ask the user to unlock, retry once, no retry loop) and an `unlock_command`:
+
+  ```bash
+  secret-tool lookup service snitt-anidb username YOUR_USER >/dev/null
+  ```
+
+  Run in a terminal, it shows the unlock prompt and prints nothing.
+- **Status:** `anidb_session_status` reports `wallet: "locked" | "unlocked" | "unavailable"` (no UDP, no prompt).
+- **CLI:** `snitt-anidb session-status` prints the same JSON and exits with **3** instead of asking with `getpass`.
+
+Once the password is loaded it stays in process memory, so locking the wallet later does not affect a running MCP server.
+
+Some MCP hosts (e.g. the Claude desktop app) start servers with a minimal environment, without `DBUS_SESSION_BUS_ADDRESS` / `XDG_RUNTIME_DIR`. The wallet helpers then get the standard per-user bus `/run/user/<uid>/bus` when that socket exists and belongs to the user; otherwise the wallet shows as `unavailable`.
+
 ### Store with `secret-tool` (recommended on KDE/Manjaro)
 
 ```bash

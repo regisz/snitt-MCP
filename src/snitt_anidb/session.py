@@ -23,8 +23,45 @@ PASSWORD_REQUIRED_MSG = (
 )
 
 
+WALLET_LOCKED_CODE = "wallet_locked"
+
+
+def wallet_unlock_command(user: str) -> str:
+    """Return a terminal command that shows the wallet unlock prompt.
+
+    The lookup prints nothing: its output goes to ``/dev/null``.
+
+    :param str user: AniDB username (wallet ``username`` attribute).
+    :rtype: str
+    """
+    return f"secret-tool lookup service snitt-anidb username {user or 'YOUR_USER'} >/dev/null"
+
+
 class AniDBAuthError(RuntimeError):
     """Raised when AniDB credentials are missing or incomplete."""
+
+    code = "password_missing"
+    action: str | None = None
+
+
+class AniDBWalletLockedError(AniDBAuthError):
+    """Raised when the password is only reachable through a locked desktop wallet."""
+
+    code = WALLET_LOCKED_CODE
+
+    def __init__(self, user: str) -> None:
+        self.unlock_command = wallet_unlock_command(user)
+        self.action = (
+            "Ask the user to unlock their desktop wallet (KWallet / Secret Service), then retry once. "
+            f"Unlock by running `{self.unlock_command}` in a terminal (it shows the unlock prompt and "
+            "prints nothing), or by opening the wallet in KWallet Manager. "
+            "Alternatively the user may give the password for anidb_set_password (memory only). "
+            "Do not retry in a loop while the wallet stays locked."
+        )
+        super().__init__(
+            "AniDB password not available: the desktop wallet (KWallet / Secret Service) is locked. "
+            + self.action
+        )
 
 
 @dataclass(frozen=True)

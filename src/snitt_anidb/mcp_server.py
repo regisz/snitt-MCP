@@ -45,7 +45,18 @@ def _default_shared_factory() -> ClientFactory:
 
 
 def _error_payload(exc: Exception) -> dict[str, Any]:
-    return {"ok": False, "error": str(exc), "error_type": type(exc).__name__}
+    payload: dict[str, Any] = {"ok": False, "error": str(exc), "error_type": type(exc).__name__}
+    # Machine-readable hint, e.g. code="wallet_locked" + what to ask the user.
+    code = getattr(exc, "code", None)
+    if isinstance(code, str):
+        payload["code"] = code
+    action = getattr(exc, "action", None)
+    if action:
+        payload["action"] = action
+    unlock_command = getattr(exc, "unlock_command", None)
+    if unlock_command:
+        payload["unlock_command"] = unlock_command
+    return payload
 
 
 def create_mcp(client_factory: ClientFactory | None = None) -> FastMCP:
@@ -68,6 +79,9 @@ def create_mcp(client_factory: ClientFactory | None = None) -> FastMCP:
             "anidb_plan_set_watched_date / anidb_plan_vote first. "
             "Before AUTH tools: prefer anidb_set_password once (memory; ok/ready only), or "
             "secret-tool service=snitt-anidb / ~/.config/snitt/anidb.pass (0600). "
+            "If a tool returns code=wallet_locked, the password is in the locked desktop wallet: "
+            "ask the user to unlock it (see action / unlock_command), then retry once; "
+            "anidb_session_status shows wallet=locked|unlocked|unavailable. "
             "Optional anidb_clear_credentials clears memory password + session. "
             "Identity: ANIDB_USER/CLIENT/CLIENTVER or ~/.config/snitt/anidb.cfg — never put "
             "password in mcp.json. Writes require allow_save=true only with explicit permission. "

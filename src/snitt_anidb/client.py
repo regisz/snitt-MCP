@@ -19,10 +19,11 @@ from snitt_anidb.protocol import (
     parse_reply,
 )
 from snitt_anidb.rate_limit import FloodRateLimiter
-from snitt_anidb.password import resolve_stored_password
+from snitt_anidb.password import WALLET_LOCKED, resolve_stored_password, wallet_state
 from snitt_anidb.session import (
     PASSWORD_REQUIRED_MSG,
     AniDBAuthError,
+    AniDBWalletLockedError,
     AniDBCredentials,
     load_credentials,
 )
@@ -222,6 +223,8 @@ class AniDBClient:
                 "ban_reason": self._ban_reason,
                 "password_in_memory": bool(self._memory_password),
                 "password_source": self._password_source,
+                # D-Bus property read only: never opens an unlock prompt.
+                "wallet": wallet_state(),
                 "credentials": creds_info,
                 "credentials_error": creds_error,
                 "rate_limit": self._rate_limiter.status(),
@@ -776,12 +779,16 @@ class AniDBClient:
             with self._lock:
                 password = self._memory_password or ""
         with self._lock:
-            return {
+            result: dict[str, Any] = {
                 "ok": True,
                 "ready": bool(password),
                 "password_in_memory": bool(self._memory_password),
                 "password_source": self._password_source,
             }
+        if not password and wallet_state() == WALLET_LOCKED:
+            locked = AniDBWalletLockedError(base.user)
+            result.update(wallet="locked", code=locked.code, action=locked.action)
+        return result
 
     def _load_identity(self) -> AniDBCredentials:
         if self._credentials is not None:
@@ -821,6 +828,8 @@ class AniDBClient:
             with self._lock:
                 password = self._memory_password or ""
         if not password:
+            if wallet_state() == WALLET_LOCKED:
+                raise AniDBWalletLockedError(base.user)
             raise AniDBAuthError(PASSWORD_REQUIRED_MSG)
         return base.with_password(password)
 

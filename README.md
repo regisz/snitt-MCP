@@ -199,7 +199,7 @@ Typical check: Sheets `sheets_read_records` + Snitt `snitt_list_watchings` / `sn
 | `anidb_vote` | gated `VOTE` (`allow_save=true`; `temporary=true` → Temporary Vote) |
 | `anidb_reset_ban_latch` | clear local ban latch |
 
-Password: process memory (`anidb_set_password`) → `secret-tool` / KWallet → `~/.config/snitt/anidb.pass` (0600) → getpass (CLI) → deprecated `ANIDB_PASS`. Never put the password in `mcp.json`/git. Full setup: `docs/anidb-mcp.md`.
+Password: process memory (`anidb_set_password`) → `secret-tool` / KWallet → `~/.config/snitt/anidb.pass` (0600) → getpass (CLI) → deprecated `ANIDB_PASS`. Never put the password in `mcp.json`/git. A locked desktop wallet is reported as `code: "wallet_locked"` with an unlock hint (CLI exit code 3). Full setup: `docs/anidb-mcp.md`.
 
 Writes default to refuse; only pass `allow_save` / `allow_write=true` after explicit Balázs approval.
 

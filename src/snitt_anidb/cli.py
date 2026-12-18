@@ -8,7 +8,10 @@ import sys
 from typing import Any
 
 from snitt_anidb.client import AniDBClient
-from snitt_anidb.session import AniDBAuthError
+from snitt_anidb.session import AniDBAuthError, AniDBWalletLockedError
+
+# Exit code for scripts: password is in the desktop wallet, but it is locked.
+EXIT_WALLET_LOCKED = 3
 from snitt_client.argparse_compat import argument_parser
 
 
@@ -41,12 +44,18 @@ def run_session_status(client: AniDBClient) -> int:
     :rtype: int
     """
     try:
-        client.hydrate_password(allow_prompt=True)
+        hydrated = client.hydrate_password(allow_prompt=False)
+        if hydrated.get("code") == AniDBWalletLockedError.code:
+            # Do not fall back to getpass: tell the caller to unlock the wallet.
+            _print_json({**hydrated, "ok": False, "error_type": AniDBWalletLockedError.__name__})
+            return EXIT_WALLET_LOCKED
+        if not hydrated.get("ready"):
+            client.hydrate_password(allow_prompt=True)
     except (EOFError, KeyboardInterrupt) as exc:
         _print_json({"ok": False, "error": f"Password prompt cancelled: {exc}"})
         return 1
     except AniDBAuthError as exc:
-        _print_json({"ok": False, "error": str(exc), "error_type": type(exc).__name__})
+        _print_json({"ok": False, "error": str(exc), "error_type": type(exc).__name__, "code": exc.code})
         return 1
     _print_json(client.session_status())
     return 0

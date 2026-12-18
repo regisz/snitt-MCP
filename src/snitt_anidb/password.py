@@ -25,6 +25,15 @@ _INSECURE_MODE_MASK = 0o077
 
 _SUBPROCESS_TIMEOUT = 5.0
 
+# Secret Service (KDE ksecretd / KWallet, GNOME Keyring) default collection.
+_SECRETS_BUS_NAME = "org.freedesktop.secrets"
+_SECRETS_DEFAULT_COLLECTION = "/org/freedesktop/secrets/aliases/default"
+_SECRETS_COLLECTION_IFACE = "org.freedesktop.Secret.Collection"
+
+WALLET_UNLOCKED = "unlocked"
+WALLET_LOCKED = "locked"
+WALLET_UNAVAILABLE = "unavailable"
+
 
 def pass_file_path(explicit: Path | None = None) -> Path:
     """Return the local password file path (not the identity ``anidb.cfg``).
@@ -50,6 +59,33 @@ def kwallet_entry_name(username: str) -> str:
     return KWALLET_ENTRY_PREFIX
 
 
+def _helper_env() -> dict[str, str]:
+    """Return the environment for wallet helpers, with the user's D-Bus bus filled in.
+
+    MCP hosts may start servers with a minimal environment (e.g. only HOME/USER),
+    without ``DBUS_SESSION_BUS_ADDRESS`` or ``XDG_RUNTIME_DIR``. Then
+    ``secret-tool`` / ``busctl`` cannot reach the desktop wallet at all. When the
+    standard per-user bus socket ``/run/user/<uid>/bus`` exists and belongs to
+    this user, point the helpers at it.
+
+    :rtype: dict[str, str]
+    """
+    env = dict(os.environ)
+    if env.get("DBUS_SESSION_BUS_ADDRESS"):
+        return env
+    uid = os.getuid()
+    runtime = Path(env.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}")
+    bus = runtime / "bus"
+    try:
+        if not bus.is_socket() or bus.stat().st_uid != uid:
+            return env
+    except OSError:
+        return env
+    env.setdefault("XDG_RUNTIME_DIR", str(runtime))
+    env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus}"
+    return env
+
+
 def _run_capture(argv: list[str], *, input_text: str | None = None) -> subprocess.CompletedProcess[str] | None:
     """Run a helper CLI; return None on missing binary / failure. Never logs stdout."""
     try:
@@ -60,9 +96,73 @@ def _run_capture(argv: list[str], *, input_text: str | None = None) -> subproces
             text=True,
             input=input_text,
             timeout=_SUBPROCESS_TIMEOUT,
+            env=_helper_env(),
         )
     except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
         return None
+
+
+def secret_service_locked() -> bool | None:
+    """Return whether the default Secret Service collection is locked.
+
+    Reads the ``Locked`` D-Bus property only, so it never opens an unlock
+    prompt. On KDE Plasma 6 the collection is the KWallet ``kdewallet``.
+
+    :returns: True when locked, False when open, None when no Secret Service
+        or no D-Bus CLI (``busctl`` / ``gdbus``) is available.
+    :rtype: bool | None
+    """
+    if shutil.which("busctl") is not None:
+        completed = _run_capture(
+            [
+                "busctl",
+                "--user",
+                "get-property",
+                _SECRETS_BUS_NAME,
+                _SECRETS_DEFAULT_COLLECTION,
+                _SECRETS_COLLECTION_IFACE,
+                "Locked",
+            ]
+        )
+        if completed is not None and completed.returncode == 0:
+            reply = (completed.stdout or "").strip()  # e.g. "b true"
+            if reply in ("b true", "b false"):
+                return reply == "b true"
+    if shutil.which("gdbus") is not None:
+        completed = _run_capture(
+            [
+                "gdbus",
+                "call",
+                "--session",
+                "--dest",
+                _SECRETS_BUS_NAME,
+                "--object-path",
+                _SECRETS_DEFAULT_COLLECTION,
+                "--method",
+                "org.freedesktop.DBus.Properties.Get",
+                _SECRETS_COLLECTION_IFACE,
+                "Locked",
+            ]
+        )
+        if completed is not None and completed.returncode == 0:
+            reply = (completed.stdout or "").strip()  # e.g. "(<true>,)"
+            if "true" in reply:
+                return True
+            if "false" in reply:
+                return False
+    return None
+
+
+def wallet_state() -> str:
+    """Return the desktop wallet state without unlocking it.
+
+    :returns: ``unlocked``, ``locked`` or ``unavailable``.
+    :rtype: str
+    """
+    locked = secret_service_locked()
+    if locked is None:
+        return WALLET_UNAVAILABLE
+    return WALLET_LOCKED if locked else WALLET_UNLOCKED
 
 
 def lookup_secret_tool(username: str) -> str | None:
@@ -148,6 +248,8 @@ def resolve_stored_password(
     """Resolve password from Secret Service / KWallet / pass file (no legacy env).
 
     Order: ``secret-tool`` → ``kwallet-query`` → ``anidb.pass``. Never logs secrets.
+    When the wallet is locked, both wallet lookups are skipped: they would open an
+    unlock prompt that nobody may be there to answer, and block until timeout.
 
     :param str username: AniDB username (wallet attribute / entry).
     :param Path | None pass_file: Optional pass-file override.
@@ -155,12 +257,13 @@ def resolve_stored_password(
         ``pass-file``, or both None when missing.
     :rtype: tuple[str | None, str | None]
     """
-    secret = lookup_secret_tool(username)
-    if secret:
-        return secret, "secret-tool"
-    secret = lookup_kwallet(username)
-    if secret:
-        return secret, "kwallet"
+    if wallet_state() != WALLET_LOCKED:
+        secret = lookup_secret_tool(username)
+        if secret:
+            return secret, "secret-tool"
+        secret = lookup_kwallet(username)
+        if secret:
+            return secret, "kwallet"
     secret = read_pass_file(pass_file)
     if secret:
         return secret, "pass-file"
