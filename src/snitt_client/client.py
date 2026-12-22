@@ -26,6 +26,7 @@ from snitt_client.models import (
     EpisodeUpdatePlan,
     CreateSheetPlan,
     FavoritePlan,
+    PosterPlan,
     LinkEntry,
     LinkPlan,
     LinkUpdatePlan,
@@ -1693,6 +1694,37 @@ class SnittClient:
         from snitt_client.create_plan import apply_create_sheet
 
         return apply_create_sheet(self, plan, allow_save=allow_save)
+
+    def plan_poster(
+        self,
+        *,
+        slug: str,
+        mal_id: int | None = None,
+        image_url: str | None = None,
+        image_file: str | None = None,
+    ) -> PosterPlan:
+        """Dry-run a poster upload from the verified GET form. No POST.
+
+        :param str slug: Existing sheet slug.
+        :param int | None mal_id: Optional MAL anime id for an image_url candidate.
+        :param str | None image_url: Caller-chosen candidate URL.
+        :param str | None image_file: Caller-chosen local file path.
+        :rtype: PosterPlan
+        """
+        from snitt_client.poster_plan import plan_poster
+
+        return plan_poster(self, slug=slug, mal_id=mal_id, image_url=image_url, image_file=image_file)
+
+    def apply_poster(self, plan: PosterPlan, allow_save: bool = False) -> SaveResult:
+        """POST a poster only when allow_save is True, then re-fetch the sheet cover.
+
+        :param PosterPlan plan: Previously built poster plan.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        from snitt_client.poster_plan import apply_poster
+
+        return apply_poster(self, plan, allow_save=allow_save)
 
     def _write_headers(self, csrf_token: str) -> dict[str, str]:
         return {

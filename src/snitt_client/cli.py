@@ -257,6 +257,19 @@ def build_parser() -> argparse.ArgumentParser:
     apply_create.add_argument("--imdb-id")
     apply_create.add_argument("--hungarian-title")
     apply_create.add_argument("--allow-save", action="store_true")
+
+    plan_poster = sub.add_parser("plan-poster", help="Dry-run poster plan for an existing sheet (no upload)")
+    plan_poster.add_argument("--slug", required=True)
+    plan_poster.add_argument("--mal-id", type=int, help="Optional MAL anime id; image_url is a candidate only")
+    plan_poster.add_argument("--image-url", help="Caller-chosen candidate image URL")
+    plan_poster.add_argument("--image-file", help="Caller-chosen local image file")
+
+    apply_poster = sub.add_parser("apply-poster", help="Upload a poster (requires --allow-save)")
+    apply_poster.add_argument("--slug", required=True)
+    apply_poster.add_argument("--mal-id", type=int)
+    apply_poster.add_argument("--image-url")
+    apply_poster.add_argument("--image-file")
+    apply_poster.add_argument("--allow-save", action="store_true")
     return parser
 
 
@@ -541,6 +554,37 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 try:
                     result = client.apply_create_sheet(plan, allow_save=True)
+                except SnittClientError as exc:
+                    return _print_json(
+                        {"ok": False, "saved": False, "error": str(exc), "plan": plan.to_dict()},
+                        exit_code=2,
+                    )
+                return _print_json(
+                    {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
+            if args.command == "plan-poster":
+                plan = client.plan_poster(
+                    slug=args.slug,
+                    mal_id=args.mal_id,
+                    image_url=args.image_url,
+                    image_file=args.image_file,
+                )
+                return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()})
+            if args.command == "apply-poster":
+                if not args.allow_save:
+                    return _print_json(
+                        {"ok": False, "saved": False, "error": "Refusing write without --allow-save"},
+                        exit_code=2,
+                    )
+                plan = client.plan_poster(
+                    slug=args.slug,
+                    mal_id=args.mal_id,
+                    image_url=args.image_url,
+                    image_file=args.image_file,
+                )
+                try:
+                    result = client.apply_poster(plan, allow_save=True)
                 except SnittClientError as exc:
                     return _print_json(
                         {"ok": False, "saved": False, "error": str(exc), "plan": plan.to_dict()},

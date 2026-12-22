@@ -54,6 +54,11 @@ snitt plan-create --kind anime --mal-id 5114
 snitt plan-create --kind asian --mdl-id 713669-the-goblin
 # apply-create without --allow-save refuses and does not POST
 snitt apply-create --kind anime --mal-id 5114
+
+# dry-run poster plan (GET form; MAL image_url is a candidate only; no upload)
+snitt plan-poster --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
+# apply-poster without --allow-save refuses and does not upload
+snitt apply-poster --slug tonikaku-kawaii-joshikou-hen-2023 --image-file ./poster.jpg
 snitt list-descriptions --slug nyarido-szamitas
 
 # streaming + links (GET / dry-run; no POST)
@@ -95,7 +100,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "34"
+        "SNITT_MCP_CATALOG_REV": "36"
       }
     },
     "snitt-sheets": {
@@ -127,7 +132,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `34` for gated create-sheet apply) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `36` for gated poster apply) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ### Tool names
 
@@ -177,6 +182,8 @@ When tools are added or tool annotations change, bump local `mcp.json` `snitt.en
 | `snitt_apply_delete_review` | gated DELETE (`allow_save=true`) |
 | `snitt_plan_create_sheet` | dry-run new sheet from MAL / MyDramaList / IMDb; no POST |
 | `snitt_apply_create_sheet` | gated POST `/filmek` (`allow_save=true`); search refuse; 302 Location verify |
+| `snitt_plan_poster` | dry-run poster form GET; MAL `image_url` candidate only; no upload |
+| `snitt_apply_poster` | gated multipart POST (`allow_save=true`); refuse if poster exists; 302 + cover verify |
 
 #### `snitt-sheets` server (`snitt-sheets-mcp`)
 

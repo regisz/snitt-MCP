@@ -745,3 +745,45 @@ class CreateSheetPlan:
             "sources": dict(self.sources),
             "notes": list(self.notes),
         }
+
+
+@dataclass(frozen=True)
+class PosterPlan:
+    """Dry-run plan for a poster upload. Apply is a separate gated POST."""
+
+    kind: str
+    slug: str
+    method: str
+    path: str
+    form_path: str
+    dry_run: bool
+    saved: bool
+    apply_allowed: bool
+    csrf_token_present: bool
+    form: dict[str, Any]
+    fields: dict[str, str]
+    candidate: dict[str, Any] | None
+    chosen: dict[str, Any] | None
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "slug": self.slug,
+            "method": self.method,
+            "path": self.path,
+            "form_path": self.form_path,
+            "dry_run": self.dry_run,
+            "saved": self.saved,
+            "apply_allowed": self.apply_allowed,
+            "csrf_token_present": self.csrf_token_present,
+            "form": dict(self.form),
+            "fields": dict(self.fields),
+            "candidate": dict(self.candidate) if self.candidate is not None else None,
+            "chosen": dict(self.chosen) if self.chosen is not None else None,
+            "notes": list(self.notes),
+        }

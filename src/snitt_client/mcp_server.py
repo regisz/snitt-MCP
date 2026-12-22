@@ -62,6 +62,8 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_apply_delete_review",
     "snitt_plan_create_sheet",
     "snitt_apply_create_sheet",
+    "snitt_plan_poster",
+    "snitt_apply_poster",
 )
 
 # MCP clients (e.g. Cursor) may skip approval prompts for tools with this hint.
@@ -917,6 +919,55 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
                     hungarian_title=hungarian_title,
                 )
                 result = client.apply_create_sheet(plan, allow_save=True)
+                return {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_poster",
+        description=(
+            "Dry-run poster plan for an existing sheet slug. GET form only. "
+            "MAL image_url is a candidate, not a verified official poster. No upload."
+        ),
+    )
+    def snitt_plan_poster(
+        slug: str,
+        mal_id: int | None = None,
+        image_url: str | None = None,
+        image_file: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_poster(slug=slug, mal_id=mal_id, image_url=image_url, image_file=image_file)
+                return {"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_poster",
+        description=(
+            "POST a poster only when allow_save=true, with a local image_file, if the sheet has no poster yet. "
+            "Success is 302 to the sheet and a /system/covers/ image. Default refuses writes."
+        ),
+    )
+    def snitt_apply_poster(
+        slug: str,
+        mal_id: int | None = None,
+        image_url: str | None = None,
+        image_file: str | None = None,
+        allow_save: bool = False,
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "saved": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_poster first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_poster(slug=slug, mal_id=mal_id, image_url=image_url, image_file=image_file)
+                result = client.apply_poster(plan, allow_save=True)
                 return {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)

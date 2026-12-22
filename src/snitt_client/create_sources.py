@@ -62,6 +62,7 @@ class MalAnimeRecord:
     duration_text: str | None
     studios: tuple[str, ...]
     imdb_url: str | None
+    image_url: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
@@ -79,6 +80,7 @@ class MalAnimeRecord:
             "duration_text": self.duration_text,
             "studios": list(self.studios),
             "imdb_url": self.imdb_url,
+            "image_url": self.image_url,
         }
 
 
@@ -266,7 +268,32 @@ def parse_mal_anime_html(html: str, *, mal_id: int, url: str) -> MalAnimeRecord:
         duration_text=_none_if_blank(pads.get("Duration:")),
         studios=studios,
         imdb_url=imdb_url,
+        image_url=_mal_image_url(soup),
     )
+
+
+def _mal_image_url(soup: BeautifulSoup) -> str | None:
+    """Return the MAL anime cover URL from verified page markup.
+
+    Live GET of /anime/55651 on 2026-12-22 used ``img[itemprop=image]`` with
+    ``data-src``, matching ``meta[property=og:image]``. This URL is a candidate
+    file only; it is not a verified official Snitt poster.
+
+    :param BeautifulSoup soup: Parsed MAL anime HTML.
+    :rtype: str | None
+    """
+    image = soup.select_one("img[itemprop=image]")
+    if image is not None:
+        for attr in ("data-src", "src"):
+            value = (image.get(attr) or "").strip()
+            if value and "spacer.gif" not in value:
+                return value
+    og_image = soup.select_one('meta[property="og:image"]')
+    if og_image is not None:
+        value = (og_image.get("content") or "").strip()
+        if value:
+            return value
+    return None
 
 
 def parse_mdl_title_html(html: str, *, mdl_id: str, url: str) -> MdlTitleRecord:

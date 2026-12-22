@@ -1,0 +1,10 @@
+{
+  "status": 302,
+  "headers": {
+    "content-type": "text/html; charset=utf-8",
+    "location": "https://snitt.hu/filmek/tonikaku-kawaii-joshikou-hen-2023"
+  },
+  "location": "https://snitt.hu/filmek/tonikaku-kawaii-joshikou-hen-2023",
+  "body_sanitized": "<html><body>You are being <a href=\"https://snitt.hu/filmek/tonikaku-kawaii-joshikou-hen-2023\">redirected</a>.</body></html>",
+  "cover_url": "https://assets.snitt.hu/system/covers/normal/covers_156654.jpg?1797970301"
+}
