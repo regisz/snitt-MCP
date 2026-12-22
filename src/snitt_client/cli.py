@@ -10,6 +10,7 @@ from typing import Any
 
 from snitt_client.argparse_compat import argument_parser
 from snitt_client.client import SnittClient, SnittClientError
+from snitt_client.create_sources import SourceReadError
 from snitt_client.session import SessionConfigError
 
 
@@ -241,6 +242,21 @@ def build_parser() -> argparse.ArgumentParser:
     apply_del_r = sub.add_parser("apply-delete-review", help="Delete értékelés (requires --allow-save)")
     apply_del_r.add_argument("--review-id", type=int, required=True)
     apply_del_r.add_argument("--allow-save", action="store_true")
+
+    plan_create = sub.add_parser("plan-create", help="Dry-run plan for a new sheet (no POST)")
+    plan_create.add_argument("--kind", required=True, choices=("anime", "asian", "english"))
+    plan_create.add_argument("--mal-id", type=int)
+    plan_create.add_argument("--mdl-id", help="MyDramaList id-slug, e.g. 713669-the-goblin")
+    plan_create.add_argument("--imdb-id", help="IMDb title id or URL for Company Credits publisher")
+    plan_create.add_argument("--hungarian-title", help="Official Hungarian title when one exists")
+
+    apply_create = sub.add_parser("apply-create", help="Create a new sheet (requires --allow-save)")
+    apply_create.add_argument("--kind", required=True, choices=("anime", "asian", "english"))
+    apply_create.add_argument("--mal-id", type=int)
+    apply_create.add_argument("--mdl-id")
+    apply_create.add_argument("--imdb-id")
+    apply_create.add_argument("--hungarian-title")
+    apply_create.add_argument("--allow-save", action="store_true")
     return parser
 
 
@@ -501,8 +517,41 @@ def main(argv: list[str] | None = None) -> int:
                 plan = client.plan_delete_review(args.review_id)
                 result = client.save_delete_review(plan, allow_save=True)
                 return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
+            if args.command == "plan-create":
+                plan = client.plan_create_sheet(
+                    kind=args.kind,
+                    mal_id=args.mal_id,
+                    mdl_id=args.mdl_id,
+                    imdb_id=args.imdb_id,
+                    hungarian_title=args.hungarian_title,
+                )
+                return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()})
+            if args.command == "apply-create":
+                if not args.allow_save:
+                    return _print_json(
+                        {"ok": False, "saved": False, "error": "Refusing write without --allow-save"},
+                        exit_code=2,
+                    )
+                plan = client.plan_create_sheet(
+                    kind=args.kind,
+                    mal_id=args.mal_id,
+                    mdl_id=args.mdl_id,
+                    imdb_id=args.imdb_id,
+                    hungarian_title=args.hungarian_title,
+                )
+                try:
+                    result = client.apply_create_sheet(plan, allow_save=True)
+                except SnittClientError as exc:
+                    return _print_json(
+                        {"ok": False, "saved": False, "error": str(exc), "plan": plan.to_dict()},
+                        exit_code=2,
+                    )
+                return _print_json(
+                    {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
             return _print_json({"ok": False, "error": f"Unknown command {args.command}"}, exit_code=2)
-    except (SessionConfigError, SnittClientError, httpx_error_types()) as exc:
+    except (SessionConfigError, SnittClientError, SourceReadError, httpx_error_types()) as exc:
         return _print_json({"ok": False, "error": str(exc)}, exit_code=1)
 
 

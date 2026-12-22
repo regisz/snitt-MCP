@@ -1,0 +1,30 @@
+{
+  "method": "POST",
+  "url": "https://snitt.hu/filmek",
+  "status": 302,
+  "headers": {
+    "location": "https://snitt.hu/filmek/tonikaku-kawaii-joshikou-hen-2023",
+    "content-type": "text/html; charset=utf-8",
+    "set-cookie": "REDACTED"
+  },
+  "location": "https://snitt.hu/filmek/tonikaku-kawaii-joshikou-hen-2023",
+  "body_sanitized": "<html><body>You are being <a href=\"https://snitt.hu/filmek/tonikaku-kawaii-joshikou-hen-2023\">redirected</a>.</body></html>",
+  "follow_get": {
+    "url": "https://snitt.hu/filmek/tonikaku-kawaii-joshikou-hen-2023",
+    "status": 200,
+    "final_url": "https://snitt.hu/filmek/tonikaku-kawaii-joshikou-hen-2023"
+  },
+  "follow_h1": "Tonikaku Kawaii: Joshikou-hen (2023) 0% 0 ★",
+  "follow_title": "Tonikaku Kawaii: Joshikou-hen · Film · Snitt",
+  "slug": "tonikaku-kawaii-joshikou-hen-2023",
+  "book_id": 115840,
+  "verified_edit_fields": {
+    "book[title]": "Tonikaku Kawaii: Joshikou-hen",
+    "book[english_title]": "TONIKAWA: Over The Moon For You - High School Days",
+    "book[original_title]": "トニカクカワイイ 女子高編",
+    "book[year]": "2023",
+    "book[publisher]": ""
+  },
+  "header_genre": "anime",
+  "poster_uploaded": false
+}

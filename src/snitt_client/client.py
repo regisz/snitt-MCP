@@ -24,6 +24,7 @@ from snitt_client.models import (
     EpisodeEntry,
     EpisodeFormSnapshot,
     EpisodeUpdatePlan,
+    CreateSheetPlan,
     FavoritePlan,
     LinkEntry,
     LinkPlan,
@@ -83,6 +84,7 @@ class SnittClient:
         config_path: Path | None = None,
         base_url: str = BASE_URL,
         transport: httpx.BaseTransport | None = None,
+        source_transport: httpx.BaseTransport | None = None,
     ) -> None:
         """Create a client with session cookies from ENV/config or an explicit header.
 
@@ -90,10 +92,12 @@ class SnittClient:
         :param Path | None config_path: Optional cookie file path override.
         :param str base_url: Site origin.
         :param httpx.BaseTransport | None transport: Optional httpx transport (tests).
+        :param httpx.BaseTransport | None source_transport: Optional MAL/MDL/IMDb transport (tests).
         """
         header = cookie_header if cookie_header is not None else load_cookie_header(config_path)
         cookies = cookie_header_to_httpx_cookies(header)
         self.base_url = base_url.rstrip("/")
+        self.source_transport = source_transport
         self._client = httpx.Client(
             base_url=self.base_url,
             cookies=cookies,
@@ -1649,6 +1653,46 @@ class SnittClient:
             already_present=already,
             notes=tuple(notes),
         )
+
+    def plan_create_sheet(
+        self,
+        *,
+        kind: str,
+        mal_id: int | None = None,
+        mdl_id: str | None = None,
+        imdb_id: str | None = None,
+        hungarian_title: str | None = None,
+    ) -> CreateSheetPlan:
+        """Dry-run a new sheet from the form-named public source. No POST.
+
+        :param str kind: ``anime``, ``asian``, or ``english``.
+        :param int | None mal_id: MAL anime id.
+        :param str | None mdl_id: MyDramaList id-slug.
+        :param str | None imdb_id: Optional IMDb title id.
+        :param str | None hungarian_title: Hungarian title when one exists.
+        :rtype: CreateSheetPlan
+        """
+        from snitt_client.create_plan import plan_create_sheet
+
+        return plan_create_sheet(
+            self,
+            kind=kind,
+            mal_id=mal_id,
+            mdl_id=mdl_id,
+            imdb_id=imdb_id,
+            hungarian_title=hungarian_title,
+        )
+
+    def apply_create_sheet(self, plan: CreateSheetPlan, allow_save: bool = False) -> SaveResult:
+        """POST /filmek only when allow_save is True, then re-fetch the Location sheet.
+
+        :param CreateSheetPlan plan: Previously built create plan.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        from snitt_client.create_plan import apply_create_sheet
+
+        return apply_create_sheet(self, plan, allow_save=allow_save)
 
     def _write_headers(self, csrf_token: str) -> dict[str, str]:
         return {

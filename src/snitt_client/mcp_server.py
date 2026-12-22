@@ -11,10 +11,11 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from snitt_client.client import SnittClient, SnittClientError
+from snitt_client.create_sources import SourceReadError
 from snitt_client.session import SessionConfigError
 
 ClientFactory = Callable[[], SnittClient]
-_TOOL_ERRORS = (SessionConfigError, SnittClientError, OSError, httpx.HTTPError)
+_TOOL_ERRORS = (SessionConfigError, SnittClientError, SourceReadError, OSError, httpx.HTTPError)
 
 TOOL_NAMES: tuple[str, ...] = (
     "snitt_fetch_sheet",
@@ -59,6 +60,8 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_apply_delete_watching",
     "snitt_plan_delete_review",
     "snitt_apply_delete_review",
+    "snitt_plan_create_sheet",
+    "snitt_apply_create_sheet",
 )
 
 # MCP clients (e.g. Cursor) may skip approval prompts for tools with this hint.
@@ -852,6 +855,69 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
                 plan = client.plan_delete_review(review_id)
                 result = client.save_delete_review(plan, allow_save=True)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_create_sheet",
+        description=(
+            "Dry-run plan for a new Snitt sheet from the form-named source "
+            "(anime MAL, Asian MyDramaList, English IMDb). No POST."
+        ),
+    )
+    def snitt_plan_create_sheet(
+        kind: str,
+        mal_id: int | None = None,
+        mdl_id: str | None = None,
+        imdb_id: str | None = None,
+        hungarian_title: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_create_sheet(
+                    kind=kind,
+                    mal_id=mal_id,
+                    mdl_id=mdl_id,
+                    imdb_id=imdb_id,
+                    hungarian_title=hungarian_title,
+                )
+                return {"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_create_sheet",
+        description=(
+            "POST /filmek only when allow_save=true, after search finds no existing title, "
+            "then re-fetch the 302 Location sheet. Default refuses writes. Publisher stays empty."
+        ),
+    )
+    def snitt_apply_create_sheet(
+        kind: str,
+        mal_id: int | None = None,
+        mdl_id: str | None = None,
+        imdb_id: str | None = None,
+        hungarian_title: str | None = None,
+        allow_save: bool = False,
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "saved": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_create_sheet first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_create_sheet(
+                    kind=kind,
+                    mal_id=mal_id,
+                    mdl_id=mdl_id,
+                    imdb_id=imdb_id,
+                    hungarian_title=hungarian_title,
+                )
+                result = client.apply_create_sheet(plan, allow_save=True)
+                return {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 

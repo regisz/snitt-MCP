@@ -48,6 +48,12 @@ snitt plan-tag --slug grancrest-senki --name politika
 
 # dry-run description plan (no POST)
 snitt plan-description --slug dota-a-sarkany-vere --text "példa szöveg"
+
+# dry-run new sheet plan (no POST)
+snitt plan-create --kind anime --mal-id 5114
+snitt plan-create --kind asian --mdl-id 713669-the-goblin
+# apply-create without --allow-save refuses and does not POST
+snitt apply-create --kind anime --mal-id 5114
 snitt list-descriptions --slug nyarido-szamitas
 
 # streaming + links (GET / dry-run; no POST)
@@ -89,7 +95,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "32"
+        "SNITT_MCP_CATALOG_REV": "34"
       }
     },
     "snitt-sheets": {
@@ -121,7 +127,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `32` for episode title tools plus readOnlyHint on list/fetch/resolve/verify) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `34` for gated create-sheet apply) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ### Tool names
 
@@ -169,6 +175,8 @@ When tools are added or tool annotations change, bump local `mcp.json` `snitt.en
 | `snitt_apply_delete_watching` | gated DELETE (`allow_save=true`) |
 | `snitt_plan_delete_review` | dry-run delete one értékelés |
 | `snitt_apply_delete_review` | gated DELETE (`allow_save=true`) |
+| `snitt_plan_create_sheet` | dry-run new sheet from MAL / MyDramaList / IMDb; no POST |
+| `snitt_apply_create_sheet` | gated POST `/filmek` (`allow_save=true`); search refuse; 302 Location verify |
 
 #### `snitt-sheets` server (`snitt-sheets-mcp`)
 

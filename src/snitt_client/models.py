@@ -707,3 +707,41 @@ class EpisodeUpdatePlan:
             "editable": self.editable,
             "notes": list(self.notes),
         }
+
+
+@dataclass(frozen=True)
+class CreateSheetPlan:
+    """Dry-run plan for a new sheet. POST /filmek is not applied."""
+
+    kind: str
+    work_kind: str
+    method: str
+    path: str
+    dry_run: bool
+    saved: bool
+    apply_allowed: bool
+    fields: dict[str, str]
+    filled_from: dict[str, str]
+    empty: dict[str, str]
+    sources: dict[str, Any]
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "work_kind": self.work_kind,
+            "method": self.method,
+            "path": self.path,
+            "dry_run": self.dry_run,
+            "saved": self.saved,
+            "apply_allowed": self.apply_allowed,
+            "fields": dict(self.fields),
+            "filled_from": dict(self.filled_from),
+            "empty": dict(self.empty),
+            "sources": dict(self.sources),
+            "notes": list(self.notes),
+        }
