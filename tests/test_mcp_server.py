@@ -108,6 +108,8 @@ def test_apply_tools_refuse_without_allow_save() -> None:
         ("snitt_apply_delete_review", {"review_id": 1}),
         ("snitt_apply_create_sheet", {"kind": "anime", "mal_id": 5114}),
         ("snitt_apply_poster", {"slug": "tonikaku-kawaii-joshikou-hen-2023"}),
+        ("snitt_apply_full_create", {"kind": "anime", "mal_id": 55651}),
+        ("snitt_apply_repair", {"slug": "tonikaku-kawaii-joshikou-hen-2023", "mal_id": 55651}),
     ):
         result = _call(mcp, tool_name, args)
         assert result["ok"] is False

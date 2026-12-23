@@ -1,0 +1,284 @@
+"""Source-page links and MAL episode rows shared by full-create and repair."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+from urllib.parse import parse_qs, urljoin, urlparse
+
+from bs4 import BeautifulSoup
+
+from snitt_client.create_sources import MalAnimeRecord, SourceClient, SourceReadError, parse_mal_aired_start
+
+LINK_RULE: tuple[str, ...] = (
+    "MAL",
+    "AniDB",
+    "AniList",
+    "Crunchyroll",
+    "other streaming",
+    "Wikipedia",
+    "official site",
+    "IMDb",
+)
+LINK_RULE_NOTE = (
+    "Add a link only when the source page gives the URL: MAL, AniDB, AniList, Crunchyroll if available, "
+    "other streaming if present, Wikipedia, official site, IMDb. Do not invent URLs."
+)
+EPISODE_APPLY_REFUSED = (
+    "Episode create apply is refused: GET /filmek/<slug>/epizodok/uj and POST /filmek/<slug>/epizodok are verified, "
+    "but no sanitized Mentés response sample exists."
+)
+_MAL_ID_RE = re.compile(r"myanimelist\.net/anime/(\d+)", re.IGNORECASE)
+_MAX_EPISODE_PAGES = 40
+
+
+def collect_mal_links(html: str, mal: MalAnimeRecord) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Collect rule links that the MAL anime page actually contains.
+
+    :param str html: MAL anime page HTML.
+    :param MalAnimeRecord mal: Parsed MAL record for the same page.
+    :rtype: tuple[list[dict[str, Any]], dict[str, str]]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    found: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(kind: str, url: str, title: str, source: str) -> None:
+        cleaned = url.strip()
+        if not cleaned or not (cleaned.startswith("http://") or cleaned.startswith("https://")):
+            return
+        key = cleaned.rstrip("/").casefold()
+        if key in seen:
+            return
+        seen.add(key)
+        found.append({"kind": kind, "url": cleaned, "title": title, "source": source})
+
+    mal_url = mal.canonical_url or mal.url
+    add("MAL", mal_url, "MyAnimeList", f"MAL {mal.mal_id} page URL")
+    for anchor in soup.select("a[href]"):
+        href = (anchor.get("href") or "").strip()
+        caption = _caption(anchor)
+        host = (urlparse(href).hostname or "").lower()
+        click_type = anchor.get("data-ga-click-type") or ""
+        if "official-site" in click_type or caption == "Official Site":
+            add("official site", href, "Official Site", f"MAL {mal.mal_id} Available At")
+        elif host.endswith("anidb.net") or caption == "AniDB":
+            add("AniDB", href, "AniDB", f"MAL {mal.mal_id} Resources")
+        elif host.endswith("anilist.co"):
+            add("AniList", href, "AniList", f"MAL {mal.mal_id} page link")
+        elif "wikipedia.org" in host or caption == "Wikipedia":
+            add("Wikipedia", href, "Wikipedia", f"MAL {mal.mal_id} Resources")
+        elif "imdb.com" in host:
+            add("IMDb", href, "IMDb", f"MAL {mal.mal_id} page link")
+    if mal.imdb_url:
+        add("IMDb", mal.imdb_url, "IMDb", f"MAL {mal.mal_id} IMDb link")
+    for anchor in soup.select("a.broadcast-item[href]"):
+        href = (anchor.get("href") or "").strip()
+        caption = _caption(anchor) or (anchor.get("title") or "").strip() or "streaming"
+        url = _streaming_url(href)
+        if not url:
+            continue
+        kind = "Crunchyroll" if "crunchyroll" in caption.casefold() or "crunchyroll.com" in url else "other streaming"
+        add(kind, url, "Crunchyroll" if kind == "Crunchyroll" else caption, f"MAL {mal.mal_id} Streaming Platforms")
+    empty = _empty_kinds(found)
+    return found, empty
+
+
+def mal_id_from_links(urls: list[str]) -> int | None:
+    """Return the first MAL anime id found in existing sheet link URLs.
+
+    :param list[str] urls: Link URLs already on the sheet.
+    :rtype: int | None
+    """
+    for url in urls:
+        match = _MAL_ID_RE.search(url or "")
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def is_series(mal: MalAnimeRecord) -> bool:
+    """Return whether MAL type or episode count marks the work as a series.
+
+    :param MalAnimeRecord mal: Parsed MAL anime record.
+    :rtype: bool
+    """
+    media_type = (mal.media_type or "").strip().upper()
+    if media_type == "TV":
+        return True
+    count = episode_count(mal.episodes_text)
+    return count is not None and count > 1
+
+
+def episode_count(episodes_text: str | None) -> int | None:
+    """Parse a MAL Episodes value when it is a plain integer.
+
+    :param str | None episodes_text: MAL Episodes pad text.
+    :rtype: int | None
+    """
+    text = (episodes_text or "").strip()
+    if text.isdigit():
+        return int(text)
+    return None
+
+
+def plan_mal_episodes(sources: SourceClient, mal: MalAnimeRecord) -> tuple[list[dict[str, Any]], str | None]:
+    """GET the MAL episode list and return planned Snitt episode fields.
+
+    Episode list URL is the page canonical URL plus ``/episode``. Pagination
+    follows ``div.pagination a[href*='offset=']`` from the 2026-12-22 MAL pages.
+
+    :param SourceClient sources: Public source client.
+    :param MalAnimeRecord mal: Parsed MAL anime record.
+    :rtype: tuple[list[dict[str, Any]], str | None]
+    """
+    if not is_series(mal):
+        return [], "MAL type and episode count do not mark this work as a series; no episode plan."
+    if not mal.canonical_url:
+        return [], "MAL page had no canonical URL; episode list URL was not guessed."
+    first_url = mal.canonical_url.rstrip("/") + "/episode"
+    pending = [first_url]
+    seen_pages: set[str] = set()
+    episodes: list[dict[str, Any]] = []
+    seen_numbers: set[int] = set()
+    while pending and len(seen_pages) < _MAX_EPISODE_PAGES:
+        page_url = pending.pop(0)
+        if page_url in seen_pages:
+            continue
+        seen_pages.add(page_url)
+        try:
+            html = sources.fetch_mal_html(page_url)
+        except SourceReadError as exc:
+            return episodes, str(exc)
+        page_episodes, next_urls = parse_mal_episode_list_html(html, page_url=page_url)
+        for item in page_episodes:
+            number = item["episode_number"]
+            if number in seen_numbers:
+                continue
+            seen_numbers.add(number)
+            episodes.append(item)
+        for next_url in next_urls:
+            if next_url not in seen_pages and next_url not in pending:
+                pending.append(next_url)
+    episodes.sort(key=lambda item: item["episode_number"])
+    if not episodes:
+        return [], f"MAL episode list {first_url} had no table.episode_list rows."
+    return episodes, None
+
+
+def parse_mal_episode_list_html(html: str, *, page_url: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Parse ``table.episode_list`` rows and pagination links.
+
+    Verified row markup on 2026-12-22: ``tr.episode-list-data``, ``td.episode-number``,
+    ``td.episode-title a``, ``span.di-ib``, ``td.episode-aired``.
+
+    :param str html: MAL episode list HTML.
+    :param str page_url: URL of this list page, used to resolve pagination hrefs.
+    :rtype: tuple[list[dict[str, Any]], list[str]]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    episodes: list[dict[str, Any]] = []
+    for row in soup.select("table.episode_list tr.episode-list-data"):
+        number_cell = row.select_one("td.episode-number")
+        raw_number = (number_cell.get("data-raw") if number_cell else None) or (
+            number_cell.get_text(" ", strip=True) if number_cell else ""
+        )
+        if not str(raw_number).isdigit():
+            continue
+        number = int(raw_number)
+        title_cell = row.select_one("td.episode-title")
+        english = ""
+        original = ""
+        if title_cell is not None:
+            link = title_cell.select_one("a")
+            english = link.get_text(" ", strip=True) if link else ""
+            span = title_cell.select_one("span.di-ib")
+            original = span.get_text(" ", strip=True) if span else ""
+        aired = row.select_one("td.episode-aired")
+        aired_text = aired.get_text(" ", strip=True) if aired else ""
+        fields = {
+            "episode[episode]": str(number),
+            "episode[is_special]": "0",
+            "episode[title]": "",
+            "episode[english_title]": english,
+            "episode[original_title]": original,
+            "episode[written_by]": "",
+            "episode[directed_by]": "",
+        }
+        aired_parts = parse_mal_aired_start(aired_text)
+        if aired_parts:
+            year, month, day = aired_parts
+            fields["episode[original_air_date(1i)]"] = str(year)
+            fields["episode[original_air_date(2i)]"] = str(month)
+            fields["episode[original_air_date(3i)]"] = str(day)
+        episodes.append(
+            {
+                "episode_number": number,
+                "english_title": english or None,
+                "original_title": original or None,
+                "aired_text": aired_text or None,
+                "hungarian_title": None,
+                "fields": fields,
+                "method": "POST",
+                "path": "/filmek/<slug>/epizodok",
+                "form_path": "/filmek/<slug>/epizodok/uj",
+                "apply_allowed": False,
+                "apply_refused": EPISODE_APPLY_REFUSED,
+                "source": page_url,
+            }
+        )
+    next_urls: list[str] = []
+    for anchor in soup.select("div.pagination a[href*='offset=']"):
+        href = (anchor.get("href") or "").strip()
+        if href:
+            next_urls.append(urljoin(page_url, href))
+    return episodes, next_urls
+
+
+def urls_already_present(planned_url: str, existing_urls: list[str]) -> bool:
+    """Return whether an existing sheet link matches the planned URL.
+
+    :param str planned_url: URL from the source page.
+    :param list[str] existing_urls: URLs already on the sheet.
+    :rtype: bool
+    """
+    wanted = _normalize_link_url(planned_url)
+    return any(_normalize_link_url(url) == wanted for url in existing_urls)
+
+
+def _caption(anchor) -> str:
+    caption = anchor.select_one("div.caption")
+    if caption is not None:
+        return caption.get_text(" ", strip=True)
+    return anchor.get_text(" ", strip=True)
+
+
+def _streaming_url(href: str) -> str | None:
+    parsed = urlparse(href)
+    host = (parsed.hostname or "").lower()
+    if host == "click.justwatch.com":
+        destination = parse_qs(parsed.query).get("r", [""])[0].strip()
+        if destination.startswith("http://") or destination.startswith("https://"):
+            return destination
+        return None
+    if href.startswith("http://") or href.startswith("https://"):
+        return href
+    return None
+
+
+def _empty_kinds(found: list[dict[str, Any]]) -> dict[str, str]:
+    present = {item["kind"] for item in found}
+    empty: dict[str, str] = {}
+    for kind in LINK_RULE:
+        if kind not in present:
+            empty[kind] = "The source page did not give a URL for this link kind."
+    return empty
+
+
+def _normalize_link_url(url: str) -> str:
+    parsed = urlparse(url.strip())
+    host = (parsed.hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    path = parsed.path.rstrip("/")
+    return f"{host}{path}?{parsed.query}".casefold()

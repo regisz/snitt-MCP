@@ -63,6 +63,8 @@ class MalAnimeRecord:
     studios: tuple[str, ...]
     imdb_url: str | None
     image_url: str | None = None
+    episodes_text: str | None = None
+    canonical_url: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
@@ -81,6 +83,8 @@ class MalAnimeRecord:
             "studios": list(self.studios),
             "imdb_url": self.imdb_url,
             "image_url": self.image_url,
+            "episodes_text": self.episodes_text,
+            "canonical_url": self.canonical_url,
         }
 
 
@@ -269,6 +273,8 @@ def parse_mal_anime_html(html: str, *, mal_id: int, url: str) -> MalAnimeRecord:
         studios=studios,
         imdb_url=imdb_url,
         image_url=_mal_image_url(soup),
+        episodes_text=_none_if_blank(pads.get("Episodes:")),
+        canonical_url=_mal_canonical_url(soup),
     )
 
 
@@ -291,6 +297,28 @@ def _mal_image_url(soup: BeautifulSoup) -> str | None:
     og_image = soup.select_one('meta[property="og:image"]')
     if og_image is not None:
         value = (og_image.get("content") or "").strip()
+        if value:
+            return value
+    return None
+
+
+def _mal_canonical_url(soup: BeautifulSoup) -> str | None:
+    """Return the MAL canonical anime URL when the page names one.
+
+    Live GET of /anime/55651 on 2026-12-22 used ``link[rel=canonical]`` and the
+    same value on ``meta[property=og:url]``.
+
+    :param BeautifulSoup soup: Parsed MAL anime HTML.
+    :rtype: str | None
+    """
+    canonical = soup.select_one("link[rel=canonical]")
+    if canonical is not None:
+        value = (canonical.get("href") or "").strip()
+        if value:
+            return value
+    og_url = soup.select_one('meta[property="og:url"]')
+    if og_url is not None:
+        value = (og_url.get("content") or "").strip()
         if value:
             return value
     return None
@@ -398,6 +426,17 @@ class SourceClient:
         if response.status_code != 200:
             raise SourceReadError(f"MAL GET {url} returned HTTP {response.status_code}")
         return parse_mal_anime_html(response.text, mal_id=mal_id, url=str(response.url))
+
+    def fetch_mal_html(self, url: str) -> str:
+        """GET a MAL URL and return the HTML body.
+
+        :param str url: Absolute MAL URL from a verified page link or canonical URL.
+        :rtype: str
+        """
+        response = self._client.get(url)
+        if response.status_code != 200:
+            raise SourceReadError(f"MAL GET {url} returned HTTP {response.status_code}")
+        return response.text
 
     def fetch_mdl_title(self, mdl_id: str) -> MdlTitleRecord:
         """GET and parse a MyDramaList title page.

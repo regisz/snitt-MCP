@@ -64,6 +64,10 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_apply_create_sheet",
     "snitt_plan_poster",
     "snitt_apply_poster",
+    "snitt_plan_full_create",
+    "snitt_apply_full_create",
+    "snitt_plan_repair",
+    "snitt_apply_repair",
 )
 
 # MCP clients (e.g. Cursor) may skip approval prompts for tools with this hint.
@@ -969,6 +973,162 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
                 plan = client.plan_poster(slug=slug, mal_id=mal_id, image_url=image_url, image_file=image_file)
                 result = client.apply_poster(plan, allow_save=True)
                 return {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_full_create",
+        description=(
+            "Dry-run full create: sheet plan, caller poster file, source links, caller description/genre/tag/streaming, "
+            "and series episodes. Links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, "
+            "other streaming if present, Wikipedia, official site, IMDb. No POST."
+        ),
+    )
+    def snitt_plan_full_create(
+        kind: str,
+        mal_id: int | None = None,
+        mdl_id: str | None = None,
+        imdb_id: str | None = None,
+        hungarian_title: str | None = None,
+        image_file: str | None = None,
+        description: str | None = None,
+        genres: list[str] | None = None,
+        tags: list[str] | None = None,
+        streaming: list[str] | None = None,
+    ) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_full_create(
+                    kind=kind,
+                    mal_id=mal_id,
+                    mdl_id=mdl_id,
+                    imdb_id=imdb_id,
+                    hungarian_title=hungarian_title,
+                    image_file=image_file,
+                    description=description,
+                    genres=genres,
+                    tags=tags,
+                    streaming=streaming,
+                )
+                return {"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_full_create",
+        description=(
+            "Apply full create only when allow_save=true. Episode create refuses until a sanitized Mentés sample exists. "
+            "Default refuses writes."
+        ),
+    )
+    def snitt_apply_full_create(
+        kind: str,
+        mal_id: int | None = None,
+        mdl_id: str | None = None,
+        imdb_id: str | None = None,
+        hungarian_title: str | None = None,
+        image_file: str | None = None,
+        description: str | None = None,
+        genres: list[str] | None = None,
+        tags: list[str] | None = None,
+        streaming: list[str] | None = None,
+        allow_save: bool = False,
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "saved": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_full_create first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_full_create(
+                    kind=kind,
+                    mal_id=mal_id,
+                    mdl_id=mdl_id,
+                    imdb_id=imdb_id,
+                    hungarian_title=hungarian_title,
+                    image_file=image_file,
+                    description=description,
+                    genres=genres,
+                    tags=tags,
+                    streaming=streaming,
+                )
+                result = client.apply_full_create(plan, allow_save=True)
+                return {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_repair",
+        description=(
+            "Dry-run repair of an existing sheet. Does not create a sheet. Links only when the source gives the URL: "
+            "MAL, AniDB, AniList, Crunchyroll if available, other streaming if present, Wikipedia, official site, IMDb. "
+            "Lists missing links. Episode create is planned only; apply refuses it. No POST."
+        ),
+    )
+    def snitt_plan_repair(
+        slug: str,
+        mal_id: int | None = None,
+        image_file: str | None = None,
+        description: str | None = None,
+        genres: list[str] | None = None,
+        tags: list[str] | None = None,
+        streaming: list[str] | None = None,
+    ) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_repair(
+                    slug=slug,
+                    mal_id=mal_id,
+                    image_file=image_file,
+                    description=description,
+                    genres=genres,
+                    tags=tags,
+                    streaming=streaming,
+                )
+                return {"ok": True, "dry_run": True, "saved": False, "plan": plan}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_repair",
+        description=(
+            "Apply repair of an existing sheet only when allow_save=true. Never creates a sheet. "
+            "Episode create refuses until a sanitized Mentés sample exists. Default refuses writes."
+        ),
+    )
+    def snitt_apply_repair(
+        slug: str,
+        mal_id: int | None = None,
+        image_file: str | None = None,
+        description: str | None = None,
+        genres: list[str] | None = None,
+        tags: list[str] | None = None,
+        streaming: list[str] | None = None,
+        allow_save: bool = False,
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "saved": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_repair first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_repair(
+                    slug=slug,
+                    mal_id=mal_id,
+                    image_file=image_file,
+                    description=description,
+                    genres=genres,
+                    tags=tags,
+                    streaming=streaming,
+                )
+                result = client.apply_repair(plan, allow_save=True)
+                return {"ok": result.ok, "saved": bool(result.ok), "plan": plan, "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 

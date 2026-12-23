@@ -26,6 +26,7 @@ from snitt_client.models import (
     EpisodeUpdatePlan,
     CreateSheetPlan,
     FavoritePlan,
+    FullCreatePlan,
     PosterPlan,
     LinkEntry,
     LinkPlan,
@@ -1725,6 +1726,90 @@ class SnittClient:
         from snitt_client.poster_plan import apply_poster
 
         return apply_poster(self, plan, allow_save=allow_save)
+
+    def plan_full_create(
+        self,
+        *,
+        kind: str,
+        mal_id: int | None = None,
+        mdl_id: str | None = None,
+        imdb_id: str | None = None,
+        hungarian_title: str | None = None,
+        image_file: str | None = None,
+        description: str | None = None,
+        genres: list[str] | None = None,
+        tags: list[str] | None = None,
+        streaming: list[str] | None = None,
+    ) -> FullCreatePlan:
+        """Dry-run full create. No sheet, poster, link, or episode POST.
+
+        :rtype: FullCreatePlan
+        """
+        from snitt_client.full_create import plan_full_create
+
+        return plan_full_create(
+            self,
+            kind=kind,
+            mal_id=mal_id,
+            mdl_id=mdl_id,
+            imdb_id=imdb_id,
+            hungarian_title=hungarian_title,
+            image_file=image_file,
+            description=description,
+            genres=genres,
+            tags=tags,
+            streaming=streaming,
+        )
+
+    def apply_full_create(self, plan: FullCreatePlan, allow_save: bool = False) -> SaveResult:
+        """Apply full create only when allow_save is True. Episode create still refuses.
+
+        :param FullCreatePlan plan: Previously built full-create plan.
+        :param bool allow_save: Explicit write gate.
+        :rtype: SaveResult
+        """
+        from snitt_client.full_create import apply_full_create
+
+        return apply_full_create(self, plan, allow_save=allow_save)
+
+    def plan_repair(
+        self,
+        *,
+        slug: str,
+        mal_id: int | None = None,
+        image_file: str | None = None,
+        description: str | None = None,
+        genres: list[str] | None = None,
+        tags: list[str] | None = None,
+        streaming: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Dry-run repair of an existing sheet. Does not create a sheet or POST.
+
+        :rtype: dict[str, Any]
+        """
+        from snitt_client.repair_plan import plan_repair
+
+        return plan_repair(
+            self,
+            slug=slug,
+            mal_id=mal_id,
+            image_file=image_file,
+            description=description,
+            genres=genres,
+            tags=tags,
+            streaming=streaming,
+        )
+
+    def apply_repair(self, plan: dict[str, Any], allow_save: bool = False) -> SaveResult:
+        """Apply repair only when allow_save is True. Never creates a sheet or episode.
+
+        :param dict[str, Any] plan: Previously built repair plan.
+        :param bool allow_save: Explicit write gate.
+        :rtype: SaveResult
+        """
+        from snitt_client.repair_plan import apply_repair
+
+        return apply_repair(self, plan, allow_save=allow_save)
 
     def _write_headers(self, csrf_token: str) -> dict[str, str]:
         return {

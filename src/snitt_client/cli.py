@@ -270,7 +270,42 @@ def build_parser() -> argparse.ArgumentParser:
     apply_poster.add_argument("--image-url")
     apply_poster.add_argument("--image-file")
     apply_poster.add_argument("--allow-save", action="store_true")
+
+    plan_full = sub.add_parser("plan-full-create", help="Dry-run full create (no POST)")
+    _add_full_create_args(plan_full)
+    apply_full = sub.add_parser("apply-full-create", help="Apply full create (requires --allow-save)")
+    _add_full_create_args(apply_full)
+    apply_full.add_argument("--allow-save", action="store_true")
+
+    plan_repair = sub.add_parser("plan-repair", help="Dry-run repair of an existing sheet (no POST, no new sheet)")
+    _add_repair_args(plan_repair)
+    apply_repair = sub.add_parser("apply-repair", help="Apply repair (requires --allow-save; no new sheet)")
+    _add_repair_args(apply_repair)
+    apply_repair.add_argument("--allow-save", action="store_true")
     return parser
+
+
+def _add_full_create_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--kind", required=True, choices=("anime", "asian", "english"))
+    parser.add_argument("--mal-id", type=int)
+    parser.add_argument("--mdl-id")
+    parser.add_argument("--imdb-id")
+    parser.add_argument("--hungarian-title")
+    parser.add_argument("--image-file", help="Caller-chosen local poster file")
+    parser.add_argument("--description", help="Caller-supplied Hungarian description")
+    parser.add_argument("--genre", action="append", default=[], help="Caller genre name; repeatable")
+    parser.add_argument("--tag", action="append", default=[], help="Caller open tag name; repeatable")
+    parser.add_argument("--streaming", action="append", default=[], help="Caller Snitt streaming service; repeatable")
+
+
+def _add_repair_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--slug", required=True)
+    parser.add_argument("--mal-id", type=int, help="MAL id when the sheet has no MAL link yet")
+    parser.add_argument("--image-file")
+    parser.add_argument("--description")
+    parser.add_argument("--genre", action="append", default=[])
+    parser.add_argument("--tag", action="append", default=[])
+    parser.add_argument("--streaming", action="append", default=[])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -571,6 +606,86 @@ def main(argv: list[str] | None = None) -> int:
                     image_file=args.image_file,
                 )
                 return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()})
+            if args.command == "plan-full-create":
+                plan = client.plan_full_create(
+                    kind=args.kind,
+                    mal_id=args.mal_id,
+                    mdl_id=args.mdl_id,
+                    imdb_id=args.imdb_id,
+                    hungarian_title=args.hungarian_title,
+                    image_file=args.image_file,
+                    description=args.description,
+                    genres=args.genre,
+                    tags=args.tag,
+                    streaming=args.streaming,
+                )
+                return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()})
+            if args.command == "apply-full-create":
+                if not args.allow_save:
+                    return _print_json(
+                        {"ok": False, "saved": False, "error": "Refusing write without --allow-save"},
+                        exit_code=2,
+                    )
+                plan = client.plan_full_create(
+                    kind=args.kind,
+                    mal_id=args.mal_id,
+                    mdl_id=args.mdl_id,
+                    imdb_id=args.imdb_id,
+                    hungarian_title=args.hungarian_title,
+                    image_file=args.image_file,
+                    description=args.description,
+                    genres=args.genre,
+                    tags=args.tag,
+                    streaming=args.streaming,
+                )
+                try:
+                    result = client.apply_full_create(plan, allow_save=True)
+                except SnittClientError as exc:
+                    return _print_json(
+                        {"ok": False, "saved": False, "error": str(exc), "plan": plan.to_dict()},
+                        exit_code=2,
+                    )
+                return _print_json(
+                    {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
+            if args.command == "plan-repair":
+                plan = client.plan_repair(
+                    slug=args.slug,
+                    mal_id=args.mal_id,
+                    image_file=args.image_file,
+                    description=args.description,
+                    genres=args.genre,
+                    tags=args.tag,
+                    streaming=args.streaming,
+                )
+                return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan})
+            if args.command == "apply-repair":
+                if not args.allow_save:
+                    return _print_json(
+                        {"ok": False, "saved": False, "error": "Refusing write without --allow-save"},
+                        exit_code=2,
+                    )
+                plan = client.plan_repair(
+                    slug=args.slug,
+                    mal_id=args.mal_id,
+                    image_file=args.image_file,
+                    description=args.description,
+                    genres=args.genre,
+                    tags=args.tag,
+                    streaming=args.streaming,
+                )
+                try:
+                    result = client.apply_repair(plan, allow_save=True)
+                except SnittClientError as exc:
+                    return _print_json(
+                        {"ok": False, "saved": False, "error": str(exc), "plan": plan},
+                        exit_code=2,
+                    )
+                return _print_json(
+                    {"ok": result.ok, "saved": bool(result.ok), "plan": plan, "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
             if args.command == "apply-poster":
                 if not args.allow_save:
                     return _print_json(

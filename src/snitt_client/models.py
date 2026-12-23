@@ -787,3 +787,47 @@ class PosterPlan:
             "chosen": dict(self.chosen) if self.chosen is not None else None,
             "notes": list(self.notes),
         }
+
+
+@dataclass(frozen=True)
+class FullCreatePlan:
+    """Dry-run plan for sheet, poster, links, caller fields, and series episodes."""
+
+    kind: str
+    work_kind: str
+    dry_run: bool
+    saved: bool
+    apply_allowed: bool
+    episode_apply_allowed: bool
+    create: dict[str, Any]
+    poster: dict[str, Any] | None
+    links: tuple[dict[str, Any], ...]
+    empty_links: dict[str, str]
+    caller: dict[str, Any]
+    episodes: tuple[dict[str, Any], ...]
+    existing_sheet: dict[str, str] | None
+    link_rule: tuple[str, ...]
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "work_kind": self.work_kind,
+            "dry_run": self.dry_run,
+            "saved": self.saved,
+            "apply_allowed": self.apply_allowed,
+            "episode_apply_allowed": self.episode_apply_allowed,
+            "create": dict(self.create),
+            "poster": dict(self.poster) if self.poster is not None else None,
+            "links": [dict(item) for item in self.links],
+            "empty_links": dict(self.empty_links),
+            "caller": dict(self.caller),
+            "episodes": [dict(item) for item in self.episodes],
+            "existing_sheet": dict(self.existing_sheet) if self.existing_sheet is not None else None,
+            "link_rule": list(self.link_rule),
+            "notes": list(self.notes),
+        }

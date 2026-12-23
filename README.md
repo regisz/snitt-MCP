@@ -55,6 +55,15 @@ snitt plan-create --kind asian --mdl-id 713669-the-goblin
 # apply-create without --allow-save refuses and does not POST
 snitt apply-create --kind anime --mal-id 5114
 
+# dry-run full create / repair (no POST). Links only when the source gives the URL:
+# MAL, AniDB, AniList, Crunchyroll if available, other streaming if present,
+# Wikipedia, official site, IMDb. Do not invent URLs. Same rule for repair.
+snitt plan-full-create --kind anime --mal-id 55651
+snitt plan-repair --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
+# apply without --allow-save refuses; episode create stays refused until a Mentés sample exists
+snitt apply-full-create --kind anime --mal-id 55651
+snitt apply-repair --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
+
 # dry-run poster plan (GET form; MAL image_url is a candidate only; no upload)
 snitt plan-poster --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
 # apply-poster without --allow-save refuses and does not upload
@@ -100,7 +109,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "36"
+        "SNITT_MCP_CATALOG_REV": "37"
       }
     },
     "snitt-sheets": {
@@ -132,7 +141,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `36` for gated poster apply) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `37` for full-create and repair) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ### Tool names
 
@@ -184,6 +193,10 @@ When tools are added or tool annotations change, bump local `mcp.json` `snitt.en
 | `snitt_apply_create_sheet` | gated POST `/filmek` (`allow_save=true`); search refuse; 302 Location verify |
 | `snitt_plan_poster` | dry-run poster form GET; MAL `image_url` candidate only; no upload |
 | `snitt_apply_poster` | gated multipart POST (`allow_save=true`); refuse if poster exists; 302 + cover verify |
+| `snitt_plan_full_create` | dry-run sheet, caller poster, source links, caller fields, series episodes; no POST |
+| `snitt_apply_full_create` | gated apply (`allow_save=true`); episode create refuses until a Mentés sample exists |
+| `snitt_plan_repair` | dry-run existing-sheet repair; lists missing source links; no new sheet; no POST |
+| `snitt_apply_repair` | gated repair (`allow_save=true`); never creates a sheet; episode create refuses |
 
 #### `snitt-sheets` server (`snitt-sheets-mcp`)
 
