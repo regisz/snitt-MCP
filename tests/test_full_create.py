@@ -17,6 +17,8 @@ from snitt_client.create_sources import parse_mal_anime_html
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SLUG = "tonikaku-kawaii-joshikou-hen-2023"
+CURRENT_SLUG = "tonikaku-kawaii-joshikou-hen"
+HOMEPAGE = "<html><head><title>Snitt</title><link href=\"https://snitt.hu/\" rel=\"canonical\"/></head><body></body></html>"
 GENRES_ANIME = json.dumps([{"id": 143, "name": "anime"}])
 GENRES_SOROZAT = json.dumps([{"id": 67, "name": "sorozat"}])
 EMPTY_LINKS = "<html><body><h1>Linkek</h1></body></html>"
@@ -135,6 +137,137 @@ def test_repair_plan_lists_missing_links_and_does_not_create() -> None:
         assert [item["action"] for item in plan["episodes"]] == ["create", "create", "create", "create"]
         with pytest.raises(SnittClientError, match="allow_save"):
             client.apply_repair(plan, allow_save=False)
+
+
+def _sheet_html(slug: str) -> str:
+    html = (FIXTURES / "sheet_joshikou_fragment.html").read_text(encoding="utf-8")
+    return html.replace(SLUG, slug)
+
+
+def _redirect_handler(location_for_stale: str):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method != "GET":
+            raise AssertionError(f"Unexpected Snitt write: {request.method} {request.url.path}")
+        path = request.url.path
+        if path == f"/filmek/{SLUG}" or path.startswith(f"/filmek/{SLUG}/"):
+            return httpx.Response(302, headers={"Location": location_for_stale})
+        if path == "/":
+            return httpx.Response(200, text=HOMEPAGE)
+        if path == "/api/genres_with_names.json":
+            query = request.url.params.get("q", "")
+            body = GENRES_SOROZAT if query == "sorozat" else GENRES_ANIME
+            return httpx.Response(200, text=body, headers={"content-type": "application/json"})
+        if path == f"/filmek/{CURRENT_SLUG}":
+            return httpx.Response(200, text=_sheet_html(CURRENT_SLUG))
+        if path == f"/filmek/{CURRENT_SLUG}/linkek":
+            return httpx.Response(200, text=EMPTY_LINKS)
+        if path == f"/filmek/{CURRENT_SLUG}/plakatok":
+            return httpx.Response(200, text=EMPTY_POSTERS)
+        if path == f"/filmek/{CURRENT_SLUG}/leirasok":
+            return httpx.Response(200, text=EMPTY_DESCRIPTIONS)
+        if path == f"/filmek/{CURRENT_SLUG}/epizodok":
+            return httpx.Response(200, text=EMPTY_EPISODES)
+        return httpx.Response(404, text=f"missing {path}")
+
+    return handler
+
+
+def test_repair_plan_follows_stale_slug_when_redirect_is_the_same_book() -> None:
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(_redirect_handler(f"/filmek/{CURRENT_SLUG}")),
+        source_transport=httpx.MockTransport(_source_handler),
+    )
+    with client:
+        plan = client.plan_repair(slug=SLUG, mal_id=55651, streaming=["Crunchyroll"])
+        assert plan["saved"] is False
+        assert plan["requested_slug"] == SLUG
+        assert plan["slug"] == CURRENT_SLUG
+        assert plan["book_id"] == 115840
+        assert "sorozat" in plan["missing_genres"]
+        assert plan["missing_streaming"] == ["Crunchyroll"]
+        missing = [item["url"] for item in plan["missing_links"]]
+        assert "https://anidb.net/perl-bin/animedb.pl?show=anime&aid=18062" in missing
+
+
+def test_repair_plan_refuses_stale_slug_that_lands_on_homepage() -> None:
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(_redirect_handler("https://snitt.hu/")),
+        source_transport=httpx.MockTransport(_source_handler),
+    )
+    with client:
+        with pytest.raises(SnittClientError, match="did not land on a film sheet") as caught:
+            client.plan_repair(slug=SLUG, mal_id=55651, streaming=["Crunchyroll"])
+        message = str(caught.value)
+        assert SLUG in message
+        assert "https://snitt.hu/" in message
+        assert "Book-id recovery needs the book id read before the slug died." in message
+        assert "matched 0 catalog rows" not in message
+
+
+def test_repair_recovers_current_slug_from_book_id_after_slug_lands_on_homepage() -> None:
+    state = {"slug_dead": False, "writes": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method != "GET":
+            if path == f"/filmek/{CURRENT_SLUG}/cimkezesek":
+                state["writes"] += 1
+                return httpx.Response(200, text="modalbox.hide();")
+            raise AssertionError(f"Unexpected Snitt write: {request.method} {path}")
+        if path == "/filmek/115840":
+            return httpx.Response(200, text=_sheet_html(CURRENT_SLUG))
+        if state["slug_dead"] and (path == f"/filmek/{SLUG}" or path.startswith(f"/filmek/{SLUG}/")):
+            return httpx.Response(302, headers={"Location": "https://snitt.hu/"})
+        if path == "/":
+            return httpx.Response(200, text=HOMEPAGE)
+        if path == f"/filmek/{SLUG}":
+            return httpx.Response(200, text=_sheet_html(SLUG))
+        if path == f"/filmek/{SLUG}/linkek" or path == f"/filmek/{CURRENT_SLUG}/linkek":
+            return httpx.Response(200, text=EMPTY_LINKS)
+        if path == f"/filmek/{SLUG}/plakatok" or path == f"/filmek/{CURRENT_SLUG}/plakatok":
+            return httpx.Response(200, text=EMPTY_POSTERS)
+        if path == f"/filmek/{SLUG}/leirasok" or path == f"/filmek/{CURRENT_SLUG}/leirasok":
+            return httpx.Response(200, text=EMPTY_DESCRIPTIONS)
+        if path == f"/filmek/{SLUG}/epizodok" or path == f"/filmek/{CURRENT_SLUG}/epizodok":
+            return httpx.Response(200, text=EMPTY_EPISODES)
+        if path == f"/filmek/{CURRENT_SLUG}":
+            return httpx.Response(200, text=_sheet_html(CURRENT_SLUG))
+        if path == "/api/genres_with_names.json":
+            query = request.url.params.get("q", "")
+            body = GENRES_SOROZAT if query == "sorozat" else GENRES_ANIME
+            return httpx.Response(200, text=body, headers={"content-type": "application/json"})
+        return httpx.Response(404, text=f"missing {path}")
+
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(handler),
+        source_transport=httpx.MockTransport(_source_handler),
+    )
+    with client:
+        plan = client.plan_repair(slug=SLUG, mal_id=55651)
+        assert plan["book_id"] == 115840
+        assert plan["slug"] == SLUG
+        state["slug_dead"] = True
+        plan["missing_links"] = []
+        plan["missing_genres"] = ["sorozat"]
+        plan["missing_tags"] = []
+        plan["missing_streaming"] = []
+        plan["poster"] = {"already_present": True}
+        plan["description"] = {"planned": False}
+        result = client.apply_repair(plan, allow_save=True)
+        assert state["writes"] == 1
+        assert result.verify_details["slug"] == CURRENT_SLUG
+
+
+def test_repair_plan_keeps_an_unchanged_slug() -> None:
+    with _client() as client:
+        plan = client.plan_repair(slug=SLUG, mal_id=55651)
+        assert plan["slug"] == SLUG
+        assert plan["requested_slug"] == SLUG
+        assert plan["book_id"] == 115840
+        assert plan["saved"] is False
 
 
 def test_mcp_full_create_and_repair_refuse_without_allow_save() -> None:

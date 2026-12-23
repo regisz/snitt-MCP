@@ -6,7 +6,7 @@ import re
 from datetime import date
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urljoin, urlparse
 
 import httpx
 
@@ -62,6 +62,7 @@ from snitt_client.parse import (
 from snitt_client.session import cookie_header_to_httpx_cookies, load_cookie_header
 
 BASE_URL = "https://snitt.hu"
+_SHEET_PATH_RE = re.compile(r"^/filmek/([^/?#]+)/?$")
 OPEN_TAGS_API = "/api/open_tags_with_names.json"
 GENRES_API = "/api/genres_with_names.json"
 JS_ACCEPT = "text/javascript, application/javascript, application/ecmascript, application/x-ecmascript, */*; q=0.01"
@@ -128,6 +129,82 @@ class SnittClient:
         response = self._client.get(f"/filmek/{slug}")
         response.raise_for_status()
         return parse_sheet_html(response.text, slug=slug, base_url=self.base_url)
+
+    def resolve_sheet(self, slug: str, *, book_id: int | None = None) -> SheetSnapshot:
+        """GET /filmek/<slug>, follow redirects, and keep the sheet only when it is a film page.
+
+        A stale slug may redirect to the current sheet. That target is accepted only when the final URL is /filmek/<slug>
+        and the page has a book id. When ``book_id`` is given, the landed sheet must be that same book. If the slug no
+        longer lands on the sheet and ``book_id`` was already read, GET /filmek/<book_id> may recover the current slug
+        from the sheet ``a.favorite`` href. A homepage or other non-sheet URL is refused when that recovery cannot run.
+
+        :param str slug: Requested film slug.
+        :param int | None book_id: Expected book id when the sheet was already identified.
+        :rtype: SheetSnapshot
+        """
+        slug_key = slug.strip().strip("/")
+        response = self._client.get(f"/filmek/{slug_key}")
+        response.raise_for_status()
+        final_url = str(response.url)
+        resolved = _sheet_slug_from_url(final_url)
+        if resolved is None or resolved == "uj":
+            return self._recover_or_refuse(slug_key, final_url, book_id)
+        sheet = parse_sheet_html(response.text, slug=resolved, base_url=self.base_url)
+        if sheet.book_id is None:
+            return self._recover_or_refuse(slug_key, final_url, book_id)
+        if book_id is not None and sheet.book_id != book_id:
+            raise SnittClientError(
+                f"Slug {slug_key!r} landed on book {sheet.book_id} at {final_url}, not book {book_id}."
+            )
+        if resolved == str(sheet.book_id):
+            current = _slug_from_favorite_href(sheet.favorite_href)
+            if current is None or current == resolved or current == "uj":
+                raise SnittClientError(
+                    f"/filmek/{sheet.book_id} did not yield the current slug; favorite href is {sheet.favorite_href!r}."
+                )
+            return self.resolve_sheet(current, book_id=sheet.book_id)
+        return sheet
+
+    def _recover_or_refuse(self, slug: str, final_url: str, book_id: int | None) -> SheetSnapshot:
+        """Recover via /filmek/<book_id> when that id was already read, otherwise refuse.
+
+        :param str slug: Requested film slug.
+        :param str final_url: URL after the failed slug GET.
+        :param int | None book_id: Book id read before the slug died.
+        :rtype: SheetSnapshot
+        """
+        if book_id is None:
+            raise SnittClientError(_sheet_miss_message(slug, final_url))
+        return self._sheet_from_book_id(book_id, requested_slug=slug, miss_url=final_url)
+
+    def _sheet_from_book_id(self, book_id: int, *, requested_slug: str, miss_url: str) -> SheetSnapshot:
+        """GET /filmek/<book_id>, confirm the book id, and continue on the favorite-href slug.
+
+        Live GET /filmek/115840 stayed on that numeric URL, and the canonical link was also numeric. The already parsed
+        ``a.favorite`` href named the current slug, so recovery continues on that slug only when the book id matches.
+
+        :param int book_id: Book id read before the requested slug died.
+        :param str requested_slug: Slug that no longer landed on the sheet.
+        :param str miss_url: Final URL of the failed slug GET.
+        :rtype: SheetSnapshot
+        """
+        response = self._client.get(f"/filmek/{book_id}")
+        response.raise_for_status()
+        final_url = str(response.url)
+        sheet = parse_sheet_html(response.text, slug=str(book_id), base_url=self.base_url)
+        if sheet.book_id != book_id:
+            raise SnittClientError(
+                f"Slug {requested_slug!r} did not land on a film sheet; final URL is {miss_url}. "
+                f"/filmek/{book_id} landed on book {sheet.book_id} at {final_url}, not book {book_id}."
+            )
+        current = _slug_from_favorite_href(sheet.favorite_href)
+        if current is None or current in {str(book_id), "uj"}:
+            raise SnittClientError(
+                f"Slug {requested_slug!r} did not land on a film sheet; final URL is {miss_url}. "
+                f"/filmek/{book_id} did not yield the current slug; favorite href is {sheet.favorite_href!r}."
+            )
+        recovered = self.resolve_sheet(current, book_id=book_id)
+        return recovered
 
     def resolve_open_tag(self, query: str, exact_name: str | None = None, csrf_token: str | None = None) -> TagRef:
         """Resolve an open tag via GET /api/open_tags_with_names.json.
@@ -344,6 +421,7 @@ class SnittClient:
         """
         response = self._client.get(f"/filmek/{slug}/leirasok")
         response.raise_for_status()
+        self.require_sheet_resource(slug, response)
         return parse_leirasok_list_html(response.text)
 
     def list_links(self, slug: str) -> list[LinkEntry]:
@@ -354,6 +432,7 @@ class SnittClient:
         """
         response = self._client.get(f"/filmek/{slug}/linkek")
         response.raise_for_status()
+        self.require_sheet_resource(slug, response)
         return parse_linkek_list_html(response.text)
 
     def list_streaming_services(self, slug: str, *, sheet: SheetSnapshot | None = None) -> list[StreamingRef]:
@@ -366,6 +445,7 @@ class SnittClient:
         snapshot = sheet or self.fetch_sheet(slug)
         response = self._client.get(f"/filmek/{slug}/szerkesztes")
         response.raise_for_status()
+        self.require_sheet_resource(slug, response, book_id=snapshot.book_id)
         catalog = parse_streaming_edit_html(response.text)
         sheet_by_name = {item.name: item for item in snapshot.streaming}
         merged: list[StreamingRef] = []
@@ -896,6 +976,7 @@ class SnittClient:
         """
         response = self._client.get(f"/filmek/{slug}/epizodok")
         response.raise_for_status()
+        self.require_sheet_resource(slug, response)
         return parse_epizodok_list_html(response.text)
 
     def fetch_episode(self, episode_id: int) -> EpisodeFormSnapshot:
@@ -1811,6 +1892,23 @@ class SnittClient:
 
         return apply_repair(self, plan, allow_save=allow_save)
 
+    def require_sheet_resource(self, slug: str, response: httpx.Response, *, book_id: int | None = None) -> str:
+        """Refuse a sheet subpage GET whose final URL left the film sheet.
+
+        :param str slug: Requested film slug.
+        :param httpx.Response response: Response after redirects.
+        :param int | None book_id: Expected book id when the sheet was already identified.
+        :rtype: str
+        """
+        final_url = str(response.url)
+        landed = _film_slug_from_url(final_url)
+        if landed is None or landed == "uj":
+            raise SnittClientError(f"Slug {slug!r} did not land on a film sheet; final URL is {final_url}.")
+        if landed == slug and book_id is None:
+            return landed
+        sheet = self.resolve_sheet(landed, book_id=book_id)
+        return sheet.slug
+
     def _write_headers(self, csrf_token: str) -> dict[str, str]:
         return {
             "X-Requested-With": "XMLHttpRequest",
@@ -1818,6 +1916,57 @@ class SnittClient:
             "Accept": JS_ACCEPT,
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
         }
+
+
+def _sheet_miss_message(slug: str, final_url: str) -> str:
+    """Return the refuse text when a slug does not land on a film sheet and no book id was read yet.
+
+    :param str slug: Requested film slug.
+    :param str final_url: URL after redirects.
+    :rtype: str
+    """
+    return (
+        f"Slug {slug!r} did not land on a film sheet; final URL is {final_url}. "
+        "Book-id recovery needs the book id read before the slug died."
+    )
+
+
+def _slug_from_favorite_href(href: str | None) -> str | None:
+    """Return the sheet slug from the already parsed ``a.favorite`` href.
+
+    :param str | None href: Favorite heart href from the sheet.
+    :rtype: str | None
+    """
+    if not href:
+        return None
+    match = re.match(r"^/filmek/([^/?#]+)/kedvenc-filmek/?$", urlparse(href).path)
+    if match is None:
+        return None
+    return match.group(1)
+
+
+def _sheet_slug_from_url(url: str) -> str | None:
+    """Return the slug when ``url`` is exactly a film sheet path.
+
+    :param str url: Absolute URL after redirects.
+    :rtype: str | None
+    """
+    match = _SHEET_PATH_RE.match(urlparse(url).path)
+    if match is None:
+        return None
+    return match.group(1)
+
+
+def _film_slug_from_url(url: str) -> str | None:
+    """Return the slug from a film sheet or sheet subpage URL.
+
+    :param str url: Absolute URL after redirects.
+    :rtype: str | None
+    """
+    match = re.match(r"^/filmek/([^/?#]+)(?:/|$)", urlparse(url).path)
+    if match is None:
+        return None
+    return match.group(1)
 
 
 def absolute_url(base_url: str, path: str) -> str:

@@ -176,8 +176,10 @@ def existing_poster_urls(client: SnittClient, slug: str) -> list[str]:
     """
     sheet = client._client.get(f"/filmek/{slug}")
     sheet.raise_for_status()
+    client.require_sheet_resource(slug, sheet)
     listing = client._client.get(f"/filmek/{slug}/plakatok")
     listing.raise_for_status()
+    client.require_sheet_resource(slug, listing)
     found: list[str] = []
     for url in coverbox_cover_urls(sheet.text) + poster_list_cover_urls(listing.text):
         if url not in found:
