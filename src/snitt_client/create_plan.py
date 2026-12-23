@@ -23,6 +23,7 @@ from snitt_client.create_sources import (
     parse_mdl_release_date,
 )
 from snitt_client.models import CreateSheetPlan, SaveResult
+from snitt_client.source_links import is_series
 
 CREATE_KINDS = ("anime", "asian", "english")
 CREATE_POST_VERIFIED = (
@@ -75,6 +76,8 @@ def plan_create_sheet(
         "Form banner: English-language films IMDb, Asian films MyDramaList, anime MyAnimeList.",
         "Publisher source named by the form: IMDb Company Credits, Production Companies, comma-separated.",
         "MAL studios/producers are recorded on the source snapshot and are not copied into book[publisher].",
+        "Gyártó (book[publisher]) stays empty and needs a manual IMDb Company Credits check. "
+        "Company Credits cannot be read. Do not copy MAL studios or OMDb Production.",
         CREATE_POST_VERIFIED,
         "Poster upload is a separate later command.",
     ]
@@ -132,6 +135,13 @@ def plan_create_sheet(
 
     form_fields = _blank_form_fields()
     form_fields.update(fields)
+    if _sources_are_series(sources):
+        form_fields["book[duration]"] = ""
+        filled_from.pop("book[duration]", None)
+        empty.setdefault(
+            "book[duration]",
+            "Series duration stays empty. Snitt has no episode-length field, so book[duration] is not recorded for a series.",
+        )
     return CreateSheetPlan(
         kind="create_sheet",
         work_kind=kind_key,
@@ -170,6 +180,8 @@ def apply_create_sheet(client: SnittClient, plan: CreateSheetPlan, *, allow_save
             f"Refusing create: search found existing sheet {existing['url']} for {existing['title']!r}."
         )
     form_fields = _create_post_fields(client, plan)
+    if _sources_are_series(plan.sources):
+        form_fields["book[duration]"] = ""
     response = client._client.post("/filmek", data=form_fields, follow_redirects=False)
     location = response.headers.get("location")
     slug = _slug_from_location(location, client.base_url)
@@ -380,11 +392,16 @@ def _fill_from_mal(
     else:
         empty["book[year]"] = f"MAL Aired start date not parseable: {mal.aired_text!r}"
         empty["book[original_released_on]"] = f"MAL Aired start date not parseable: {mal.aired_text!r}"
-    empty["book[duration]"] = (
-        f"MAL Duration is {mal.duration_text!r}; series per-episode text is not a verified Snitt minute value."
-        if mal.duration_text
-        else "MAL Duration missing."
-    )
+    if is_series(mal):
+        empty["book[duration]"] = (
+            "Series duration stays empty. Snitt has no episode-length field, so book[duration] is not recorded for a series."
+        )
+    else:
+        empty["book[duration]"] = (
+            f"MAL Duration is {mal.duration_text!r}; create fills duration only for a verified movie minute value."
+            if mal.duration_text
+            else "MAL Duration missing."
+        )
     empty["book[nationality]"] = "MAL anime HTML used here has no country field; japán is not inferred."
     if mal.imdb_url:
         filled_from.setdefault("book[imdb_id]", f"MAL {mal.mal_id} Resources IMDb link")
@@ -440,6 +457,10 @@ def _fill_from_mdl(
     if minutes:
         fields["book[duration]"] = str(minutes)
         filled_from["book[duration]"] = f"MyDramaList {mdl.mdl_id} Duration (movie)"
+    elif (mdl.media_type or "").strip().lower() != "movie":
+        empty["book[duration]"] = (
+            "Series duration stays empty. Snitt has no episode-length field, so book[duration] is not recorded for a series."
+        )
     else:
         empty["book[duration]"] = (
             f"MyDramaList Duration {mdl.duration_text!r} / Type {mdl.media_type!r} is not a verified movie minute value."
@@ -537,6 +558,25 @@ def _strip_mdl_year(display_title: str) -> str:
         if tail[:-1].isdigit():
             return head.strip()
     return display_title
+
+
+def _sources_are_series(sources: dict[str, Any]) -> bool:
+    """Return whether the create source snapshot is a series, so duration must stay empty.
+
+    :param dict[str, Any] sources: Create plan source snapshot.
+    :rtype: bool
+    """
+    mal = sources.get("mal")
+    if isinstance(mal, dict):
+        media_type = (mal.get("media_type") or "").strip().upper()
+        if media_type == "TV":
+            return True
+        episodes = str(mal.get("episodes_text") or "").strip()
+        return episodes.isdigit() and int(episodes) > 1
+    mdl = sources.get("mdl")
+    if isinstance(mdl, dict):
+        return (mdl.get("media_type") or "").strip().lower() != "movie"
+    return False
 
 
 def _blank_form_fields() -> dict[str, str]:

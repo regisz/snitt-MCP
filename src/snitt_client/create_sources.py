@@ -65,6 +65,7 @@ class MalAnimeRecord:
     image_url: str | None = None
     episodes_text: str | None = None
     canonical_url: str | None = None
+    status_text: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
@@ -85,6 +86,7 @@ class MalAnimeRecord:
             "image_url": self.image_url,
             "episodes_text": self.episodes_text,
             "canonical_url": self.canonical_url,
+            "status_text": self.status_text,
         }
 
 
@@ -201,6 +203,30 @@ def parse_mal_aired_start(aired_text: str | None) -> tuple[int, int, int] | None
     return year, month, day
 
 
+def parse_mal_aired_end_year(aired_text: str | None) -> int | None:
+    """Return the MAL Aired end year when the text has a `` to `` end date.
+
+    :param str | None aired_text: Raw MAL Aired text.
+    :rtype: int | None
+    """
+    if not aired_text or " to " not in aired_text:
+        return None
+    end = aired_text.split(" to ", 1)[1].strip()
+    match = _MAL_DATE_RE.match(end)
+    if not match:
+        return None
+    return int(match.group(3))
+
+
+def mal_status_is_finished(status_text: str | None) -> bool:
+    """Return whether MAL Status is the verified finished value ``Finished Airing``.
+
+    :param str | None status_text: Raw MAL Status text.
+    :rtype: bool
+    """
+    return (status_text or "").strip().casefold() == "finished airing"
+
+
 def parse_mdl_release_date(
     release_date_text: str | None, release_date_iso: str | None
 ) -> tuple[int, int, int] | None:
@@ -222,8 +248,7 @@ def parse_mdl_release_date(
 def parse_mdl_movie_duration_minutes(duration_text: str | None, media_type: str | None) -> int | None:
     """Return movie minutes from MyDramaList ``N hr. M min.`` text.
 
-    Series duration is left unused: the Snitt create field meaning for a series
-    length was not verified.
+    Series duration is left unused: Snitt has no episode-length field, so a series Hossz stays empty.
 
     :param str | None duration_text: Raw MDL Duration text.
     :param str | None media_type: MDL Type text.
@@ -275,6 +300,7 @@ def parse_mal_anime_html(html: str, *, mal_id: int, url: str) -> MalAnimeRecord:
         image_url=_mal_image_url(soup),
         episodes_text=_none_if_blank(pads.get("Episodes:")),
         canonical_url=_mal_canonical_url(soup),
+        status_text=_none_if_blank(pads.get("Status:")),
     )
 
 

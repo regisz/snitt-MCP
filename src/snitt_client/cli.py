@@ -662,8 +662,15 @@ def main(argv: list[str] | None = None) -> int:
                 return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan})
             if args.command == "apply-repair":
                 if not args.allow_save:
+                    from snitt_client.source_links import GYARTO_MANUAL_WARNING
+
                     return _print_json(
-                        {"ok": False, "saved": False, "error": "Refusing write without --allow-save"},
+                        {
+                            "ok": False,
+                            "saved": False,
+                            "error": "Refusing write without --allow-save",
+                            "warnings": [GYARTO_MANUAL_WARNING],
+                        },
                         exit_code=2,
                     )
                 plan = client.plan_repair(
@@ -710,7 +717,7 @@ def main(argv: list[str] | None = None) -> int:
                     exit_code=0 if result.ok else 1,
                 )
             return _print_json({"ok": False, "error": f"Unknown command {args.command}"}, exit_code=2)
-    except (SessionConfigError, SnittClientError, SourceReadError, httpx_error_types()) as exc:
+    except (SessionConfigError, SnittClientError, SourceReadError, *httpx_error_types()) as exc:
         return _print_json({"ok": False, "error": str(exc)}, exit_code=1)
 
 

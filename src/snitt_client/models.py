@@ -791,7 +791,7 @@ class PosterPlan:
 
 @dataclass(frozen=True)
 class FullCreatePlan:
-    """Dry-run plan for sheet, poster, links, caller fields, and series episodes."""
+    """Dry-run plan for a new sheet, then the repair plan for the sheet that create would produce."""
 
     kind: str
     work_kind: str
@@ -807,6 +807,13 @@ class FullCreatePlan:
     episodes: tuple[dict[str, Any], ...]
     existing_sheet: dict[str, str] | None
     link_rule: tuple[str, ...]
+    repair: dict[str, Any]
+    mal_id: int | None = None
+    image_file: str | None = None
+    description: str | None = None
+    genres: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
+    streaming: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
@@ -829,5 +836,6 @@ class FullCreatePlan:
             "episodes": [dict(item) for item in self.episodes],
             "existing_sheet": dict(self.existing_sheet) if self.existing_sheet is not None else None,
             "link_rule": list(self.link_rule),
+            "repair": dict(self.repair),
             "notes": list(self.notes),
         }

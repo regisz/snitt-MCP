@@ -109,7 +109,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "37"
+        "SNITT_MCP_CATALOG_REV": "40"
       }
     },
     "snitt-sheets": {
@@ -141,7 +141,21 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `37` for full-create and repair) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `40` because the series-duration rule now states that Snitt has no episode-length field) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+
+## Sheet rules
+
+MCP initialize instructions and the create, repair, and full-create tool descriptions tell other chats these rules:
+
+- Anime sheet data comes from MAL; show the IMDb link when one exists.
+- The help line do not use IMDb is for Asian live-action sheets sourced from MyDramaList, DramaWiki, and AsianWiki, not for that anime IMDb link.
+- Gyártó stays empty; flag a manual IMDb Company Credits check; do not copy MAL studios or OMDb Production.
+- Series duration stays empty: Snitt has no episode-length field. Fill duration only when the sheet is not a series.
+- Full-create is create, then the same repair.
+- Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, other streaming, Wikipedia, official site, IMDb.
+- A series gets the sorozat genre.
+- Follow https://snitt.hu/sugo/filmadatlap, https://snitt.hu/sugo/cimkek, https://snitt.hu/sugo/alapok, and https://snitt.hu/sugo/hibak-az-oldalon.
+- Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek are later work; there is no artist MCP yet.
 
 ### Tool names
 
@@ -189,14 +203,14 @@ When tools are added or tool annotations change, bump local `mcp.json` `snitt.en
 | `snitt_apply_delete_watching` | gated DELETE (`allow_save=true`) |
 | `snitt_plan_delete_review` | dry-run delete one értékelés |
 | `snitt_apply_delete_review` | gated DELETE (`allow_save=true`) |
-| `snitt_plan_create_sheet` | dry-run new sheet from MAL / MyDramaList / IMDb; no POST |
-| `snitt_apply_create_sheet` | gated POST `/filmek` (`allow_save=true`); search refuse; 302 Location verify |
+| `snitt_plan_create_sheet` | dry-run new sheet from MAL / MyDramaList / IMDb; sheet rules; no POST |
+| `snitt_apply_create_sheet` | gated POST `/filmek` (`allow_save=true`); search refuse; 302 Location verify; sheet rules |
 | `snitt_plan_poster` | dry-run poster form GET; MAL `image_url` candidate only; no upload |
 | `snitt_apply_poster` | gated multipart POST (`allow_save=true`); refuse if poster exists; 302 + cover verify |
-| `snitt_plan_full_create` | dry-run sheet, caller poster, source links, caller fields, series episodes; no POST |
-| `snitt_apply_full_create` | gated apply (`allow_save=true`); episode create refuses until a Mentés sample exists |
-| `snitt_plan_repair` | dry-run existing-sheet repair; lists missing source links; no new sheet; no POST |
-| `snitt_apply_repair` | gated repair (`allow_save=true`); never creates a sheet; episode create refuses |
+| `snitt_plan_full_create` | dry-run create, then the same repair plan for the sheet create would produce; sheet rules; no POST |
+| `snitt_apply_full_create` | gated create, then the existing repair path (`allow_save=true`); episode create refuses; sheet rules |
+| `snitt_plan_repair` | dry-run existing-sheet repair; lists missing source links; sheet rules; no new sheet; no POST |
+| `snitt_apply_repair` | gated repair (`allow_save=true`); never creates a sheet; episode create refuses; sheet rules |
 
 #### `snitt-sheets` server (`snitt-sheets-mcp`)
 

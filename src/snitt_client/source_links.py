@@ -28,8 +28,22 @@ EPISODE_APPLY_REFUSED = (
     "Episode create apply is refused: GET /filmek/<slug>/epizodok/uj and POST /filmek/<slug>/epizodok are verified, "
     "but no sanitized Mentés response sample exists."
 )
+GYARTO_MANUAL_WARNING = (
+    "Gyártó (book[publisher]) stays empty and needs a manual IMDb Company Credits check. "
+    "Company Credits cannot be read. Do not copy MAL studios or OMDb Production."
+)
 _MAL_ID_RE = re.compile(r"myanimelist\.net/anime/(\d+)", re.IGNORECASE)
 _MAX_EPISODE_PAGES = 40
+
+
+def refuse_episode_create() -> None:
+    """Refuse episode create until a sanitized Mentés sample exists.
+
+    :raises SnittClientError: Always.
+    """
+    from snitt_client.client import SnittClientError
+
+    raise SnittClientError(EPISODE_APPLY_REFUSED)
 
 
 def collect_mal_links(html: str, mal: MalAnimeRecord) -> tuple[list[dict[str, Any]], dict[str, str]]:

@@ -102,6 +102,7 @@ def test_anime_plan_fills_titles_and_leaves_publisher_empty_when_imdb_unreadable
         assert "Bones" not in plan.fields["book[publisher]"]
         assert "WAF" in plan.empty["book[publisher]"] or "HTTP 202" in plan.empty["book[publisher]"]
         assert plan.fields["book[duration]"] == ""
+        assert "no episode-length field" in plan.empty["book[duration]"]
         with pytest.raises(SnittClientError, match="allow_save"):
             client.apply_create_sheet(plan, allow_save=False)
 
@@ -221,6 +222,7 @@ def test_apply_create_posts_verified_fields_and_refetches_location() -> None:
         assert posted and posted[0]["book[publisher]"] == ""
         assert posted[0]["book[title]"] == "Tonikaku Kawaii: Joshikou-hen"
         assert posted[0]["book[genre]"] == "143"
+        assert posted[0]["book[duration]"] == ""
 
 
 def test_apply_create_refuses_when_search_finds_title() -> None:

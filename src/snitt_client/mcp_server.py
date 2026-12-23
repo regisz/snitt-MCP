@@ -73,6 +73,44 @@ TOOL_NAMES: tuple[str, ...] = (
 # MCP clients (e.g. Cursor) may skip approval prompts for tools with this hint.
 _READ_ONLY = ToolAnnotations(readOnlyHint=True)
 
+# Sheet rules shown to other chats in MCP initialize instructions and in create/repair/full-create descriptions.
+SHEET_RULE_ANIME = (
+    "Anime sheet data comes from MAL; show the IMDb link when one exists. "
+    "The help line do not use IMDb is for Asian live-action sheets sourced from MyDramaList, DramaWiki, and AsianWiki, "
+    "not for that anime IMDb link."
+)
+SHEET_RULE_GYARTO = "Gyártó stays empty; flag a manual IMDb Company Credits check; do not copy MAL studios or OMDb Production."
+SHEET_RULE_DURATION = (
+    "Series duration stays empty: Snitt has no episode-length field. "
+    "Fill duration only when the sheet is not a series."
+)
+SHEET_RULE_FULL_CREATE = "Full-create is create, then the same repair."
+SHEET_RULE_LINKS = (
+    "Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, other streaming, "
+    "Wikipedia, official site, IMDb."
+)
+SHEET_RULE_SOROZAT = "A series gets the sorozat genre."
+SHEET_RULE_SUGO = (
+    "Follow https://snitt.hu/sugo/filmadatlap, https://snitt.hu/sugo/cimkek, https://snitt.hu/sugo/alapok, and "
+    "https://snitt.hu/sugo/hibak-az-oldalon."
+)
+SHEET_RULE_ARTIST = (
+    "Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek are later work; "
+    "there is no artist MCP yet."
+)
+SHEET_RULES = " ".join((
+    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_FULL_CREATE, SHEET_RULE_LINKS, SHEET_RULE_SOROZAT,
+    SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
+))
+CREATE_SHEET_RULES = " ".join((
+    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
+))
+REPAIR_SHEET_RULES = " ".join((
+    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_LINKS, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO,
+    SHEET_RULE_ARTIST,
+))
+FULL_CREATE_SHEET_RULES = " ".join((SHEET_RULE_FULL_CREATE, CREATE_SHEET_RULES, SHEET_RULE_LINKS))
+
 
 def _client_factory(config_path: Path | None = None) -> ClientFactory:
     def factory() -> SnittClient:
@@ -100,7 +138,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         instructions=(
             "Snitt.hu sheet tools. Prefer plan_* dry-runs first. "
             "Writes require allow_save=true and only when Balázs explicitly allowed the change. "
-            "Session comes from SNITT_COOKIE or ~/.snitt-hu-downloader.cfg — never from tool args."
+            "Session comes from SNITT_COOKIE or ~/.snitt-hu-downloader.cfg — never from tool args. "
+            + SHEET_RULES
         ),
     )
 
@@ -868,7 +907,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_plan_create_sheet",
         description=(
             "Dry-run plan for a new Snitt sheet from the form-named source "
-            "(anime MAL, Asian MyDramaList, English IMDb). No POST."
+            "(anime MAL, Asian MyDramaList, English IMDb). No POST. "
+            + CREATE_SHEET_RULES
         ),
     )
     def snitt_plan_create_sheet(
@@ -895,7 +935,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_apply_create_sheet",
         description=(
             "POST /filmek only when allow_save=true, after search finds no existing title, "
-            "then re-fetch the 302 Location sheet. Default refuses writes. Publisher stays empty."
+            "then re-fetch the 302 Location sheet. Default refuses writes. Publisher stays empty. "
+            + CREATE_SHEET_RULES
         ),
     )
     def snitt_apply_create_sheet(
@@ -979,9 +1020,9 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_plan_full_create",
         description=(
-            "Dry-run full create: sheet plan, caller poster file, source links, caller description/genre/tag/streaming, "
-            "and series episodes. Links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, "
-            "other streaming if present, Wikipedia, official site, IMDb. No POST."
+            "Dry-run create, then the same repair plan for the sheet that create would produce, including book[imdb_id], "
+            "book[end_year], and the Gyártó warning. Links only when the source gives the URL. No POST. "
+            + FULL_CREATE_SHEET_RULES
         ),
     )
     def snitt_plan_full_create(
@@ -1017,8 +1058,9 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_apply_full_create",
         description=(
-            "Apply full create only when allow_save=true. Episode create refuses until a sanitized Mentés sample exists. "
-            "Default refuses writes."
+            "Apply create, then the existing repair path, only when allow_save=true. Refuses when the title already exists. "
+            "Episode create refuses until a sanitized Mentés sample exists. Default refuses writes. "
+            + FULL_CREATE_SHEET_RULES
         ),
     )
     def snitt_apply_full_create(
@@ -1065,7 +1107,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         description=(
             "Dry-run repair of an existing sheet. Does not create a sheet. Links only when the source gives the URL: "
             "MAL, AniDB, AniList, Crunchyroll if available, other streaming if present, Wikipedia, official site, IMDb. "
-            "Lists missing links. Episode create is planned only; apply refuses it. No POST."
+            "Lists missing links. Episode create is planned only; apply refuses it. No POST. "
+            + REPAIR_SHEET_RULES
         ),
     )
     def snitt_plan_repair(
@@ -1096,7 +1139,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_apply_repair",
         description=(
             "Apply repair of an existing sheet only when allow_save=true. Never creates a sheet. "
-            "Episode create refuses until a sanitized Mentés sample exists. Default refuses writes."
+            "Episode create refuses until a sanitized Mentés sample exists. Default refuses writes. "
+            + REPAIR_SHEET_RULES
         ),
     )
     def snitt_apply_repair(
@@ -1110,11 +1154,14 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         allow_save: bool = False,
     ) -> dict[str, Any]:
         if not allow_save:
+            from snitt_client.source_links import GYARTO_MANUAL_WARNING
+
             return {
                 "ok": False,
                 "saved": False,
                 "error": "Refusing write without allow_save=true",
                 "dry_run_hint": "Use snitt_plan_repair first",
+                "warnings": [GYARTO_MANUAL_WARNING],
             }
         try:
             with factory() as client:
