@@ -21,6 +21,8 @@ from snitt_client.models import (
     ArtistSearchHit,
     ArtistSnapshot,
     CastCrewWritePlan,
+    CastDeletePlan,
+    CastEditPlan,
     CastEntry,
     ContributionSnapshot,
     CrewEntry,
@@ -58,6 +60,8 @@ from snitt_client.parse import (
     mass_actors_field_names,
     parse_artist_html,
     parse_authors_api_payload,
+    parse_cast_edit_form_fields,
+    parse_cast_gear_href,
     parse_cast_html,
     parse_contribution_form_html,
     parse_contribution_html,
@@ -88,11 +92,15 @@ JSON_ACCEPT = "application/json, text/javascript, */*; q=0.01"
 DEFAULT_USERNAME = "balage"
 CREW_HOZZAADAS_OK = "modalbox.reloadParent()"
 CREW_POST_FIELDS = ("utf8", "contribution[is_crew]", "contribution[name]", "contribution[job]", "commit")
-CREW_DELETE_CONFIRM = "Biztosan törlöd?"
-CAST_APPLY_REFUSED = (
-    "Add cast apply is refused: GET /filmek/<slug>/kozremukodesek/uj and POST /filmek/<slug>/kozremukodesek are verified, "
-    "but no sanitized Hozzáadás response sample exists."
+CAST_HOZZAADAS_OK = "modalbox.reloadParent()"
+CAST_POST_FIELDS = ("utf8", "contribution[is_crew]", "contribution[name]", "contribution[role]", "commit")
+CAST_EDIT_OK = "modalbox.reloadParent()"
+CAST_EDIT_POST_FIELDS = (
+    "utf8", "_method", "contribution[author_id]", "contribution[role]", "contribution[voice_author_tokens]", "contribution[is_main]",
+    "contribution[note]", "contribution[episodes_pattern]", "commit",
 )
+CAST_DELETE_CONFIRM = "Biztosan törlöd?"
+CREW_DELETE_CONFIRM = "Biztosan törlöd?"
 VOICES_APPLY_REFUSED = (
     "Set cast voices apply is refused: GET /kozremukodesek/<id>/edit_voices and PATCH /kozremukodesek/<id>/update_voices "
     "are verified, but no sanitized Mentés sample exists and contribution[voice_author_tokens] encoding is unknown."
@@ -109,6 +117,14 @@ MASS_CAST_APPLY_REFUSED = (
     "Mass cast apply is refused: GET /filmek/<slug>/mass_actors_form shows empty #fields, so the row POST field names "
     "are unknown until a filled-row HTML or Mentés body sample exists."
 )
+CAST_EDIT_APPLY_REFUSED = (
+    "Cast edit apply posts the sampled gear Mentés only for a role change. A name, voice, or episodes change was not in that sample."
+)
+CAST_DELETE_APPLY_REFUSED = (
+    "Cast delete apply posts the sampled Törlés only when the gear form still shows that control. A missing delete control is not "
+    "replaced with a guessed POST."
+)
+CAST_EDIT_REDIRECT = "modalbox.hide(); Turbolinks.visit('https://snitt.hu/')"
 
 
 class SnittClientError(RuntimeError):
@@ -1315,23 +1331,375 @@ class SnittClient:
             row.actor_name.casefold() == stripped_name.casefold() and row.role.casefold() == stripped_role.casefold() for row in existing
         )
         notes = list(parsed.notes)
+        notes.extend(self._cast_name_notes(stripped_name))
+        if "(hang)" not in stripped_role.casefold():
+            notes.append("Help: a voice-only anime role is written with (hang) after the role. The plan keeps the role text given.")
         if already:
             notes.append("Matching cast name and role already on the sheet; do not add a duplicate blindly.")
+        fields.pop("authenticity_token", None)
         return CastCrewWritePlan(
             kind=parsed.kind, method=parsed.method, path=parsed.path, fields=fields, form_get_path=parsed.form_get_path,
             apply_allowed=False, already_present=already, slug=slug, notes=tuple(notes),
         )
 
-    def apply_add_cast(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
-        """Refuse single-form cast Hozzáadás until a sanitized sample exists.
+    def _cast_name_notes(self, name: str) -> list[str]:
+        """Read how Snitt already stores ``name``. Stored order wins; a new artist is family name first, with no comma.
 
-        :param CastCrewWritePlan plan: Dry-run plan.
+        :param str name: Requested actor name.
+        :rtype: list[str]
+        """
+        notes: list[str] = []
+        if "," in name:
+            notes.append("A new artist name is family name first, with no comma. The requested name contains a comma.")
+        try:
+            found = self.search_artists(name)
+        except (SnittClientError, httpx.HTTPError) as exc:
+            notes.append(f"Stored Snitt name lookup failed, so the plan keeps the requested name: {exc}")
+            return notes
+        stored = [hit.name for hit in found["search_hits"] if hit.name]
+        exact = [item for item in stored if item.casefold() == name.casefold()]
+        if exact:
+            notes.append(f"Stored Snitt name {exact[0]!r} matches the requested order. Stored Snitt order wins.")
+        elif stored:
+            shown = ", ".join(stored[:5])
+            notes.append(
+                f"Snitt search hits: {shown}. Stored Snitt order wins when the same person is already stored. "
+                "The plan keeps the requested name and does not rewrite it."
+            )
+        else:
+            notes.append("No stored Snitt artist matched this name. A new artist is family name first, with no comma.")
+        return notes
+
+    def _cast_row(self, slug: str, contribution_id: int) -> CastEntry:
+        """Return the cast row for ``contribution_id`` on ``slug``, or raise when that id is not a cast row there.
+
+        :param str slug: Film slug.
+        :param int contribution_id: Contribution id from ``list_cast``.
+        :rtype: CastEntry
+        """
+        if contribution_id <= 0:
+            raise SnittClientError("contribution_id must be a positive integer.")
+        match = next((row for row in self.list_cast(slug) if row.contribution_id == contribution_id), None)
+        if match is None:
+            raise SnittClientError(f"Contribution {contribution_id} is not on the cast list of {slug}.")
+        return match
+
+    def _cast_modal_html(self, path: str) -> str | None:
+        """GET a cast modal. A failed GET means that page is absent, not a command error.
+
+        :param str path: Modal path.
+        :rtype: str | None
+        """
+        try:
+            response = self._xhr_get(path)
+        except (SnittClientError, httpx.HTTPError):
+            return None
+        return response.text
+
+    def _cast_gear_form(self, slug: str, contribution_id: int) -> tuple[str | None, str | None]:
+        """Read the cast-row gear href from the sheet and GET that modal. A missing gear is not a command error.
+
+        :param str slug: Film slug.
+        :param int contribution_id: Cast contribution id.
+        :rtype: tuple[str | None, str | None]
+        """
+        response = self._client.get(f"/filmek/{slug}")
+        response.raise_for_status()
+        self.require_sheet_resource(slug, response)
+        href = parse_cast_gear_href(response.text, contribution_id) or ""
+        if not href.startswith(f"/kozremukodesek/{contribution_id}/"):
+            return None, None
+        return href, self._cast_modal_html(href)
+
+    def plan_edit_cast(
+        self, slug: str, contribution_id: int, *, name: str | None = None, role: str | None = None, voice: str | None = None,
+        episodes_pattern: str | None = None,
+    ) -> CastEditPlan:
+        """GET the cast-row gear form and plan only the fields that are still on that form. Does not POST.
+
+        The gear is the sheet link ``a[title=Menü]`` on the cast row. On the live Joshikou sample row the gear href is this own path
+        ``/kozremukodesek/<id>/szerkesztes``. The form title is Közreműködés szerkesztése. A requested field with no input on that form
+        is listed in ``not_editable_fields``. The plan does not submit Mentés or hibajavitas.
+
+        :param str slug: Film slug whose cast list must contain the contribution.
+        :param int contribution_id: Cast contribution id.
+        :param str | None name: Requested actor name, planned only when a name input is on a fetched form.
+        :param str | None role: Requested role, planned only when a role input is on a fetched form.
+        :param str | None voice: Requested Hungarian voice, planned only when ``contribution[voice_author_tokens]`` is on the form.
+        :param str | None episodes_pattern: Requested episodes pattern, planned only when that textarea is on the form.
+        :rtype: CastEditPlan
+        """
+        requested = {
+            key: value.strip()
+            for key, value in (
+                ("name", name or ""), ("role", role or ""), ("voice", voice or ""), ("episodes_pattern", episodes_pattern or ""),
+            )
+            if value and value.strip()
+        }
+        if not requested:
+            raise SnittClientError("plan-edit-cast requires at least one of name, role, voice, or episodes_pattern.")
+        row = self._cast_row(slug, contribution_id)
+        gear_path, html = self._cast_gear_form(slug, contribution_id)
+        editable: list[str] = []
+        blocked: list[str] = []
+        planned: dict[str, str] = {}
+        notes = [
+            "Dry-run only. A requested field missing from the live cast form is not editable, not a command error.",
+            "The plan does not submit Mentés or hibajavitas.",
+            "Apply POSTs the sampled gear Mentés only when allow_save is true, and only a role change.",
+        ]
+        if gear_path is None:
+            notes.append("The cast row has no Menü gear, so no edit form was opened.")
+            html = ""
+        else:
+            notes.append(f"The cast row gear opens GET {gear_path}.")
+            html = html or ""
+        if html and CAST_EDIT_REDIRECT in html:
+            notes.append(f"GET {gear_path} returned the homepage redirect script and no cast edit form.")
+            html = ""
+        if html and "commit" in html and "Mentés" in html:
+            notes.append("The gear form has commit=Mentés.")
+        field_for = {
+            "name": "contribution[author_id]",
+            "role": "contribution[role]",
+            "voice": "contribution[voice_author_tokens]",
+            "episodes_pattern": "contribution[episodes_pattern]",
+        }
+        for key, value in requested.items():
+            form_name = field_for[key]
+            if f'name="{form_name}"' not in html and f"name='{form_name}'" not in html:
+                blocked.append(key)
+                notes.append(f"{key} is not editable: no {form_name} input is on the gear form.")
+                continue
+            editable.append(key)
+            if key == "voice":
+                planned[form_name] = ""
+                notes.append(
+                    f"Voice {value!r} is on the Mentés form. contribution[voice_author_tokens] POST encoding is unknown without a "
+                    "Mentés sample, so the planned token stays empty."
+                )
+            elif key == "name":
+                planned[form_name] = ""
+                notes.append(
+                    f"Name {value!r} is edited through contribution[author_id]. The planned author id stays empty until a Mentés sample "
+                    "shows how the form posts that field."
+                )
+            else:
+                planned[form_name] = value
+        return CastEditPlan(
+            kind="edit_cast", slug=slug, contribution_id=contribution_id, actor_name=row.actor_name, role=row.role,
+            requested=requested, editable_fields=tuple(editable), not_editable_fields=tuple(blocked), planned_fields=planned,
+            apply_allowed=False, notes=tuple(notes),
+        )
+
+    def apply_edit_cast(self, plan: CastEditPlan, allow_save: bool = False) -> SaveResult:
+        """POST the sampled cast gear Mentés only when allow_save is True, then re-read the role.
+
+        Verified sample: POST ``/kozremukodesek/<id>`` sends ``utf8``, ``_method=patch``, ``contribution[author_id]``, and the current
+        ``contribution[role]``, empty ``contribution[voice_author_tokens]``, ``contribution[is_main]=0``, empty ``contribution[note]``,
+        empty ``contribution[episodes_pattern]``, and ``commit=Mentés``. Success body is ``modalbox.reloadParent()``. A requested name,
+        voice, or episodes change is refused because that Mentés was not sampled. The episode form is not posted.
+
+        :param CastEditPlan plan: Dry-run plan.
         :param bool allow_save: Explicit write gate; False refuses the POST.
         :rtype: SaveResult
         """
         if not allow_save:
             raise SnittClientError("Refusing write without allow_save=true")
-        raise SnittClientError(CAST_APPLY_REFUSED)
+        if plan.kind != "edit_cast" or not plan.slug:
+            raise SnittClientError("apply-edit-cast requires an edit_cast plan.")
+        if plan.not_editable_fields:
+            raise SnittClientError("apply-edit-cast refuses a field that is not on the gear form.")
+        extra = [key for key in plan.requested if key != "role"]
+        if extra or "role" not in plan.requested:
+            raise SnittClientError(CAST_EDIT_APPLY_REFUSED)
+        row = self._cast_row(plan.slug, plan.contribution_id)
+        gear_path, html = self._cast_gear_form(plan.slug, plan.contribution_id)
+        if gear_path is None or not html:
+            raise SnittClientError("Cast row has no Menü gear form to Mentés.")
+        try:
+            fields = parse_cast_edit_form_fields(html, contribution_id=plan.contribution_id)
+        except ValueError as exc:
+            raise SnittClientError(str(exc)) from exc
+        if tuple(fields) != CAST_EDIT_POST_FIELDS:
+            raise SnittClientError(f"Cast Mentés fields {tuple(fields)!r} differ from the sampled field names.")
+        if (
+            fields.get("utf8") != "✓"
+            or fields.get("_method") != "patch"
+            or fields.get("commit") != "Mentés"
+            or fields.get("contribution[is_main]") != "0"
+            or fields.get("contribution[voice_author_tokens]")
+            or fields.get("contribution[note]")
+            or fields.get("contribution[episodes_pattern]")
+            or not fields.get("contribution[author_id]")
+        ):
+            raise SnittClientError("Cast Mentés field values differ from the sampled gear form.")
+        fields["contribution[role]"] = plan.requested["role"]
+        snapshot = self.fetch_sheet(plan.slug)
+        if not snapshot.csrf_token:
+            raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        path = f"/kozremukodesek/{plan.contribution_id}"
+        response = self._client.post(path, data=fields, headers=self._write_headers(snapshot.csrf_token))
+        body = response.text
+        _gear_path, after_html = self._cast_gear_form(plan.slug, plan.contribution_id)
+        after_fields = parse_cast_edit_form_fields(after_html or "", contribution_id=plan.contribution_id) if after_html else {}
+        cast_after = self.list_cast(plan.slug) if response.status_code == 200 else []
+        matched = [item for item in cast_after if item.contribution_id == plan.contribution_id]
+        verified = (
+            response.status_code == 200
+            and body.strip() == CAST_EDIT_OK
+            and after_fields.get("contribution[role]") == plan.requested["role"]
+            and bool(matched)
+            and matched[0].actor_name == row.actor_name
+        )
+        return SaveResult(
+            ok=verified, status_code=response.status_code, response_content_type=response.headers.get("content-type"),
+            response_body=body[:4000], verified=verified if response.status_code == 200 else None, verify_details={
+                "cast": [item.to_dict() for item in cast_after], "role": after_fields.get("contribution[role]"),
+                "contribution_id": plan.contribution_id,
+            },
+        )
+
+    def plan_delete_cast(self, slug: str, contribution_id: int) -> CastDeletePlan:
+        """GET the cast-row gear form and report whether that form shows the Törlés control. Does not POST.
+
+        The gear is the sheet link ``a[title=Menü]`` on the cast row. On the live Joshikou sample row the gear form shows this own
+        control ``a.button.alert.delete_inplace`` with href ``/kozremukodesek/<id>`` and the text Törlés. The sampled request is POST
+        that href with body ``_method=delete``. When that control is absent, ``delete_available`` is false and the path stays empty.
+
+        :param str slug: Film slug whose cast list must contain the contribution.
+        :param int contribution_id: Cast contribution id.
+        :rtype: CastDeletePlan
+        """
+        row = self._cast_row(slug, contribution_id)
+        gear_path, html = self._cast_gear_form(slug, contribution_id)
+        expected_href = f"/kozremukodesek/{contribution_id}"
+        notes = [
+            f"Dry-run row: {row.actor_name} / {row.role}.",
+            "The plan does not submit Törlés or hibajavitas.",
+            f"The sampled browser confirm text is {CAST_DELETE_CONFIRM}",
+            "Apply POSTs the sampled Törlés only when allow_save is true.",
+        ]
+        html = html or ""
+        if gear_path is None:
+            notes.append("The cast row has no Menü gear, so no edit form was opened.")
+        else:
+            notes.append(f"The cast row gear opens GET {gear_path}.")
+        if html and CAST_EDIT_REDIRECT in html:
+            notes.append(f"GET {gear_path} returned the homepage redirect script and no Törlés control.")
+            html = ""
+        found = bool(html) and f'href="{expected_href}"' in html and "delete_inplace" in html and "Törlés" in html
+        if not found:
+            notes.append("No Törlés control is on the gear form. Delete is not available for this row.")
+            return CastDeletePlan(
+                kind="delete_cast", slug=slug, contribution_id=contribution_id, actor_name=row.actor_name, role=row.role,
+                delete_available=False, method="", path="", fields={}, apply_allowed=False, notes=tuple(notes),
+            )
+        notes.append(f"The gear form shows Törlés a.delete_inplace href {expected_href}.")
+        notes.append("Sampled request: POST that href with body _method=delete.")
+        return CastDeletePlan(
+            kind="delete_cast", slug=slug, contribution_id=contribution_id, actor_name=row.actor_name, role=row.role,
+            delete_available=True, method="POST", path=expected_href, fields={"_method": "delete"}, apply_allowed=False,
+            notes=tuple(notes),
+        )
+
+    def apply_delete_cast(self, plan: CastDeletePlan, allow_save: bool = False) -> SaveResult:
+        """POST the sampled cast Törlés only when allow_save is True, then re-fetch the cast list.
+
+        Verified sample: the gear form Törlés asks ``Biztosan törlöd?``, then POST ``/kozremukodesek/<id>`` with body ``_method=delete``.
+        Headers are JavaScript Accept, ``X-Requested-With: XMLHttpRequest``, and the sheet ``csrf-token`` meta as ``X-CSRF-Token``.
+        Success body fades out and removes ``.contribution_<id>``.
+
+        :param CastDeletePlan plan: Dry-run plan.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        if plan.kind != "delete_cast" or not plan.slug or not plan.delete_available:
+            raise SnittClientError(CAST_DELETE_APPLY_REFUSED)
+        expected_path = f"/kozremukodesek/{plan.contribution_id}"
+        if plan.method != "POST" or plan.path != expected_path or plan.fields != {"_method": "delete"}:
+            raise SnittClientError("Cast delete plan differs from the sampled Törlés request.")
+        cast_before = self.list_cast(plan.slug)
+        before_ids = {row.contribution_id for row in cast_before if row.contribution_id is not None}
+        if plan.contribution_id not in before_ids:
+            raise SnittClientError(f"Contribution {plan.contribution_id} is not on the cast list of {plan.slug}.")
+        snapshot = self.fetch_sheet(plan.slug)
+        if not snapshot.csrf_token:
+            raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        response = self._client.post(plan.path, data=plan.fields, headers=self._write_headers(snapshot.csrf_token))
+        body = response.text
+        cast_after = self.list_cast(plan.slug) if response.status_code == 200 else []
+        after_ids = {row.contribution_id for row in cast_after if row.contribution_id is not None}
+        still_present = plan.contribution_id in after_ids
+        expected_body = (
+            f"$('.contribution_{plan.contribution_id}').fadeOut(500, function(){{"
+            f"$('.contribution_{plan.contribution_id}').remove()}});"
+        )
+        others_kept = after_ids == (before_ids - {plan.contribution_id})
+        verified = response.status_code == 200 and body.strip() == expected_body and not still_present and others_kept
+        return SaveResult(
+            ok=verified, status_code=response.status_code, response_content_type=response.headers.get("content-type"),
+            response_body=body[:4000], verified=verified if response.status_code == 200 else None, verify_details={
+                "cast": [row.to_dict() for row in cast_after], "deleted_contribution_id": plan.contribution_id,
+                "still_present": still_present, "other_cast_ids_kept": others_kept,
+            },
+        )
+
+    def apply_add_cast(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
+        """POST the sampled cast Hozzáadás only when allow_save is True, then re-fetch the cast list.
+
+        Verified sample: POST ``/filmek/<slug>/kozremukodesek`` with ``utf8``, ``contribution[is_crew]=0``, ``contribution[name]``,
+        ``contribution[role]``, and ``commit=Hozzáadás``. Headers are JavaScript Accept, ``X-Requested-With: XMLHttpRequest``, and the
+        sheet ``csrf-token`` meta as ``X-CSRF-Token``. The token is not stored on the result. Success body is ``modalbox.reloadParent()``.
+
+        :param CastCrewWritePlan plan: Dry-run plan from ``plan_add_cast``.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        if plan.kind != "add_cast" or plan.method != "post" or not plan.slug:
+            raise SnittClientError("apply-add-cast requires an add_cast POST plan.")
+        if plan.already_present:
+            raise SnittClientError("Refusing save: matching cast name and role already on the sheet.")
+        expected_path = f"/filmek/{plan.slug}/kozremukodesek"
+        if plan.path != expected_path:
+            raise SnittClientError(f"Cast POST path {plan.path!r} differs from sampled path {expected_path!r}.")
+        if tuple(plan.fields) != CAST_POST_FIELDS:
+            raise SnittClientError(f"Cast POST fields {tuple(plan.fields)!r} differ from the sampled field names.")
+        if (
+            plan.fields.get("utf8") != "✓"
+            or plan.fields.get("contribution[is_crew]") != "0"
+            or plan.fields.get("commit") != "Hozzáadás"
+            or not plan.fields.get("contribution[name]")
+            or not plan.fields.get("contribution[role]")
+        ):
+            raise SnittClientError("Cast POST field values differ from the sampled Hozzáadás form.")
+        snapshot = self.fetch_sheet(plan.slug)
+        if not snapshot.csrf_token:
+            raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        response = self._client.post(plan.path, data=plan.fields, headers=self._write_headers(snapshot.csrf_token))
+        body = response.text
+        cast_after = self.list_cast(plan.slug) if response.status_code == 200 else []
+        name = plan.fields["contribution[name]"]
+        role = plan.fields["contribution[role]"]
+        matched = [
+            row for row in cast_after if row.actor_name.casefold() == name.casefold() and row.role.casefold() == role.casefold()
+        ]
+        verified = response.status_code == 200 and body.strip() == CAST_HOZZAADAS_OK and bool(matched)
+        return SaveResult(
+            ok=verified,
+            status_code=response.status_code,
+            response_content_type=response.headers.get("content-type"),
+            response_body=body[:4000],
+            verified=verified if response.status_code == 200 else None,
+            verify_details={
+                "cast": [row.to_dict() for row in cast_after],
+                "matched": [row.to_dict() for row in matched],
+            },
+        )
 
     def plan_set_cast_voices(self, contribution_id: int, voices: list[str]) -> CastCrewWritePlan:
         """GET the voices form and resolve artist ids. Leaves the token field empty because encoding is unknown.

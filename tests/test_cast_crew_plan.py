@@ -9,7 +9,9 @@ import httpx
 import pytest
 
 from snitt_client.client import (
-    CAST_APPLY_REFUSED,
+    CAST_DELETE_APPLY_REFUSED,
+    CAST_EDIT_APPLY_REFUSED,
+    CAST_EDIT_REDIRECT,
     EPISODES_APPLY_REFUSED,
     MAIN_CAST_APPLY_REFUSED,
     MASS_CAST_APPLY_REFUSED,
@@ -41,6 +43,8 @@ def _handler(request: httpx.Request) -> httpx.Response:
         "/kozremukodesek/1063340/szerkesztes": "form_edit_crew_1063340_fragment.html",
         "/kereses": "kereses_hanae_natsuki_fragment.html",
     }
+    if path == "/kozremukodesek/1063350/szerkesztes":
+        return httpx.Response(200, text=(FIXTURES / "form_edit_cast_1063350_fragment.html").read_text(encoding="utf-8"))
     if path == "/filmek/nyarido-szamitas/kozremukodesek/uj":
         name = (
             "form_crew_nyarido_fragment.html"
@@ -115,7 +119,7 @@ def test_plan_reads_form_fields_and_apply_refuses() -> None:
         assert cast.already_present is True
         with pytest.raises(SnittClientError, match="allow_save"):
             client.apply_add_cast(cast, allow_save=False)
-        with pytest.raises(SnittClientError, match="Hozzáadás"):
+        with pytest.raises(SnittClientError, match="already on the sheet"):
             client.apply_add_cast(cast, allow_save=True)
         voices = client.plan_set_cast_voices(1063350, ["Hanae Natsuki"])
         assert voices.fields["contribution[voice_author_tokens]"] == ""
@@ -141,7 +145,7 @@ def test_plan_reads_form_fields_and_apply_refuses() -> None:
             client.apply_add_cast_mass("nyarido-szamitas", allow_save=False)
         with pytest.raises(SnittClientError, match="#fields"):
             client.apply_add_cast_mass("nyarido-szamitas", allow_save=True)
-        assert CAST_APPLY_REFUSED and VOICES_APPLY_REFUSED
+        assert VOICES_APPLY_REFUSED
         assert MAIN_CAST_APPLY_REFUSED and EPISODES_APPLY_REFUSED and MASS_CAST_APPLY_REFUSED
 
 
@@ -198,6 +202,73 @@ def test_apply_add_crew_posts_sampled_fields_and_returns_crew() -> None:
     assert "Example Crew" in names
     assert result.verify_details["matched"][0]["contribution_id"] == 1892783
     assert result.verify_details["matched"][0]["role"] == "Rendező"
+
+
+def test_apply_add_cast_posts_sampled_fields_and_returns_cast() -> None:
+    posted: dict[str, str] = {}
+    headers_seen: dict[str, str] = {}
+    sheet_html = (FIXTURES / "sheet_nyarido_cast_crew_fragment.html").read_text(encoding="utf-8")
+    after_html = sheet_html.replace(
+        '<div class="small_contribution contribution_1063350">',
+        '<div class="small_contribution contribution_1892854"><div class="contribution_name">'
+        '<a href="/muveszek/enoki-junya">Enoki Junya</a></div><div class="contribution_role">'
+        '<a class="action" href="/kozremukodesek/1892854" rel="modal">Yuzaki Nasa (hang)</a></div>'
+        '<div class="contribution_buttons"></div></div><div class="small_contribution contribution_1063350">',
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "POST":
+            if path != "/filmek/nyarido-szamitas/kozremukodesek":
+                raise AssertionError(f"Unexpected POST {path}")
+            posted.update(dict(httpx.QueryParams(request.content.decode("utf-8"))))
+            headers_seen["accept"] = request.headers.get("accept", "")
+            headers_seen["x-requested-with"] = request.headers.get("x-requested-with", "")
+            headers_seen["csrf_present"] = "yes" if request.headers.get("x-csrf-token") else "no"
+            return httpx.Response(200, text="modalbox.reloadParent()", headers={"content-type": "text/javascript; charset=utf-8"})
+        if path == "/filmek/nyarido-szamitas":
+            html = after_html if posted else sheet_html
+            return httpx.Response(200, text=html)
+        if path == "/filmek/nyarido-szamitas/kozremukodesek/uj":
+            return httpx.Response(200, text=(FIXTURES / "form_cast_nyarido_fragment.html").read_text(encoding="utf-8"))
+        if path == "/kereses":
+            return httpx.Response(200, text=(FIXTURES / "kereses_hanae_natsuki_fragment.html").read_text(encoding="utf-8"))
+        if path == "/api/authors_with_names_and_birthdays_deathdays.json":
+            return httpx.Response(
+                200, text=(FIXTURES / "authors_hanae_natsuki.json").read_text(encoding="utf-8"),
+                headers={"content-type": "application/json"},
+            )
+        return httpx.Response(404, text="missing")
+
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler)) as client:
+        plan = client.plan_add_cast("nyarido-szamitas", "Enoki Junya", "Yuzaki Nasa (hang)")
+        assert plan.already_present is False
+        assert tuple(plan.fields) == (
+            "utf8", "contribution[is_crew]", "contribution[name]", "contribution[role]", "commit",
+        )
+        assert plan.fields["contribution[is_crew]"] == "0"
+        assert plan.fields["commit"] == "Hozzáadás"
+        with pytest.raises(SnittClientError, match="allow_save"):
+            client.apply_add_cast(plan, allow_save=False)
+        assert posted == {}
+        result = client.apply_add_cast(plan, allow_save=True)
+    assert posted == {
+        "utf8": "✓",
+        "contribution[is_crew]": "0",
+        "contribution[name]": "Enoki Junya",
+        "contribution[role]": "Yuzaki Nasa (hang)",
+        "commit": "Hozzáadás",
+    }
+    assert headers_seen["accept"].startswith("text/javascript")
+    assert headers_seen["x-requested-with"] == "XMLHttpRequest"
+    assert headers_seen["csrf_present"] == "yes"
+    assert "TEST_CSRF_TOKEN" not in result.response_body
+    assert result.ok is True
+    assert result.verified is True
+    names = [row["actor_name"] for row in result.verify_details["cast"]]
+    assert "Enoki Junya" in names
+    assert result.verify_details["matched"][0]["contribution_id"] == 1892854
+    assert result.verify_details["matched"][0]["role"] == "Yuzaki Nasa (hang)"
 
 
 def test_plan_delete_crew_reads_sampled_torles_control() -> None:
@@ -261,3 +332,128 @@ def test_apply_delete_crew_posts_sampled_method_and_returns_crew() -> None:
     assert 982908 in ids
     assert result.verify_details["still_present"] is False
     assert result.verify_details["other_crew_ids_kept"] is True
+
+
+def test_plan_edit_cast_reads_the_gear_mentes_form() -> None:
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(_handler)) as client:
+        plan = client.plan_edit_cast(
+            "nyarido-szamitas", 1063350, name="Hanae Natsuki", role="Ajiro Shinpei", voice="Hanae Natsuki",
+        )
+        assert plan.kind == "edit_cast"
+        assert plan.actor_name == "Hanae Natsuki"
+        assert plan.editable_fields == ("name", "role", "voice")
+        assert plan.not_editable_fields == ()
+        assert plan.planned_fields["contribution[role]"] == "Ajiro Shinpei"
+        assert plan.planned_fields["contribution[voice_author_tokens]"] == ""
+        assert plan.apply_allowed is False
+        assert any("GET /kozremukodesek/1063350/szerkesztes" in note for note in plan.notes)
+        assert any("commit=Mentés" in note for note in plan.notes)
+        assert any("does not submit Mentés" in note for note in plan.notes)
+        missing = client.plan_edit_cast("nyarido-szamitas", 1063351, role="Kofune Ushio")
+        assert missing.not_editable_fields == ("role",)
+        assert any("no Menü gear" in note for note in missing.notes)
+        with pytest.raises(SnittClientError, match="allow_save"):
+            client.apply_edit_cast(plan, allow_save=False)
+        with pytest.raises(SnittClientError, match="role change"):
+            client.apply_edit_cast(plan, allow_save=True)
+        with pytest.raises(SnittClientError, match="not on the cast list"):
+            client.plan_edit_cast("nyarido-szamitas", 1063340, role="rendező")
+    assert CAST_EDIT_APPLY_REFUSED
+    assert CAST_EDIT_REDIRECT
+
+
+def test_plan_delete_cast_reads_torles_on_the_gear_form() -> None:
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(_handler)) as client:
+        plan = client.plan_delete_cast("nyarido-szamitas", 1063350)
+        assert plan.kind == "delete_cast"
+        assert plan.delete_available is True
+        assert plan.path == "/kozremukodesek/1063350"
+        assert plan.method == "POST"
+        assert plan.fields == {"_method": "delete"}
+        assert plan.apply_allowed is False
+        assert any("Törlés" in note for note in plan.notes)
+        missing = client.plan_delete_cast("nyarido-szamitas", 1063351)
+        assert missing.delete_available is False
+        assert missing.path == ""
+        assert any("not available" in note for note in missing.notes)
+        with pytest.raises(SnittClientError, match="allow_save"):
+            client.apply_delete_cast(plan, allow_save=False)
+        with pytest.raises(SnittClientError, match="not on the cast list"):
+            client.plan_delete_cast("nyarido-szamitas", 1063340)
+    assert CAST_DELETE_APPLY_REFUSED
+
+
+def test_apply_edit_cast_posts_sampled_role_mentes() -> None:
+    posted: dict[str, str] = {}
+    headers_seen: dict[str, str] = {}
+    form_html = (FIXTURES / "form_edit_cast_1063350_fragment.html").read_text(encoding="utf-8")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "POST":
+            if path != "/kozremukodesek/1063350":
+                raise AssertionError(f"Unexpected POST {path}")
+            posted.update(dict(httpx.QueryParams(request.content.decode("utf-8"))))
+            headers_seen["accept"] = request.headers.get("accept", "")
+            headers_seen["x-requested-with"] = request.headers.get("x-requested-with", "")
+            headers_seen["csrf_present"] = "yes" if request.headers.get("x-csrf-token") else "no"
+            return httpx.Response(200, text="modalbox.reloadParent()", headers={"content-type": "text/javascript; charset=utf-8"})
+        if path == "/kozremukodesek/1063350/szerkesztes":
+            html = form_html.replace("Ajiro Shinpei (hang)", posted.get("contribution[role]", "Ajiro Shinpei (hang)"))
+            return httpx.Response(200, text=html)
+        return _handler(request)
+
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler)) as client:
+        plan = client.plan_edit_cast("nyarido-szamitas", 1063350, role="Ajiro Shinpei")
+        with pytest.raises(SnittClientError, match="allow_save"):
+            client.apply_edit_cast(plan, allow_save=False)
+        assert posted == {}
+        result = client.apply_edit_cast(plan, allow_save=True)
+    assert posted["contribution[role]"] == "Ajiro Shinpei"
+    assert posted["_method"] == "patch"
+    assert posted["commit"] == "Mentés"
+    assert posted["contribution[author_id]"] == "100700"
+    assert posted["contribution[is_main]"] == "0"
+    assert headers_seen["x-requested-with"] == "XMLHttpRequest"
+    assert headers_seen["csrf_present"] == "yes"
+    assert "TEST_CSRF_TOKEN" not in result.response_body
+    assert result.ok is True
+    assert result.verify_details["role"] == "Ajiro Shinpei"
+
+
+def test_apply_delete_cast_posts_sampled_method_and_returns_cast() -> None:
+    posted: dict[str, str] = {}
+    sheet_html = (FIXTURES / "sheet_nyarido_cast_crew_fragment.html").read_text(encoding="utf-8")
+    after_html = sheet_html.replace(
+        '<div class="small_contribution contribution_1063350"><div class="contribution_name">'
+        '<a href="/muveszek/hanae-natsuki">Hanae Natsuki</a></div><div class="contribution_role">'
+        '<a class="action" href="/kozremukodesek/1063350" rel="modal">Ajiro Shinpei (hang)</a></div>'
+        '<div class="contribution_buttons"><a class="right tooltip for_users" href="/kozremukodesek/1063350/szerkesztes" '
+        'rel="modal" title="Menü"><i class="fas fa-cog"></i></a></div></div>',
+        "",
+    )
+    expected_body = "$('.contribution_1063350').fadeOut(500, function(){$('.contribution_1063350').remove()});"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "POST":
+            if path != "/kozremukodesek/1063350":
+                raise AssertionError(f"Unexpected POST {path}")
+            posted.update(dict(httpx.QueryParams(request.content.decode("utf-8"))))
+            return httpx.Response(200, text=expected_body, headers={"content-type": "text/javascript; charset=utf-8"})
+        if path == "/filmek/nyarido-szamitas":
+            return httpx.Response(200, text=after_html if posted else sheet_html)
+        return _handler(request)
+
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler)) as client:
+        plan = client.plan_delete_cast("nyarido-szamitas", 1063350)
+        with pytest.raises(SnittClientError, match="allow_save"):
+            client.apply_delete_cast(plan, allow_save=False)
+        assert posted == {}
+        result = client.apply_delete_cast(plan, allow_save=True)
+    assert posted == {"_method": "delete"}
+    assert result.ok is True
+    ids = [row["contribution_id"] for row in result.verify_details["cast"]]
+    assert 1063350 not in ids
+    assert result.verify_details["still_present"] is False
+    assert result.verify_details["other_cast_ids_kept"] is True

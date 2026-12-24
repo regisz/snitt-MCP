@@ -184,6 +184,32 @@ def test_crew_delete_rule_is_in_initialize_and_tool_descriptions() -> None:
         assert "Do not store or log cookies or the token" in description
 
 
+def test_cast_rule_is_in_initialize_and_tool_descriptions() -> None:
+    """Another chat must see the cast query, create, edit, and delete rule without this Project conversation."""
+    from snitt_client.mcp_server import SHEET_RULE_CAST
+
+    mcp = create_mcp(client_factory=_fixture_factory)
+    assert SHEET_RULE_CAST in (mcp.instructions or "")
+    tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
+    for name in (
+        "snitt_list_cast",
+        "snitt_plan_add_cast",
+        "snitt_apply_add_cast",
+        "snitt_plan_edit_cast",
+        "snitt_apply_edit_cast",
+        "snitt_plan_delete_cast",
+        "snitt_apply_delete_cast",
+    ):
+        description = tools[name].description or ""
+        assert SHEET_RULE_CAST in description
+        assert "Stored Snitt order wins" in description
+        assert "not editable, not a command error" in description
+        assert "Do not invent a delete endpoint" in description
+        assert "Apply refuses without allow_save" in description
+        assert "Apply-add-cast POSTs the sampled Hozzáadás only when allow_save is true" in description
+        assert "only the sampled fields" in description
+
+
 def test_registered_tool_names_match_contract() -> None:
     names = list_tool_names(create_mcp(client_factory=_fixture_factory))
     assert set(TOOL_NAMES).issubset(set(names))
@@ -241,6 +267,8 @@ def test_apply_tools_refuse_without_allow_save() -> None:
         ("snitt_apply_add_crew", {"slug": "nyarido-szamitas", "name": "Example", "job": "rendező"}),
         ("snitt_apply_delete_crew", {"slug": "nyarido-szamitas", "contribution_id": 1063340}),
         ("snitt_apply_add_cast", {"slug": "nyarido-szamitas", "name": "Example", "role": "szerep"}),
+        ("snitt_apply_edit_cast", {"slug": "nyarido-szamitas", "contribution_id": 1063350, "role": "szerep"}),
+        ("snitt_apply_delete_cast", {"slug": "nyarido-szamitas", "contribution_id": 1063350}),
         ("snitt_apply_add_cast_mass", {"slug": "nyarido-szamitas"}),
         ("snitt_apply_set_cast_voices", {"contribution_id": 1063350, "voices": ["Example"]}),
         ("snitt_apply_set_main_cast", {"slug": "nyarido-szamitas", "contribution_id": 1063350}),

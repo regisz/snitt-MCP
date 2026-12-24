@@ -211,6 +211,78 @@ class CastCrewWritePlan:
 
 
 @dataclass(frozen=True)
+class CastEditPlan:
+    """Dry-run plan for a cast edit. A requested field missing from the live form is not editable, not a command error."""
+
+    kind: str
+    slug: str
+    contribution_id: int
+    actor_name: str
+    role: str
+    requested: dict[str, str]
+    editable_fields: tuple[str, ...]
+    not_editable_fields: tuple[str, ...]
+    planned_fields: dict[str, str]
+    apply_allowed: bool = False
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "slug": self.slug,
+            "contribution_id": self.contribution_id,
+            "actor_name": self.actor_name,
+            "role": self.role,
+            "requested": dict(self.requested),
+            "editable_fields": list(self.editable_fields),
+            "not_editable_fields": list(self.not_editable_fields),
+            "planned_fields": dict(self.planned_fields),
+            "apply_allowed": self.apply_allowed,
+            "notes": list(self.notes),
+        }
+
+
+@dataclass(frozen=True)
+class CastDeletePlan:
+    """Dry-run plan for cast delete. ``delete_available`` is true only when the sampled Törlés control is on a fetched page."""
+
+    kind: str
+    slug: str
+    contribution_id: int
+    actor_name: str
+    role: str
+    delete_available: bool
+    method: str
+    path: str
+    fields: dict[str, str]
+    apply_allowed: bool = False
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "slug": self.slug,
+            "contribution_id": self.contribution_id,
+            "actor_name": self.actor_name,
+            "role": self.role,
+            "delete_available": self.delete_available,
+            "method": self.method,
+            "path": self.path,
+            "fields": dict(self.fields),
+            "apply_allowed": self.apply_allowed,
+            "notes": list(self.notes),
+        }
+
+
+@dataclass(frozen=True)
 class ArtistSearchHit:
     """One artist match from GET ``/kereses`` or the authors autocomplete JSON."""
 

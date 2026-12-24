@@ -45,6 +45,10 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_apply_delete_crew",
     "snitt_plan_add_cast",
     "snitt_apply_add_cast",
+    "snitt_plan_edit_cast",
+    "snitt_apply_edit_cast",
+    "snitt_plan_delete_cast",
+    "snitt_apply_delete_cast",
     "snitt_apply_add_cast_mass",
     "snitt_plan_set_cast_voices",
     "snitt_apply_set_cast_voices",
@@ -134,6 +138,18 @@ SHEET_RULE_ARTIST = (
     "and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, "
     "and only for order."
 )
+SHEET_RULE_CAST = (
+    "Cast commands are query, create, edit while a field is still on the live form, and delete. Anime cast data comes from MAL. "
+    "Before adding a person, read how Snitt already stores that name. Stored Snitt order wins. A new artist is family name first, "
+    "with no comma. A voice-only anime role is written with (hang). Plan first. Apply-add-cast POSTs the sampled Hozzáadás only "
+    "when allow_save is true, and only the sampled fields utf8, contribution[is_crew]=0, contribution[name], contribution[role], "
+    "and commit=Hozzáadás. Apply refuses without allow_save. Apply-edit-cast POSTs the sampled gear Mentés only for a role change. "
+    "A name, voice, or episodes change was not in that sample. Apply-delete-cast POSTs the sampled Törlés, body _method=delete. "
+    "A requested edit field missing from the live form is not editable, not a command error. Do not submit hibajavitas. Edit and "
+    "delete read the cast-row Menü gear and the form that gear opens. Delete is planned only when that form shows Törlés. Do not "
+    "invent a delete endpoint. The episode form is a separate edit and is not posted by these commands. After an allowed write, "
+    "re-read the cast list and verify."
+)
 SHEET_RULE_CREW = (
     "Crew job must be one of these form values: alkotó, rendező, forgatókönyvíró, író, operatőr, zeneszerző, "
     "executive producer, producer, gyártásvezető, vágó, hangmérnök, hang, karaktertervező, főanimátor, animátor, "
@@ -158,7 +174,7 @@ SHEET_RULE_CREW_DELETE = (
 )
 SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_LOCKED, SHEET_RULE_FULL_CREATE, SHEET_RULE_LINKS,
-    SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST, SHEET_RULE_CREW, SHEET_RULE_CREW_DELETE,
+    SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST, SHEET_RULE_CAST, SHEET_RULE_CREW, SHEET_RULE_CREW_DELETE,
 ))
 CREATE_SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
@@ -470,7 +486,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_list_cast",
         description=(
             "List Szereplők rows from GET /filmek/<slug>: actor, role, contribution id, and Hungarian voice when the "
-            "microphone title is present. Read-only."
+            "microphone title is present. Read-only. " + SHEET_RULE_CAST
         ),
         annotations=_READ_ONLY,
     )
@@ -604,7 +620,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_plan_add_cast",
         description=(
             "Dry-run GET /filmek/<slug>/kozremukodesek/uj single cast form. Returns known form fields. No POST. "
-            "Apply refuses until a sanitized Hozzáadás sample exists."
+            "Apply POSTs the sampled Hozzáadás fields only when allow_save is true. " + SHEET_RULE_CAST
         ),
     )
     def snitt_plan_add_cast(slug: str, name: str, role: str) -> dict[str, Any]:
@@ -617,7 +633,10 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
 
     @mcp.tool(
         name="snitt_apply_add_cast",
-        description="Refuse single-form cast Hozzáadás until a sanitized sample exists. Default refuses writes.",
+        description=(
+            "POST sampled cast Hozzáadás to /filmek/<slug>/kozremukodesek only when allow_save=true, then re-fetch the cast list. "
+            "Default refuses writes. Only the sampled fields are sent. " + SHEET_RULE_CAST
+        ),
     )
     def snitt_apply_add_cast(slug: str, name: str, role: str, allow_save: bool = False) -> dict[str, Any]:
         if not allow_save:
@@ -625,8 +644,87 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         try:
             with factory() as client:
                 plan = client.plan_add_cast(slug, name, role)
-                client.apply_add_cast(plan, allow_save=True)
-                return {"ok": False, "error": "unreachable"}
+                result = client.apply_add_cast(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_edit_cast",
+        description=(
+            "Dry-run cast edit. GETs the cast-row Menü gear form and plans only fields still on that form. A missing field is not "
+            "editable. No POST. " + SHEET_RULE_CAST
+        ),
+    )
+    def snitt_plan_edit_cast(
+        slug: str, contribution_id: int, name: str | None = None, role: str | None = None, voice: str | None = None,
+        episodes_pattern: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_edit_cast(
+                    slug, contribution_id, name=name, role=role, voice=voice, episodes_pattern=episodes_pattern,
+                )
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_edit_cast",
+        description=(
+            "POST the sampled cast gear Mentés for a role change only when allow_save=true, then re-read the role. Default refuses "
+            "writes. A name, voice, or episodes change is refused. " + SHEET_RULE_CAST
+        ),
+    )
+    def snitt_apply_edit_cast(
+        slug: str, contribution_id: int, name: str | None = None, role: str | None = None, voice: str | None = None,
+        episodes_pattern: str | None = None, allow_save: bool = False,
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False, "error": "Refusing write without allow_save=true", "dry_run_hint": "Use snitt_plan_edit_cast first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_edit_cast(
+                    slug, contribution_id, name=name, role=role, voice=voice, episodes_pattern=episodes_pattern,
+                )
+                result = client.apply_edit_cast(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_delete_cast",
+        description=(
+            "Dry-run cast delete. Reports whether the cast-row Menü gear form shows Törlés. No POST. " + SHEET_RULE_CAST
+        ),
+    )
+    def snitt_plan_delete_cast(slug: str, contribution_id: int) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_delete_cast(slug, contribution_id)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_delete_cast",
+        description=(
+            "POST the sampled cast Törlés to /kozremukodesek/<id> with body _method=delete only when allow_save=true, then re-fetch "
+            "the cast list. Default refuses writes. " + SHEET_RULE_CAST
+        ),
+    )
+    def snitt_apply_delete_cast(slug: str, contribution_id: int, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False, "error": "Refusing write without allow_save=true", "dry_run_hint": "Use snitt_plan_delete_cast first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_delete_cast(slug, contribution_id)
+                result = client.apply_delete_cast(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 

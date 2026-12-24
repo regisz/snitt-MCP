@@ -1005,10 +1005,69 @@ def parse_contribution_form_html(html: str, *, slug: str, crew: bool) -> CastCre
             (
                 "Dry-run only. Apply POSTs the sampled crew Hozzáadás fields only when allow_save is true."
                 if crew
-                else "Dry-run only. Apply refuses until a sanitized Hozzáadás sample exists."
+                else "Dry-run only. Apply POSTs the sampled cast Hozzáadás fields only when allow_save is true."
             ),
         ),
     )
+
+
+def parse_cast_gear_href(html: str, contribution_id: int) -> str | None:
+    """Return the cast-row Menü gear href from GET ``/filmek/<slug>``.
+
+    Verified on the Joshikou sample row: ``div.small_contribution.contribution_<id>`` ``.contribution_buttons`` contains ``a[title=Menü]``.
+    The href is whatever that gear shows. A row without that gear returns None.
+
+    :param str html: Film sheet HTML.
+    :param int contribution_id: Cast contribution id.
+    :rtype: str | None
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    block = soup.select_one(f"div.small_contribution.contribution_{contribution_id}")
+    if block is None:
+        return None
+    gear = block.select_one('.contribution_buttons a[title="Menü"][href]')
+    if gear is None:
+        return None
+    href = (gear.get("href") or "").strip()
+    return href or None
+
+
+def parse_cast_edit_form_fields(html: str, *, contribution_id: int) -> dict[str, str]:
+    """Return the Mentés fields a browser posts from GET ``/kozremukodesek/<id>/szerkesztes``.
+
+    Verified sample: form ``#edit_contribution_<id>`` posts ``utf8``, ``_method=patch``, ``contribution[author_id]``, and the live
+    current ``contribution[role]``, ``contribution[voice_author_tokens]``, ``contribution[is_main]``, ``contribution[note]``, and the
+    ``contribution[episodes_pattern]`` field, plus ``commit=Mentés``. An unchecked Főbb szerep checkbox is omitted, so only hidden
+    ``0`` is posted. Token-input helper inputs with no name are omitted. A textarea whose HTML is only a newline posts an empty value.
+
+    :param str html: Gear edit modal HTML.
+    :param int contribution_id: Cast contribution id.
+    :rtype: dict[str, str]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    form = soup.select_one(f"form#edit_contribution_{contribution_id}")
+    expected_action = f"/kozremukodesek/{contribution_id}"
+    if form is None or (form.get("action") or "") != expected_action or (form.get("method") or "").lower() != "post":
+        raise ValueError(f"Cast edit form #{contribution_id} was not the sampled Mentés form.")
+    fields: dict[str, str] = {}
+    for element in form.select("input, textarea, select"):
+        name = element.get("name")
+        if not name:
+            continue
+        if element.name == "textarea":
+            value = element.get_text()
+            fields[name] = "" if value == "\n" else value
+            continue
+        input_type = (element.get("type") or "text").lower()
+        if input_type == "checkbox" and not element.has_attr("checked"):
+            continue
+        if input_type == "submit" and name != "commit":
+            continue
+        fields[name] = element.get("value") or ""
+    submit = form.find("input", attrs={"name": "commit", "type": "submit"})
+    if submit is not None:
+        fields["commit"] = (submit.get("value") or "").strip()
+    return fields
 
 
 def parse_edit_voices_form_html(html: str, *, contribution_id: int) -> CastCrewWritePlan:

@@ -157,11 +157,37 @@ def build_parser() -> argparse.ArgumentParser:
     plan_add_cast.add_argument("--name", required=True)
     plan_add_cast.add_argument("--role", required=True)
 
-    apply_add_cast = sub.add_parser("apply-add-cast", help="Refuse single cast add until a Hozzáadás sample exists")
+    apply_add_cast = sub.add_parser("apply-add-cast", help="POST sampled cast Hozzáadás (requires --allow-save)")
     apply_add_cast.add_argument("--slug", required=True)
     apply_add_cast.add_argument("--name", required=True)
     apply_add_cast.add_argument("--role", required=True)
     apply_add_cast.add_argument("--allow-save", action="store_true")
+
+    plan_edit_cast = sub.add_parser("plan-edit-cast", help="Dry-run cast edit for fields still on the live form (GET only)")
+    plan_edit_cast.add_argument("--slug", required=True)
+    plan_edit_cast.add_argument("--contribution-id", type=int, required=True)
+    plan_edit_cast.add_argument("--name")
+    plan_edit_cast.add_argument("--role")
+    plan_edit_cast.add_argument("--voice")
+    plan_edit_cast.add_argument("--episodes-pattern")
+
+    apply_edit_cast = sub.add_parser("apply-edit-cast", help="POST sampled cast gear Mentés for a role change (requires --allow-save)")
+    apply_edit_cast.add_argument("--slug", required=True)
+    apply_edit_cast.add_argument("--contribution-id", type=int, required=True)
+    apply_edit_cast.add_argument("--name")
+    apply_edit_cast.add_argument("--role")
+    apply_edit_cast.add_argument("--voice")
+    apply_edit_cast.add_argument("--episodes-pattern")
+    apply_edit_cast.add_argument("--allow-save", action="store_true")
+
+    plan_del_cast = sub.add_parser("plan-delete-cast", help="Dry-run cast delete from the pages the cast row actually shows")
+    plan_del_cast.add_argument("--slug", required=True)
+    plan_del_cast.add_argument("--contribution-id", type=int, required=True)
+
+    apply_del_cast = sub.add_parser("apply-delete-cast", help="POST sampled cast Törlés (requires --allow-save)")
+    apply_del_cast.add_argument("--slug", required=True)
+    apply_del_cast.add_argument("--contribution-id", type=int, required=True)
+    apply_del_cast.add_argument("--allow-save", action="store_true")
 
     apply_add_cast_mass = sub.add_parser("apply-add-cast-mass", help="Refuse mass cast Mentés while #fields names are unknown")
     apply_add_cast_mass.add_argument("--slug", required=True)
@@ -538,7 +564,41 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.allow_save:
                     return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
                 plan = client.plan_add_cast(args.slug, args.name, args.role)
-                client.apply_add_cast(plan, allow_save=True)
+                result = client.apply_add_cast(plan, allow_save=True)
+                return _print_json(
+                    {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
+            if args.command == "plan-edit-cast":
+                plan = client.plan_edit_cast(
+                    args.slug, args.contribution_id, name=args.name, role=args.role, voice=args.voice,
+                    episodes_pattern=args.episodes_pattern,
+                )
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-edit-cast":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_edit_cast(
+                    args.slug, args.contribution_id, name=args.name, role=args.role, voice=args.voice,
+                    episodes_pattern=args.episodes_pattern,
+                )
+                result = client.apply_edit_cast(plan, allow_save=True)
+                return _print_json(
+                    {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
+            if args.command == "plan-delete-cast":
+                plan = client.plan_delete_cast(args.slug, args.contribution_id)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-delete-cast":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_delete_cast(args.slug, args.contribution_id)
+                result = client.apply_delete_cast(plan, allow_save=True)
+                return _print_json(
+                    {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
             if args.command == "apply-add-cast-mass":
                 if not args.allow_save:
                     return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)

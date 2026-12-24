@@ -127,7 +127,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "49"
+        "SNITT_MCP_CATALOG_REV": "53"
       }
     },
     "snitt-sheets": {
@@ -159,7 +159,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `49` because the sampled Mentés apply rule is now in the repair and full-create tool descriptions) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `53` because cast edit and delete apply now POST the sampled gear Mentés and Törlés) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## Sheet rules
 
@@ -177,6 +177,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 - A series gets the sorozat genre.
 - Follow https://snitt.hu/sugo/filmadatlap, https://snitt.hu/sugo/cimkek, https://snitt.hu/sugo/alapok, and https://snitt.hu/sugo/hibak-az-oldalon.
 - Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek: read tools list crew and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, and only for order.
+- Cast commands are query, create, edit while a field is still on the live form, and delete. Anime cast data comes from MAL. Before adding a person, read how Snitt already stores that name. Stored Snitt order wins. A new artist is family name first, with no comma. A requested edit field missing from the live form is not editable, not a command error. Edit and delete read the cast-row Menü gear form. Delete is planned only when that form shows Törlés. Apply-add-cast POSTs the sampled Hozzáadás only when allow_save is true, and only the sampled fields. Apply refuses without allow_save. Edit and delete still refuse without a sanitized sample. Do not submit hibajavitas.
 - Crew job must be one of these form values: alkotó, rendező, forgatókönyvíró, író, operatőr, zeneszerző, executive producer, producer, gyártásvezető, vágó, hangmérnök, hang, karaktertervező, főanimátor, animátor, díszlettervező, jelmeztervező, látványtervező, speciális effektusok, vizuális effektusok, művészeti rendező, sminkes, fodrász, kaszkadőr, szerkesztő, koreográfus, feliratozó (némafilm), casting.
 - Unambiguous MAL mappings: Director → rendező; Original Creator → alkotó; Music → zeneszerző; Character Design → karaktertervező; Producer → producer; Editing → vágó; Director of Photography → operatőr; Special Effects → speciális effektusok; Key Animation → animátor; In-Between Animation → animátor; Animation Director → főanimátor; Chief Animation Director → főanimátor.
 - 2nd Key Animation → animátor only when treated as animation drawing; if unsure, skip.
@@ -219,7 +220,11 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_plan_delete_crew` | dry-run GET crew edit page and sampled Törlés control; no POST |
 | `snitt_apply_delete_crew` | POST sampled crew Törlés when `allow_save=true`, then re-fetch crew |
 | `snitt_plan_add_cast` | dry-run GET single new-cast form; known fields; no POST |
-| `snitt_apply_add_cast` | refuses until a sanitized Hozzáadás sample exists |
+| `snitt_apply_add_cast` | POST sampled cast Hozzáadás when `allow_save=true`, then re-fetch cast |
+| `snitt_plan_edit_cast` | dry-run GET of the cast-row Menü gear Mentés form; a missing field is not editable |
+| `snitt_apply_edit_cast` | refuses until a sanitized cast Mentés sample exists |
+| `snitt_plan_delete_cast` | dry-run GET of the same gear form; reports Törlés when that control is present |
+| `snitt_apply_delete_cast` | refuses until a sanitized cast Törlés sample exists |
 | `snitt_apply_add_cast_mass` | refuses while mass `#fields` row names are unknown |
 | `snitt_plan_set_cast_voices` | dry-run GET voices form; token encoding unknown; no PATCH |
 | `snitt_apply_set_cast_voices` | refuses until a sanitized Mentés sample exists |
