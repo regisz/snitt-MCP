@@ -76,6 +76,14 @@ snitt plan-streaming --slug nyarido-szamitas --service-name Netflix
 snitt list-links --slug nyarido-szamitas
 snitt plan-link --slug nyarido-szamitas --url "https://example.com/lawful"
 
+# crew / cast / artist reads (GET only; no POST)
+snitt list-crew --slug nyarido-szamitas
+snitt list-cast --slug nyarido-szamitas
+snitt fetch-contribution --id 1063350
+snitt fetch-artist --slug hanae-natsuki
+snitt search-artists --q "Hanae Natsuki"
+snitt list-episodes --slug nyarido-szamitas
+
 # user-actions (GET / dry-run only; no POST)
 snitt fetch-watching-form --slug grancrest-senki
 snitt plan-mark-watched --slug grancrest-senki --episode-label "1x01"
@@ -109,7 +117,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "40"
+        "SNITT_MCP_CATALOG_REV": "41"
       }
     },
     "snitt-sheets": {
@@ -141,7 +149,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `40` because the series-duration rule now states that Snitt has no episode-length field) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `41` because crew, cast, contribution, artist, and artist-search read tools were added) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## Sheet rules
 
@@ -155,7 +163,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 - Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, other streaming, Wikipedia, official site, IMDb.
 - A series gets the sorozat genre.
 - Follow https://snitt.hu/sugo/filmadatlap, https://snitt.hu/sugo/cimkek, https://snitt.hu/sugo/alapok, and https://snitt.hu/sugo/hibak-az-oldalon.
-- Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek are later work; there is no artist MCP yet.
+- Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek: read tools list crew and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, and only for order.
 
 ### Tool names
 
@@ -179,8 +187,13 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_apply_link` | gated POST; Mentés title = user/host default (not scrape) |
 | `snitt_plan_update_link` | dry-run PATCH `/linkek/<id>` (own links only) |
 | `snitt_apply_update_link` | gated PATCH title/url (`allow_save=true`) |
-| `snitt_list_episodes` | GET `/filmek/<slug>/epizodok` list |
+| `snitt_list_episodes` | GET `/filmek/<slug>/epizodok` list, including Írta/Rendezte when those cells are present |
+| `snitt_list_crew` | GET `/filmek/<slug>` coverbox crew (role, name, artist path, contribution id) |
+| `snitt_list_cast` | GET `/filmek/<slug>` Szereplők (actor, role, contribution id, Hungarian voice if present) |
 | `snitt_fetch_episode` | GET `/epizodok/<id>/szerkesztes` modal fields |
+| `snitt_fetch_contribution` | GET `/kozremukodesek/<id>` role, artist, and film |
+| `snitt_fetch_artist` | GET `/muveszek/<slug>` name, nationality, author_data rows |
+| `snitt_search_artists` | GET `/kereses?q=` and authors API (`q` required; empty → 403) |
 | `snitt_plan_update_episode` | dry-run Mentés (`POST …/setup`, titles + air date) |
 | `snitt_apply_update_episode` | gated Mentés (`allow_save=true`) |
 | `snitt_plan_add_streaming` | dry-run POST `…/streaming?service=<id>` |

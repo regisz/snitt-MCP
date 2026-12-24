@@ -33,7 +33,12 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_list_links",
     "snitt_list_streaming",
     "snitt_list_episodes",
+    "snitt_list_crew",
+    "snitt_list_cast",
     "snitt_fetch_episode",
+    "snitt_fetch_contribution",
+    "snitt_fetch_artist",
+    "snitt_search_artists",
     "snitt_plan_add_link",
     "snitt_apply_link",
     "snitt_plan_update_link",
@@ -95,8 +100,9 @@ SHEET_RULE_SUGO = (
     "https://snitt.hu/sugo/hibak-az-oldalon."
 )
 SHEET_RULE_ARTIST = (
-    "Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek are later work; "
-    "there is no artist MCP yet."
+    "Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek: read tools list crew "
+    "and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, "
+    "and only for order."
 )
 SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_FULL_CREATE, SHEET_RULE_LINKS, SHEET_RULE_SOROZAT,
@@ -378,7 +384,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_list_episodes",
         description=(
             "List episodes for a sheet (GET /filmek/<slug>/epizodok): id, number, "
-            "english/original titles, air date. Read-only."
+            "english/original titles, air date, and Írta/Rendezte when those cells are present. Read-only."
         ),
         annotations=_READ_ONLY,
     )
@@ -387,6 +393,82 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
             with factory() as client:
                 rows = client.list_episodes(slug)
                 return {"ok": True, "slug": slug, "episodes": [row.to_dict() for row in rows]}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_list_crew",
+        description="List coverbox crew credits from GET /filmek/<slug> (role, name, artist path, contribution id). Read-only.",
+        annotations=_READ_ONLY,
+    )
+    def snitt_list_crew(slug: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                rows = client.list_crew(slug)
+                return {"ok": True, "slug": slug, "count": len(rows), "crew": [row.to_dict() for row in rows]}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_list_cast",
+        description=(
+            "List Szereplők rows from GET /filmek/<slug>: actor, role, contribution id, and Hungarian voice when the "
+            "microphone title is present. Read-only."
+        ),
+        annotations=_READ_ONLY,
+    )
+    def snitt_list_cast(slug: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                rows = client.list_cast(slug)
+                return {"ok": True, "slug": slug, "count": len(rows), "cast": [row.to_dict() for row in rows]}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_fetch_contribution",
+        description="GET /kozremukodesek/<id>: role, artist, and film. Read-only.",
+        annotations=_READ_ONLY,
+    )
+    def snitt_fetch_contribution(contribution_id: int) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                snapshot = client.fetch_contribution(contribution_id)
+                return {"ok": True, "contribution": snapshot.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_fetch_artist",
+        description="GET /muveszek/<slug>: name, nationality label, author_data rows. Read-only.",
+        annotations=_READ_ONLY,
+    )
+    def snitt_fetch_artist(slug: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                snapshot = client.fetch_artist(slug)
+                return {"ok": True, "artist": snapshot.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_search_artists",
+        description=(
+            "Search artists with GET /kereses?q= and GET /api/authors_with_names_and_birthdays_deathdays.json?q=. "
+            "Non-empty q required (empty authors API → 403). Read-only."
+        ),
+        annotations=_READ_ONLY,
+    )
+    def snitt_search_artists(q: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                found = client.search_artists(q)
+                return {
+                    "ok": True,
+                    "q": q.strip(),
+                    "search_hits": [hit.to_dict() for hit in found["search_hits"]],
+                    "api_matches": [hit.to_dict() for hit in found["api_matches"]],
+                }
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 

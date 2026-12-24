@@ -117,6 +117,21 @@ def build_parser() -> argparse.ArgumentParser:
     list_episodes = sub.add_parser("list-episodes", help="List episodes for a sheet (read-only)")
     list_episodes.add_argument("--slug", required=True)
 
+    list_crew = sub.add_parser("list-crew", help="List coverbox crew credits for a sheet (read-only)")
+    list_crew.add_argument("--slug", required=True)
+
+    list_cast = sub.add_parser("list-cast", help="List Szereplők rows for a sheet (read-only)")
+    list_cast.add_argument("--slug", required=True)
+
+    fetch_contribution = sub.add_parser("fetch-contribution", help="GET /kozremukodesek/<id> (read-only)")
+    fetch_contribution.add_argument("--id", type=int, required=True, dest="contribution_id")
+
+    fetch_artist = sub.add_parser("fetch-artist", help="GET /muveszek/<slug> (read-only)")
+    fetch_artist.add_argument("--slug", required=True)
+
+    search_artists = sub.add_parser("search-artists", help="Search artists via /kereses and authors API (read-only)")
+    search_artists.add_argument("--q", required=True, help="Artist name query (empty/whitespace refused)")
+
     fetch_episode = sub.add_parser("fetch-episode", help="GET episode edit modal fields (read-only)")
     fetch_episode.add_argument("--episode-id", type=int, required=True)
 
@@ -405,6 +420,28 @@ def main(argv: list[str] | None = None) -> int:
                 return _print_json(
                     {"ok": True, "count": len(episodes), "episodes": [row.to_dict() for row in episodes]}
                 )
+            if args.command == "list-crew":
+                crew = client.list_crew(args.slug)
+                return _print_json({"ok": True, "slug": args.slug, "count": len(crew), "crew": [row.to_dict() for row in crew]})
+            if args.command == "list-cast":
+                cast = client.list_cast(args.slug)
+                return _print_json({"ok": True, "slug": args.slug, "count": len(cast), "cast": [row.to_dict() for row in cast]})
+            if args.command == "fetch-contribution":
+                contribution = client.fetch_contribution(args.contribution_id)
+                return _print_json({"ok": True, "contribution": contribution.to_dict()})
+            if args.command == "fetch-artist":
+                artist = client.fetch_artist(args.slug)
+                return _print_json({"ok": True, "artist": artist.to_dict()})
+            if args.command == "search-artists":
+                found = client.search_artists(args.q)
+                return _print_json({
+                    "ok": True,
+                    "q": args.q.strip(),
+                    "search_count": len(found["search_hits"]),
+                    "api_count": len(found["api_matches"]),
+                    "search_hits": [hit.to_dict() for hit in found["search_hits"]],
+                    "api_matches": [hit.to_dict() for hit in found["api_matches"]],
+                })
             if args.command == "fetch-episode":
                 form = client.fetch_episode(args.episode_id)
                 return _print_json({"ok": True, "episode": form.to_dict()})

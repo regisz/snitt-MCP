@@ -9,6 +9,12 @@ from bs4 import BeautifulSoup
 
 from snitt_client.episode_titles import parse_snitt_air_date_text
 from snitt_client.models import (
+    ArtistDataRow,
+    ArtistSearchHit,
+    ArtistSnapshot,
+    CastEntry,
+    ContributionSnapshot,
+    CrewEntry,
     DescriptionEntry,
     EpisodeEntry,
     EpisodeFormSnapshot,
@@ -50,6 +56,13 @@ _STREAMING_FILTER_RE = re.compile(r"/filmek/streaming\?streaming=(\d+)")
 _STREAMING_SERVICE_RE = re.compile(r"/filmek/[^/]+/streaming\?service=(\d+)")
 _LINK_ID_RE = re.compile(r"^link_(\d+)$")
 _DESCRIPTION_ID_RE = re.compile(r"^description_(\d+)$")
+_CONTRIBUTION_CLASS_RE = re.compile(r"^contribution_(\d+)$")
+_AUTHOR_CLASS_RE = re.compile(r"^author_(\d+)$")
+_MUVESZ_PATH_RE = re.compile(r"^/muveszek/([^/?#]+)$")
+_KOZREMUKODES_PATH_RE = re.compile(r"^/kozremukodesek/(\d+)$")
+_FILM_PATH_RE = re.compile(r"^/filmek/([^/?#]+)$")
+_VOICE_TITLE_PREFIX = "Magyar hangja:"
+_SKIP_CREW_LABELS = frozenset({"Gyártó", "Streaming"})
 
 
 def parse_sheet_html(html: str, slug: str, base_url: str = BASE_URL) -> SheetSnapshot:
@@ -504,8 +517,9 @@ _EPISODE_NUMBER_RE = re.compile(r"(\d+)\.\s*rész")
 def parse_epizodok_list_html(html: str) -> list[EpisodeEntry]:
     """Parse GET ``/filmek/<slug>/epizodok`` episode table rows.
 
-    Verified (Hyouken S1, 2026-12): ``N. rész``, first ``em`` = English title,
-    second ``em`` = Eredeti, ``div.date`` = air date; gear → ``/epizodok/<id>/szerkesztes``.
+    Verified (Hyouken S1, 2026-12): ``N. rész``, first ``em`` = English title, second ``em`` = Eredeti, ``div.date`` = air date; gear →
+    ``/epizodok/<id>/szerkesztes``. When the table header has ``Írta`` / ``Rendezte``, those cells fill ``written_by`` / ``directed_by``; an
+    empty cell stays ``None``.
 
     :param str html: Epizódok list HTML.
     :rtype: list[EpisodeEntry]
@@ -536,6 +550,7 @@ def parse_epizodok_list_html(html: str) -> list[EpisodeEntry]:
         date_el = wider.select_one("div.date")
         date_text = date_el.get_text(" ", strip=True) if date_el is not None else None
         air = parse_snitt_air_date_text(date_text)
+        written_by, directed_by = _episode_credit_cells(row)
         results.append(
             EpisodeEntry(
                 episode_id=episode_id,
@@ -545,6 +560,8 @@ def parse_epizodok_list_html(html: str) -> list[EpisodeEntry]:
                 original_air_date=air.isoformat() if air else None,
                 edit_path=f"/epizodok/{episode_id}/szerkesztes",
                 detail_path=f"/epizodok/{episode_id}",
+                written_by=written_by,
+                directed_by=directed_by,
             )
         )
     results.sort(key=lambda item: (item.episode_number is None, item.episode_number or 0, item.episode_id))
@@ -624,3 +641,320 @@ def parse_episode_edit_form(html: str, *, episode_id: int | None = None) -> Epis
         editable_keys=tuple(dict.fromkeys(editable)),
         hibajavitas_keys=tuple(dict.fromkeys(hibajavitas)),
     )
+
+
+def parse_crew_html(html: str) -> list[CrewEntry]:
+    """Parse coverbox crew credits from GET ``/filmek/<slug>``.
+
+    Verified on ``nyarido-szamitas`` and ``az-otodik-elem-1997``: each crew role is a ``div.paragraph`` with a ``strong`` label, then one
+    or more ``div.clearer.contribution_<id>`` artist links. ``#more_crew`` holds the hidden extra roles. ``Gyártó`` and ``Streaming`` are
+    not crew.
+
+    :param str html: Film sheet HTML.
+    :rtype: list[CrewEntry]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    cover = soup.select_one("div.coverbox")
+    if cover is None:
+        return []
+    results: list[CrewEntry] = []
+    seen: set[tuple[str, str, int | None]] = set()
+    more = cover.select_one("#more_crew")
+    for paragraph in cover.select("div.paragraph"):
+        strong = paragraph.find("strong")
+        if strong is None:
+            continue
+        role = strong.get_text(" ", strip=True)
+        if not role or role in _SKIP_CREW_LABELS:
+            continue
+        in_more = bool(more is not None and paragraph.find_parent(id="more_crew") is not None)
+        for block in paragraph.select("div.clearer"):
+            anchor = block.select_one('a[href^="/muveszek/"]')
+            if anchor is None:
+                continue
+            href = (anchor.get("href") or "").strip()
+            if _MUVESZ_PATH_RE.match(href) is None:
+                continue
+            name = anchor.get_text(" ", strip=True)
+            if not name:
+                continue
+            contribution_id = _contribution_id_from_classes(block.get("class") or [])
+            key = (role, href, contribution_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            results.append(
+                CrewEntry(
+                    role=role, name=name, artist_path=href, contribution_id=contribution_id, in_more_crew=in_more,
+                )
+            )
+    return results
+
+
+def parse_cast_html(html: str) -> list[CastEntry]:
+    """Parse Szereplők rows from GET ``/filmek/<slug>``.
+
+    Verified: ``div.mainbox`` ``h2`` Szereplők, then ``div.small_contribution.contribution_<id>``. Actor link is ``.contribution_name a``,
+    role link is ``.contribution_role a`` to ``/kozremukodesek/<id>``. Extra rows sit in ``#more_actors``. A Hungarian voice, when present,
+    is ``i.fa-microphone`` with title ``Magyar hangja: <name>`` and parent ``/muveszek/`` href.
+
+    :param str html: Film sheet HTML.
+    :rtype: list[CastEntry]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    main = soup.select_one("div.mainbox") or soup
+    results: list[CastEntry] = []
+    seen: set[int] = set()
+    for block in main.select("div.small_contribution"):
+        name_anchor = block.select_one(".contribution_name a[href]")
+        role_anchor = block.select_one(".contribution_role a[href]")
+        if name_anchor is None or role_anchor is None:
+            continue
+        actor_path = (name_anchor.get("href") or "").strip()
+        role_href = (role_anchor.get("href") or "").strip()
+        actor_name = name_anchor.get_text(" ", strip=True)
+        role = role_anchor.get_text(" ", strip=True)
+        if not actor_name or not role or _MUVESZ_PATH_RE.match(actor_path) is None:
+            continue
+        contribution_id = _contribution_id_from_classes(block.get("class") or [])
+        href_match = _KOZREMUKODES_PATH_RE.match(role_href)
+        if contribution_id is None and href_match is not None:
+            contribution_id = int(href_match.group(1))
+        if contribution_id is not None:
+            if contribution_id in seen:
+                continue
+            seen.add(contribution_id)
+        voice_name, voice_path = _hungarian_voice_from_buttons(block)
+        results.append(
+            CastEntry(
+                actor_name=actor_name,
+                actor_path=actor_path,
+                role=role,
+                contribution_id=contribution_id,
+                contribution_path=role_href if href_match is not None else None,
+                hungarian_voice_name=voice_name,
+                hungarian_voice_path=voice_path,
+                in_more_actors=block.find_parent(id="more_actors") is not None,
+            )
+        )
+    return results
+
+
+def parse_contribution_html(html: str, contribution_id: int) -> ContributionSnapshot:
+    """Parse GET ``/kozremukodesek/<id>``.
+
+    Verified on ``/kozremukodesek/1063350``: the ``h1`` heading is the contribution role, ``div.item.author`` holds the artist link to
+    ``/muveszek/``, and ``a.fn.book_selector`` or ``.book a[href^=/filmek/]`` is the film. Hungarian voice was not on this page.
+
+    :param str html: Contribution page HTML.
+    :param int contribution_id: Id from the requested path.
+    :rtype: ContributionSnapshot
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    heading = soup.find("h1")
+    role = heading.get_text(" ", strip=True) if heading is not None else ""
+    artist_block = soup.select_one("div.item.author") or soup.select_one("div.author")
+    artist_anchor = None
+    artist_id = None
+    if artist_block is not None:
+        artist_anchor = artist_block.select_one('a[href^="/muveszek/"]')
+        artist_id = _author_id_from_classes(artist_block.get("class") or [])
+        block_id = artist_block.get("id") or ""
+        id_match = _AUTHOR_CLASS_RE.match(block_id)
+        if artist_id is None and id_match is not None:
+            artist_id = int(id_match.group(1))
+    film_anchor = soup.select_one("a.fn.book_selector[href^='/filmek/']") or soup.select_one(
+        "div.book a[href^='/filmek/']"
+    )
+    film_path = (film_anchor.get("href") or "").strip() if film_anchor is not None else None
+    film_match = _FILM_PATH_RE.match(film_path or "")
+    return ContributionSnapshot(
+        contribution_id=contribution_id,
+        role=role,
+        artist_name=artist_anchor.get_text(" ", strip=True) if artist_anchor is not None else None,
+        artist_path=(artist_anchor.get("href") or "").strip() if artist_anchor is not None else None,
+        artist_id=artist_id,
+        film_slug=film_match.group(1) if film_match is not None else None,
+        film_title=film_anchor.get_text(" ", strip=True) if film_anchor is not None else None,
+        film_path=film_path if film_match is not None else None,
+    )
+
+
+def parse_artist_html(html: str, slug: str) -> ArtistSnapshot:
+    """Parse GET ``/muveszek/<slug>``.
+
+    Verified on ``/muveszek/hanae-natsuki``: ``h1`` holds the display name and optional ``a.label`` nationality; ``table.author_data`` rows
+    are ``th``/``td`` pairs; ``h2`` may start with ``Szerepei``.
+
+    :param str html: Artist page HTML.
+    :param str slug: Artist slug from the requested path.
+    :rtype: ArtistSnapshot
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    heading = soup.find("h1")
+    nationality = None
+    name = ""
+    if heading is not None:
+        label = heading.select_one("a.label")
+        if label is not None:
+            nationality = label.get_text(" ", strip=True) or None
+            label.extract()
+        name = heading.get_text(" ", strip=True)
+    rows: list[ArtistDataRow] = []
+    table = soup.select_one("table.author_data")
+    if table is not None:
+        for row in table.find_all("tr"):
+            header = row.find("th")
+            cell = row.find("td")
+            if header is None or cell is None:
+                continue
+            label_text = header.get_text(" ", strip=True)
+            value = cell.get_text(" ", strip=True)
+            if not label_text:
+                continue
+            link = cell.find("a", href=True)
+            href = (link.get("href") or "").strip() if link is not None else None
+            rows.append(ArtistDataRow(label=label_text, value=value, href=href or None))
+    roles_heading = None
+    for heading_el in soup.find_all("h2"):
+        text = heading_el.get_text(" ", strip=True)
+        if text.startswith("Szerepei"):
+            roles_heading = text
+            break
+    return ArtistSnapshot(
+        slug=slug, name=name, nationality=nationality, data_rows=tuple(rows), roles_heading=roles_heading,
+    )
+
+
+def parse_kereses_artists_html(html: str) -> list[ArtistSearchHit]:
+    """Parse artist hits from GET ``/kereses?q=``.
+
+    Verified: results table has an ``h3`` starting with ``Művészek``; hits are ``p a[href^=/muveszek/<slug>]``.
+
+    :param str html: Search results HTML.
+    :rtype: list[ArtistSearchHit]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    results: list[ArtistSearchHit] = []
+    seen: set[str] = set()
+    for heading in soup.find_all("h3"):
+        heading_text = heading.get_text(" ", strip=True)
+        if not heading_text.startswith("Művészek"):
+            continue
+        cell = heading.find_parent("td") or heading.parent
+        if cell is None:
+            continue
+        for anchor in cell.select('a[href^="/muveszek/"]'):
+            href = (anchor.get("href") or "").strip()
+            match = _MUVESZ_PATH_RE.match(href)
+            if match is None:
+                continue
+            slug = match.group(1)
+            if slug in seen:
+                continue
+            seen.add(slug)
+            name = anchor.get_text(" ", strip=True)
+            if not name:
+                continue
+            results.append(ArtistSearchHit(name=name, slug=slug, href=href, source="kereses"))
+    return results
+
+
+def parse_authors_api_payload(payload: object) -> list[ArtistSearchHit]:
+    """Parse GET ``/api/authors_with_names_and_birthdays_deathdays.json?q=``.
+
+    Verified payload: a JSON list of ``{id, name}``. Empty ``q`` returns 403.
+
+    :param object payload: Decoded JSON body.
+    :rtype: list[ArtistSearchHit]
+    """
+    if not isinstance(payload, list):
+        return []
+    results: list[ArtistSearchHit] = []
+    for item in payload:
+        if not isinstance(item, dict) or "id" not in item or "name" not in item:
+            continue
+        results.append(
+            ArtistSearchHit(name=str(item["name"]), artist_id=int(item["id"]), source="authors_api")
+        )
+    return results
+
+
+def _episode_credit_cells(row) -> tuple[str | None, str | None]:
+    """Return Írta / Rendezte cell text for one episode table row when those headers exist.
+
+    :param row: Episode ``tr`` element.
+    :rtype: tuple[str | None, str | None]
+    """
+    table = row.find_parent("table")
+    if table is None:
+        return None, None
+    header_row = table.find("tr")
+    if header_row is None:
+        return None, None
+    headers = [cell.get_text(" ", strip=True) for cell in header_row.find_all(["th", "td"])]
+    cells = row.find_all("td")
+    written_by = _cell_text_for_header(headers, cells, "Írta")
+    directed_by = _cell_text_for_header(headers, cells, "Rendezte")
+    return written_by, directed_by
+
+
+def _cell_text_for_header(headers: list[str], cells: list, header: str) -> str | None:
+    """Return stripped cell text for ``header``, or None when the column or text is missing.
+
+    :param list[str] headers: Header labels from the first table row.
+    :param list cells: ``td`` cells of the data row.
+    :param str header: Exact header label.
+    :rtype: str | None
+    """
+    if header not in headers:
+        return None
+    index = headers.index(header)
+    if index >= len(cells):
+        return None
+    text = cells[index].get_text(" ", strip=True)
+    return text or None
+
+
+def _contribution_id_from_classes(classes: list[str]) -> int | None:
+    """Return the numeric id from a ``contribution_<id>`` class list.
+
+    :param list[str] classes: Element class names.
+    :rtype: int | None
+    """
+    for class_name in classes:
+        match = _CONTRIBUTION_CLASS_RE.match(class_name)
+        if match is not None:
+            return int(match.group(1))
+    return None
+
+
+def _author_id_from_classes(classes: list[str]) -> int | None:
+    """Return the numeric id from an ``author_<id>`` class list.
+
+    :param list[str] classes: Element class names.
+    :rtype: int | None
+    """
+    for class_name in classes:
+        match = _AUTHOR_CLASS_RE.match(class_name)
+        if match is not None:
+            return int(match.group(1))
+    return None
+
+
+def _hungarian_voice_from_buttons(block) -> tuple[str | None, str | None]:
+    """Return Hungarian voice name and artist path from a cast row microphone, when present.
+
+    :param block: ``div.small_contribution`` element.
+    :rtype: tuple[str | None, str | None]
+    """
+    icon = block.select_one(".contribution_buttons i.fa-microphone")
+    if icon is None:
+        return None, None
+    title = (icon.get("title") or "").strip()
+    name = title[len(_VOICE_TITLE_PREFIX):].strip() if title.startswith(_VOICE_TITLE_PREFIX) else (title or None)
+    anchor = icon.find_parent("a", href=True)
+    href = (anchor.get("href") or "").strip() if anchor is not None else None
+    if href and _MUVESZ_PATH_RE.match(href) is None:
+        href = None
+    return name or None, href

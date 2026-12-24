@@ -50,6 +50,32 @@ def _fixture_factory() -> SnittClient:
     return SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler))
 
 
+def _cast_crew_fixture_factory() -> SnittClient:
+    sheet = (FIXTURES / "sheet_nyarido_cast_crew_fragment.html").read_text(encoding="utf-8")
+    contribution = (FIXTURES / "kozremukodes_1063350_fragment.html").read_text(encoding="utf-8")
+    artist = (FIXTURES / "muvesz_hanae_natsuki_fragment.html").read_text(encoding="utf-8")
+    search = (FIXTURES / "kereses_hanae_natsuki_fragment.html").read_text(encoding="utf-8")
+    authors = (FIXTURES / "authors_hanae_natsuki.json").read_text(encoding="utf-8")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "POST":
+            raise AssertionError(f"Unexpected live POST in MCP unit test: {path}")
+        if path == "/filmek/nyarido-szamitas":
+            return httpx.Response(200, text=sheet)
+        if path == "/kozremukodesek/1063350":
+            return httpx.Response(200, text=contribution)
+        if path == "/muveszek/hanae-natsuki":
+            return httpx.Response(200, text=artist)
+        if path == "/kereses":
+            return httpx.Response(200, text=search)
+        if path == "/api/authors_with_names_and_birthdays_deathdays.json":
+            return httpx.Response(200, text=authors, headers={"content-type": "application/json"})
+        return httpx.Response(404, text="missing")
+
+    return SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler))
+
+
 def _call(mcp, name: str, arguments: dict) -> dict:
     result = asyncio.run(mcp._tool_manager.call_tool(name, arguments))
     assert isinstance(result, dict)
@@ -174,3 +200,30 @@ def test_list_and_plan_links_streaming_via_mcp() -> None:
     plan_stream = _call(mcp, "snitt_plan_add_streaming", {"slug": "nyarido-szamitas", "service_name": "Netflix"})
     assert plan_stream["ok"] is True
     assert plan_stream["plan"]["path"] == "/filmek/nyarido-szamitas/streaming?service=3"
+
+
+def test_list_crew_cast_and_artist_reads_via_mcp() -> None:
+    mcp = create_mcp(client_factory=_cast_crew_fixture_factory)
+    crew = _call(mcp, "snitt_list_crew", {"slug": "nyarido-szamitas"})
+    assert crew["ok"] is True
+    assert crew["count"] == 7
+    assert crew["crew"][0]["name"] == "Tanaka Yasunori"
+    assert crew["crew"][1]["role"] == "Rendező"
+    cast = _call(mcp, "snitt_list_cast", {"slug": "nyarido-szamitas"})
+    assert cast["ok"] is True
+    assert cast["count"] == 11
+    assert cast["cast"][0]["actor_name"] == "Hanae Natsuki"
+    assert cast["cast"][0]["role"] == "Ajiro Shinpei (hang)"
+    contribution = _call(mcp, "snitt_fetch_contribution", {"contribution_id": 1063350})
+    assert contribution["ok"] is True
+    assert contribution["contribution"]["film_slug"] == "nyarido-szamitas"
+    artist = _call(mcp, "snitt_fetch_artist", {"slug": "hanae-natsuki"})
+    assert artist["ok"] is True
+    assert artist["artist"]["nationality"] == "japán"
+    found = _call(mcp, "snitt_search_artists", {"q": "Hanae Natsuki"})
+    assert found["ok"] is True
+    assert found["search_hits"][0]["slug"] == "hanae-natsuki"
+    assert found["api_matches"][0]["artist_id"] == 31252
+    empty = _call(mcp, "snitt_search_artists", {"q": "  "})
+    assert empty["ok"] is False
+    assert "non-empty q" in empty["error"]

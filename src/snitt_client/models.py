@@ -74,6 +74,124 @@ class DescriptionEntry:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class CrewEntry:
+    """One crew credit from the film sheet coverbox."""
+
+    role: str
+    name: str
+    artist_path: str
+    contribution_id: int | None = None
+    in_more_crew: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class CastEntry:
+    """One cast row from the film sheet Szereplők block."""
+
+    actor_name: str
+    actor_path: str
+    role: str
+    contribution_id: int | None = None
+    contribution_path: str | None = None
+    hungarian_voice_name: str | None = None
+    hungarian_voice_path: str | None = None
+    in_more_actors: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class ArtistDataRow:
+    """One label/value row from ``table.author_data`` on a művész page."""
+
+    label: str
+    value: str
+    href: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class ArtistSnapshot:
+    """Parsed GET ``/muveszek/<slug>`` artist page."""
+
+    slug: str
+    name: str
+    nationality: str | None = None
+    data_rows: tuple[ArtistDataRow, ...] = ()
+    roles_heading: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "slug": self.slug,
+            "name": self.name,
+            "nationality": self.nationality,
+            "data_rows": [row.to_dict() for row in self.data_rows],
+            "roles_heading": self.roles_heading,
+        }
+
+
+@dataclass(frozen=True)
+class ContributionSnapshot:
+    """Parsed GET ``/kozremukodesek/<id>`` contribution page."""
+
+    contribution_id: int
+    role: str
+    artist_name: str | None = None
+    artist_path: str | None = None
+    artist_id: int | None = None
+    film_slug: str | None = None
+    film_title: str | None = None
+    film_path: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class ArtistSearchHit:
+    """One artist match from GET ``/kereses`` or the authors autocomplete JSON."""
+
+    name: str
+    artist_id: int | None = None
+    slug: str | None = None
+    href: str | None = None
+    source: str = "authors_api"
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
 @dataclass
 class SheetSnapshot:
     """Parsed film sheet state from GET /filmek/<slug>."""
@@ -644,6 +762,8 @@ class EpisodeEntry:
     original_air_date: str | None
     edit_path: str
     detail_path: str
+    written_by: str | None = None
+    directed_by: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.

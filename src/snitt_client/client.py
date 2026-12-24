@@ -18,6 +18,11 @@ from snitt_client.history_parse import (
 )
 from snitt_client.episode_titles import air_date_to_form_fields, form_fields_to_air_date
 from snitt_client.models import (
+    ArtistSearchHit,
+    ArtistSnapshot,
+    CastEntry,
+    ContributionSnapshot,
+    CrewEntry,
     DeletePlan,
     DescriptionEntry,
     DescriptionPlan,
@@ -49,8 +54,14 @@ from snitt_client.parse import (
     default_link_title,
     description_list_contains_text,
     extract_leirasok_ids,
+    parse_artist_html,
+    parse_authors_api_payload,
+    parse_cast_html,
+    parse_contribution_html,
+    parse_crew_html,
     parse_episode_edit_form,
     parse_epizodok_list_html,
+    parse_kereses_artists_html,
     parse_leirasok_list_html,
     parse_link_confirm_form,
     parse_link_edit_form,
@@ -65,6 +76,7 @@ BASE_URL = "https://snitt.hu"
 _SHEET_PATH_RE = re.compile(r"^/filmek/([^/?#]+)/?$")
 OPEN_TAGS_API = "/api/open_tags_with_names.json"
 GENRES_API = "/api/genres_with_names.json"
+AUTHORS_API = "/api/authors_with_names_and_birthdays_deathdays.json"
 JS_ACCEPT = "text/javascript, application/javascript, application/ecmascript, application/x-ecmascript, */*; q=0.01"
 JSON_ACCEPT = "application/json, text/javascript, */*; q=0.01"
 DEFAULT_USERNAME = "balage"
@@ -129,6 +141,17 @@ class SnittClient:
         response = self._client.get(f"/filmek/{slug}")
         response.raise_for_status()
         return parse_sheet_html(response.text, slug=slug, base_url=self.base_url)
+
+    def _sheet_html(self, slug: str) -> str:
+        """GET ``/filmek/<slug>`` and return HTML after confirming the response is a film sheet.
+
+        :param str slug: Film slug.
+        :rtype: str
+        """
+        response = self._client.get(f"/filmek/{slug}")
+        response.raise_for_status()
+        self.require_sheet_resource(slug, response)
+        return response.text
 
     def resolve_sheet(self, slug: str, *, book_id: int | None = None) -> SheetSnapshot:
         """GET /filmek/<slug>, follow redirects, and keep the sheet only when it is a film page.
@@ -978,6 +1001,82 @@ class SnittClient:
         response.raise_for_status()
         self.require_sheet_resource(slug, response)
         return parse_epizodok_list_html(response.text)
+
+    def list_crew(self, slug: str) -> list[CrewEntry]:
+        """GET ``/filmek/<slug>`` and parse coverbox crew credits.
+
+        :param str slug: Film slug.
+        :rtype: list[CrewEntry]
+        """
+        html = self._sheet_html(slug)
+        return parse_crew_html(html)
+
+    def list_cast(self, slug: str) -> list[CastEntry]:
+        """GET ``/filmek/<slug>`` and parse Szereplők rows.
+
+        :param str slug: Film slug.
+        :rtype: list[CastEntry]
+        """
+        html = self._sheet_html(slug)
+        return parse_cast_html(html)
+
+    def fetch_contribution(self, contribution_id: int) -> ContributionSnapshot:
+        """GET ``/kozremukodesek/<id>`` and parse the contribution page.
+
+        :param int contribution_id: Snitt contribution id.
+        :rtype: ContributionSnapshot
+        """
+        response = self._client.get(f"/kozremukodesek/{contribution_id}")
+        response.raise_for_status()
+        landed = urlparse(str(response.url)).path.rstrip("/")
+        if landed != f"/kozremukodesek/{contribution_id}":
+            raise SnittClientError(
+                f"Contribution {contribution_id} did not land on /kozremukodesek/{contribution_id}; final URL is {response.url}."
+            )
+        snapshot = parse_contribution_html(response.text, contribution_id=contribution_id)
+        if not snapshot.role:
+            raise SnittClientError(f"No contribution role heading for id={contribution_id}.")
+        return snapshot
+
+    def fetch_artist(self, slug: str) -> ArtistSnapshot:
+        """GET ``/muveszek/<slug>`` and parse the artist page.
+
+        :param str slug: Artist slug.
+        :rtype: ArtistSnapshot
+        """
+        response = self._client.get(f"/muveszek/{slug}")
+        response.raise_for_status()
+        landed = urlparse(str(response.url)).path.rstrip("/")
+        if landed != f"/muveszek/{slug}":
+            raise SnittClientError(f"Artist {slug!r} did not land on /muveszek/{slug}; final URL is {response.url}.")
+        snapshot = parse_artist_html(response.text, slug=slug)
+        if not snapshot.name:
+            raise SnittClientError(f"No artist name heading for slug={slug!r}.")
+        return snapshot
+
+    def search_artists(self, query: str) -> dict[str, list[ArtistSearchHit]]:
+        """Search artists via GET ``/kereses?q=`` and the verified authors autocomplete JSON.
+
+        Empty or whitespace ``q`` is refused: the authors API returns 403 for an empty query.
+
+        :param str query: Artist name query.
+        :rtype: dict[str, list[ArtistSearchHit]]
+        """
+        stripped = query.strip()
+        if not stripped:
+            raise SnittClientError("Artist search requires non-empty q (authors API empty/whitespace returns 403).")
+        search_response = self._client.get("/kereses", params={"q": stripped})
+        search_response.raise_for_status()
+        api_response = self._client.get(
+            AUTHORS_API,
+            params={"q": stripped},
+            headers={"Accept": JSON_ACCEPT, "X-Requested-With": "XMLHttpRequest"},
+        )
+        api_response.raise_for_status()
+        return {
+            "search_hits": parse_kereses_artists_html(search_response.text),
+            "api_matches": parse_authors_api_payload(api_response.json()),
+        }
 
     def fetch_episode(self, episode_id: int) -> EpisodeFormSnapshot:
         """GET ``/epizodok/<id>/szerkesztes`` (XHR modal) and parse editable fields.
