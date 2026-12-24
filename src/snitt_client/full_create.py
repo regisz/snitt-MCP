@@ -10,7 +10,7 @@ from snitt_client.client import SnittClient, SnittClientError
 from snitt_client.create_plan import find_existing_sheet_for_plan, plan_create_sheet
 from snitt_client.models import CreateSheetPlan, FullCreatePlan, SaveResult
 from snitt_client.repair_plan import apply_repair, plan_repair, plan_repair_for_new_sheet
-from snitt_client.source_links import EPISODE_APPLY_REFUSED, GYARTO_MANUAL_WARNING, LINK_RULE, LINK_RULE_NOTE
+from snitt_client.source_links import EPISODE_APPLY_REFUSED, GYARTO_RULE, LINK_RULE, LINK_RULE_NOTE
 
 _GENRE_NAMES_MARKER = "exact names "
 
@@ -75,7 +75,7 @@ def plan_full_create(
         "Plan only. Apply requires allow_save. This plan does not save a sheet.",
         EPISODE_APPLY_REFUSED,
         "Poster file is the caller choice. MAL image_url is not selected here.",
-        GYARTO_MANUAL_WARNING,
+        GYARTO_RULE,
         "Apply writes the create sheet, then runs the same repair path as apply-repair.",
     ]
     if existing:
@@ -133,7 +133,7 @@ def apply_full_create(client: SnittClient, plan: FullCreatePlan, *, allow_save: 
     details: dict[str, Any] = {
         "create": created.to_dict(),
         "episode_apply": EPISODE_APPLY_REFUSED,
-        "warnings": [GYARTO_MANUAL_WARNING],
+        "warnings": [GYARTO_RULE],
     }
     slug = (created.verify_details or {}).get("slug")
     if not created.ok or not slug:
@@ -159,7 +159,7 @@ def apply_full_create(client: SnittClient, plan: FullCreatePlan, *, allow_save: 
     repaired = apply_repair(client, planned_repair, allow_save=True)
     details["repair_plan"] = planned_repair
     details["follow_up"] = repaired.verify_details
-    details["warnings"] = list((repaired.verify_details or {}).get("warnings") or [GYARTO_MANUAL_WARNING])
+    details["warnings"] = list((repaired.verify_details or {}).get("warnings") or [GYARTO_RULE])
     return SaveResult(
         ok=False,
         status_code=created.status_code,

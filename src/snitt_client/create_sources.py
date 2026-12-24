@@ -1,12 +1,17 @@
 """Public MAL / MyDramaList / IMDb readers for new-sheet create plans.
 
-Selectors come from pages fetched on 2026-12-22. IMDb Company Credits HTML was
-not obtained (AWS WAF challenge); this module does not invent IMDb selectors.
+MAL and MyDramaList selectors come from pages fetched on 2026-12-22. IMDb Company Credits uses the title page URL and the path called
+companycredits/?ref_=tt_dt_cmpy. A challenge or unreadable GET opens the same URL in a background browser. A challenge or captcha in
+that browser stops the read. The challenge is not solved, and no other IMDb endpoint is used.
 """
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -17,8 +22,10 @@ from bs4 import BeautifulSoup
 
 MAL_ANIME_URL = "https://myanimelist.net/anime/{mal_id}"
 MDL_TITLE_URL = "https://mydramalist.com/{mdl_id}"
-IMDB_COMPANYCREDITS_URL = "https://www.imdb.com/title/{imdb_id}/companycredits/"
+IMDB_COMPANYCREDITS_URL = "https://www.imdb.com/title/{imdb_id}/companycredits/?ref_=tt_dt_cmpy"
 SOURCE_USER_AGENT = "snitt-client/0.1"
+IMDB_BROWSER_BINARIES = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
+IMDB_BROWSER_TIMEOUT_SECONDS = 60
 _IMDB_ID_RE = re.compile(r"^(?:https?://(?:www\.)?imdb\.com/title/)?(tt\d+)/?", re.IGNORECASE)
 _MDL_ID_RE = re.compile(r"^(?:https?://(?:www\.)?mydramalist\.com/)?(\d+(?:-[^/?#]+)?)/?$", re.IGNORECASE)
 _MAL_DATE_RE = re.compile(
@@ -135,6 +142,8 @@ class ImdbCompanyCreditsResult:
     readable: bool
     production_companies: tuple[str, ...]
     reason: str | None
+    status_code: int | None = None
+    browser_read: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
@@ -147,6 +156,8 @@ class ImdbCompanyCreditsResult:
             "readable": self.readable,
             "production_companies": list(self.production_companies),
             "reason": self.reason,
+            "status_code": self.status_code,
+            "browser_read": self.browser_read,
         }
 
 
@@ -307,9 +318,8 @@ def parse_mal_anime_html(html: str, *, mal_id: int, url: str) -> MalAnimeRecord:
 def _mal_image_url(soup: BeautifulSoup) -> str | None:
     """Return the MAL anime cover URL from verified page markup.
 
-    Live GET of /anime/55651 on 2026-12-22 used ``img[itemprop=image]`` with
-    ``data-src``, matching ``meta[property=og:image]``. This URL is a candidate
-    file only; it is not a verified official Snitt poster.
+    Live GET of /anime/55651 on 2026-12-22 used ``img[itemprop=image]`` with ``data-src``, matching ``meta[property=og:image]``. This
+    URL is a candidate file only; it is not a verified official Snitt poster.
 
     :param BeautifulSoup soup: Parsed MAL anime HTML.
     :rtype: str | None
@@ -331,8 +341,7 @@ def _mal_image_url(soup: BeautifulSoup) -> str | None:
 def _mal_canonical_url(soup: BeautifulSoup) -> str | None:
     """Return the MAL canonical anime URL when the page names one.
 
-    Live GET of /anime/55651 on 2026-12-22 used ``link[rel=canonical]`` and the
-    same value on ``meta[property=og:url]``.
+    Live GET of /anime/55651 on 2026-12-22 used ``link[rel=canonical]`` and the same value on ``meta[property=og:url]``.
 
     :param BeautifulSoup soup: Parsed MAL anime HTML.
     :rtype: str | None
@@ -391,11 +400,19 @@ def parse_mdl_title_html(html: str, *, mdl_id: str, url: str) -> MdlTitleRecord:
     )
 
 
+def imdb_companycredits_url(imdb_id: str) -> str:
+    """Return the Company Credits URL for a title id.
+
+    The page fragment ``#production`` is not part of the request.
+
+    :param str imdb_id: IMDb title id or URL.
+    :rtype: str
+    """
+    return IMDB_COMPANYCREDITS_URL.format(imdb_id=normalize_imdb_id(imdb_id))
+
+
 def inspect_imdb_companycredits_html(html: str, *, status_code: int) -> tuple[bool, str | None]:
     """Return whether Company Credits HTML is a readable page body.
-
-    Production Companies selectors are not recorded: live GETs returned a WAF
-    challenge instead of the credits HTML.
 
     :param str html: Response body.
     :param int status_code: HTTP status.
@@ -403,15 +420,145 @@ def inspect_imdb_companycredits_html(html: str, *, status_code: int) -> tuple[bo
     """
     lowered = html.lower()
     if status_code != 200:
-        return False, f"IMDb Company Credits HTTP {status_code}"
-    if "challenge.js" in lowered or "awswafcookiedomainlist" in lowered or "confirm you are human" in lowered:
-        return False, "IMDb Company Credits returned an AWS WAF / human-check page"
+        return False, f"IMDb Company Credits page could not be read: HTTP {status_code}"
+    if (
+        "challenge.js" in lowered
+        or "awswafcookiedomainlist" in lowered
+        or "confirm you are human" in lowered
+        or "403 forbidden" in lowered
+    ):
+        return False, "IMDb Company Credits page could not be read: AWS WAF / human-check page"
     if "production companies" not in lowered:
-        return False, "IMDb Company Credits HTML structure is not verified; Production Companies heading missing"
-    return False, (
-        "IMDb Company Credits body was received, but Production Companies HTML selectors "
-        "were not verified from a successful library GET"
+        return False, "IMDb Company Credits page could not be read: Production Companies heading missing"
+    return True, None
+
+
+def inspect_imdb_browser_html(html: str) -> tuple[bool, str | None]:
+    """Return whether a background-browser Company Credits page is readable.
+
+    A page that already shows Production Companies is readable even when IMDb scripts mention a WAF. A challenge or captcha page without
+    that heading is not readable, and the challenge is not solved.
+
+    :param str html: Browser page HTML.
+    :rtype: tuple[bool, str | None]
+    """
+    lowered = html.lower()
+    if not html.strip():
+        return False, "IMDb Company Credits background browser returned an empty page"
+    has_heading = "production companies" in lowered
+    if not has_heading and (
+        "403 forbidden" in lowered
+        or "captcha" in lowered
+        or "confirm you are human" in lowered
+        or "challenge.js" in lowered
+        or "awswafcookiedomainlist" in lowered
+    ):
+        return False, (
+            "IMDb Company Credits background browser saw a challenge or captcha; Gyártó left empty. "
+            "The challenge was not solved."
+        )
+    if not has_heading:
+        return False, "IMDb Company Credits background browser page could not be read: Production Companies heading missing"
+    return True, None
+
+
+def chrome_page_user_agent(chrome: str) -> str:
+    """Return the ordinary Chrome User-Agent for this installed browser.
+
+    Headless Chrome otherwise sends HeadlessChrome, which is not the User-Agent a normal page load from that browser sends.
+
+    :param str chrome: Chrome or Chromium executable path.
+    :rtype: str
+    """
+    completed = subprocess.run([chrome, "--version"], check=False, capture_output=True, text=True, timeout=10)
+    match = re.search(r"(\d+)\.", completed.stdout or "")
+    major = match.group(1) if match else "131"
+    return (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+        f"Chrome/{major}.0.0.0 Safari/537.36"
     )
+
+
+def find_imdb_browser() -> str | None:
+    """Return the first installed Chrome or Chromium executable, or None.
+
+    :rtype: str | None
+    """
+    for name in IMDB_BROWSER_BINARIES:
+        path = shutil.which(name)
+        if path:
+            return path
+    return None
+
+
+def read_companycredits_with_browser(url: str) -> tuple[str | None, str | None]:
+    """Open the Company Credits URL in a background browser and return the page HTML.
+
+    The browser uses an isolated temporary profile and does not open a window on the desktop. A missing browser or a failed load returns
+    no HTML and a reason. The challenge is not solved.
+
+    :param str url: Company Credits URL.
+    :rtype: tuple[str | None, str | None]
+    """
+    chrome = find_imdb_browser()
+    if chrome is None:
+        return None, "no Chrome or Chromium browser is installed for the background Company Credits read"
+    env = os.environ.copy()
+    env.pop("DISPLAY", None)
+    env.pop("WAYLAND_DISPLAY", None)
+    try:
+        user_agent = chrome_page_user_agent(chrome)
+        with tempfile.TemporaryDirectory(prefix="snitt-imdb-browser-") as profile:
+            completed = subprocess.run(
+                [
+                    chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+                    f"--user-data-dir={profile}", f"--user-agent={user_agent}", "--virtual-time-budget=15000",
+                    "--dump-dom", url,
+                ],
+                check=False, capture_output=True, text=True, timeout=IMDB_BROWSER_TIMEOUT_SECONDS, env=env,
+            )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, f"background browser Company Credits read failed: {exc}"
+    html = completed.stdout or ""
+    if not html.strip():
+        detail = (completed.stderr or "").strip() or f"exit {completed.returncode}"
+        return None, f"background browser Company Credits read returned no page: {detail}"
+    return html, None
+
+
+def parse_imdb_production_companies(html: str) -> tuple[str, ...]:
+    """Return Production Companies names from a readable Company Credits page.
+
+    Company names are the section links. Parenthetical notes under a company are not names. The list stops at the next credits heading,
+    such as Distributors.
+
+    :param str html: Company Credits HTML.
+    :rtype: tuple[str, ...]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    heading = None
+    for tag in soup.find_all(["h1", "h2", "h3", "h4", "h5"]):
+        if tag.get_text(" ", strip=True).casefold() == "production companies":
+            heading = tag
+            break
+    if heading is None:
+        return ()
+    names: list[str] = []
+    seen: set[str] = set()
+    for element in heading.find_all_next():
+        if element.name in {"h1", "h2", "h3", "h4", "h5"} and element is not heading:
+            break
+        if element.name != "a":
+            continue
+        href = element.get("href") or ""
+        if "/company/" not in href:
+            continue
+        name = element.get_text(" ", strip=True)
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        names.append(name)
+    return tuple(names)
 
 
 class SourceClient:
@@ -478,21 +625,55 @@ class SourceClient:
         return parse_mdl_title_html(response.text, mdl_id=normalized, url=str(response.url))
 
     def fetch_imdb_company_credits(self, imdb_id: str) -> ImdbCompanyCreditsResult:
-        """GET the IMDb Company Credits page and report whether it is readable.
+        """GET the IMDb Company Credits page and read Production Companies when the page is readable.
+
+        The request URL is the title id plus ``companycredits/?ref_=tt_dt_cmpy``. A challenge or unreadable GET opens the same URL in a
+        background browser and reads only Production Companies. A browser challenge or captcha stops the read.
 
         :param str imdb_id: IMDb title id or URL.
         :rtype: ImdbCompanyCreditsResult
         """
         normalized = normalize_imdb_id(imdb_id)
-        url = IMDB_COMPANYCREDITS_URL.format(imdb_id=normalized)
+        url = imdb_companycredits_url(normalized)
         response = self._client.get(url)
         readable, reason = inspect_imdb_companycredits_html(response.text, status_code=response.status_code)
+        companies: tuple[str, ...] = ()
+        browser_read = False
+        if readable:
+            companies = parse_imdb_production_companies(response.text)
+            if not companies:
+                readable = False
+                reason = "IMDb Company Credits page could not be read: Production Companies names missing"
+        else:
+            browser_read = True
+            html, browser_error = read_companycredits_with_browser(url)
+            if html is None:
+                reason = (
+                    f"{reason}; background browser could not read the page: {browser_error}"
+                    if reason else browser_error
+                )
+            else:
+                readable, browser_reason = inspect_imdb_browser_html(html)
+                if readable:
+                    companies = parse_imdb_production_companies(html)
+                    if companies:
+                        reason = None
+                    else:
+                        readable = False
+                        reason = (
+                            "IMDb Company Credits background browser page could not be read: "
+                            "Production Companies names missing"
+                        )
+                else:
+                    reason = browser_reason
         return ImdbCompanyCreditsResult(
             imdb_id=normalized,
             url=url,
             readable=readable,
-            production_companies=(),
+            production_companies=companies,
             reason=reason,
+            status_code=response.status_code,
+            browser_read=browser_read,
         )
 
 

@@ -324,7 +324,10 @@ def build_parser() -> argparse.ArgumentParser:
     plan_create.add_argument("--kind", required=True, choices=("anime", "asian", "english"))
     plan_create.add_argument("--mal-id", type=int)
     plan_create.add_argument("--mdl-id", help="MyDramaList id-slug, e.g. 713669-the-goblin")
-    plan_create.add_argument("--imdb-id", help="IMDb title id or URL for Company Credits publisher")
+    plan_create.add_argument(
+        "--imdb-id",
+        help="IMDb title id or URL. Non-anime Gyártó reads companycredits/?ref_=tt_dt_cmpy, then a background browser if needed",
+    )
     plan_create.add_argument("--hungarian-title", help="Official Hungarian title when one exists")
 
     apply_create = sub.add_parser("apply-create", help="Create a new sheet (requires --allow-save)")
@@ -821,14 +824,14 @@ def main(argv: list[str] | None = None) -> int:
                 return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan})
             if args.command == "apply-repair":
                 if not args.allow_save:
-                    from snitt_client.source_links import GYARTO_MANUAL_WARNING
+                    from snitt_client.source_links import GYARTO_RULE
 
                     return _print_json(
                         {
                             "ok": False,
                             "saved": False,
                             "error": "Refusing write without --allow-save",
-                            "warnings": [GYARTO_MANUAL_WARNING],
+                            "warnings": [GYARTO_RULE],
                         },
                         exit_code=2,
                     )

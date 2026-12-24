@@ -59,7 +59,7 @@ def plan_create_sheet(
     :param str kind: ``anime``, ``asian``, or ``english``.
     :param int | None mal_id: MAL anime id (required for anime).
     :param str | None mdl_id: MyDramaList id-slug (required for asian).
-    :param str | None imdb_id: Optional IMDb id for publisher / English-film source.
+    :param str | None imdb_id: Optional IMDb id. Non-anime Gyártó reads Company Credits; anime Gyártó uses MAL studios.
     :param str | None hungarian_title: Official Hungarian title when one exists.
     :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
     :rtype: CreateSheetPlan
@@ -74,10 +74,12 @@ def plan_create_sheet(
     empty: dict[str, str] = dict(_EMPTY_ALWAYS)
     notes = [
         "Form banner: English-language films IMDb, Asian films MyDramaList, anime MyAnimeList.",
-        "Publisher source named by the form: IMDb Company Credits, Production Companies, comma-separated.",
-        "MAL studios/producers are recorded on the source snapshot and are not copied into book[publisher].",
-        "Gyártó (book[publisher]) stays empty and needs a manual IMDb Company Credits check. "
-        "Company Credits cannot be read. Do not copy MAL studios or OMDb Production.",
+        "Anime Gyártó is the MAL studios list, comma-separated. MAL producers are not copied.",
+        "Any other sheet uses IMDb Production Companies, comma-separated. OMDb Production is not copied.",
+        "If the chosen source cannot be read, Gyártó stays empty and the plan says so.",
+        "IMDb request URL is https://www.imdb.com/title/<id>/companycredits/?ref_=tt_dt_cmpy.",
+        "If that GET is a challenge or unreadable, the same URL is opened in a background browser for Production Companies only.",
+        "If the browser shows a challenge or captcha, Gyártó stays empty and the plan says so.",
         CREATE_POST_VERIFIED,
         "Poster upload is a separate later command.",
     ]
@@ -90,8 +92,9 @@ def plan_create_sheet(
             mal = sources_http.fetch_mal_anime(mal_id)
             sources["mal"] = mal.to_dict()
             _fill_from_mal(mal, hungarian, fields, filled_from, empty)
+            _fill_publisher_from_mal_studios(mal, fields, filled_from, empty)
             resolved_imdb = imdb_id or imdb_id_from_mal_url(mal.imdb_url)
-            _fill_imdb_fields(sources_http, resolved_imdb, fields, filled_from, empty, sources)
+            _fill_imdb_id(resolved_imdb, fields, filled_from, empty, sources)
             _fill_anime_genres(client, mal, fields, filled_from, empty)
         elif kind_key == "asian":
             if not mdl_id:
@@ -99,7 +102,8 @@ def plan_create_sheet(
             mdl = sources_http.fetch_mdl_title(mdl_id)
             sources["mdl"] = mdl.to_dict()
             _fill_from_mdl(mdl, hungarian, fields, filled_from, empty)
-            _fill_imdb_fields(sources_http, imdb_id, fields, filled_from, empty, sources)
+            _fill_imdb_id(imdb_id, fields, filled_from, empty, sources)
+            _fill_publisher_from_imdb(sources_http, imdb_id, fields, filled_from, empty, sources)
             empty["book[genre]"] = (
                 "MyDramaList genres are English; no verified MDL→Snitt genre table. Left empty."
             )
@@ -123,7 +127,8 @@ def plan_create_sheet(
             empty["book[original_released_on]"] = "IMDb release date was not readable with a verified library GET."
             empty["book[genre]"] = "IMDb genres were not readable; no unverified genre mapping."
             empty["book[nationality]"] = "IMDb country was not readable with a verified library GET."
-            _fill_imdb_fields(sources_http, imdb_id, fields, filled_from, empty, sources)
+            _fill_imdb_id(imdb_id, fields, filled_from, empty, sources)
+            _fill_publisher_from_imdb(sources_http, imdb_id, fields, filled_from, empty, sources)
 
     if "book[title]" in fields:
         empty.pop("book[title]", None)
@@ -161,8 +166,8 @@ def plan_create_sheet(
 def apply_create_sheet(client: SnittClient, plan: CreateSheetPlan, *, allow_save: bool) -> SaveResult:
     """POST /filmek from a create plan, then re-fetch the Location sheet.
 
-    Search runs first. A matching existing film refuses the POST. Publisher is
-    forced empty. Success is the verified 302 Location sheet URL.
+    Search runs first. A matching existing film refuses the POST. Publisher is the planned Gyártó value. Success is the verified 302
+    Location sheet URL.
 
     :param SnittClient client: Logged-in Snitt client.
     :param CreateSheetPlan plan: Dry-run create plan.
@@ -273,7 +278,6 @@ def _create_post_fields(client: SnittClient, plan: CreateSheetPlan) -> dict[str,
     commit_el = form.select_one('input[name="commit"]')
     fields = _blank_form_fields()
     fields.update({key: plan.fields.get(key, "") for key in fields})
-    fields["book[publisher]"] = ""
     return {
         "utf8": utf8_el.get("value") if utf8_el and utf8_el.get("value") else "✓",
         "authenticity_token": token,
@@ -292,7 +296,11 @@ def _verify_created_sheet(client: SnittClient, plan: CreateSheetPlan, slug: str)
     original = plan.fields.get("book[original_title]") or ""
     english_ok = (not english) or english in html
     original_ok = (not original) or original in html
-    publisher_empty = "Gyártó" not in html
+    planned_publisher = (plan.fields.get("book[publisher]") or "").strip()
+    if planned_publisher:
+        publisher_ok = all(name.strip() in html for name in planned_publisher.split(",") if name.strip())
+    else:
+        publisher_ok = "Gyártó" not in html
     genre_ok = True
     if plan.fields.get("book[genre]"):
         genre_ok = bool(sheet.header_tags)
@@ -301,12 +309,13 @@ def _verify_created_sheet(client: SnittClient, plan: CreateSheetPlan, slug: str)
         "title_ok": title_ok,
         "english_ok": english_ok,
         "original_ok": original_ok,
-        "publisher_empty": publisher_empty,
+        "publisher_ok": publisher_ok,
+        "planned_publisher": planned_publisher,
         "genre_ok": genre_ok,
         "header_tags": [tag.name for tag in sheet.header_tags],
         "book_id": sheet.book_id,
     }
-    return bool(title_ok and english_ok and original_ok and publisher_empty and genre_ok), details
+    return bool(title_ok and english_ok and original_ok and publisher_ok and genre_ok), details
 
 
 def _slug_from_location(location: str | None, base_url: str) -> str | None:
@@ -468,7 +477,60 @@ def _fill_from_mdl(
     empty["book[imdb_id]"] = "MyDramaList page sample has no IMDb id; left empty unless --imdb-id is given."
 
 
-def _fill_imdb_fields(
+def _fill_publisher_from_mal_studios(
+    mal: MalAnimeRecord,
+    fields: dict[str, str],
+    filled_from: dict[str, str],
+    empty: dict[str, str],
+) -> None:
+    """Fill anime Gyártó from MAL studios. Producers are not copied.
+
+    :param MalAnimeRecord mal: Parsed MAL anime record.
+    :param dict[str, str] fields: Create-form fields.
+    :param dict[str, str] filled_from: Source notes for filled fields.
+    :param dict[str, str] empty: Reasons for fields left empty.
+    """
+    studios = tuple(name.strip() for name in mal.studios if name and name.strip())
+    if not studios:
+        empty["book[publisher]"] = (
+            f"MAL {mal.mal_id} Studios could not be read; Gyártó left empty. MAL producers were not copied."
+        )
+        return
+    fields["book[publisher]"] = ", ".join(studios)
+    filled_from["book[publisher]"] = f"MAL {mal.mal_id} Studios"
+    empty.pop("book[publisher]", None)
+
+
+def _fill_imdb_id(
+    imdb_id: str | None,
+    fields: dict[str, str],
+    filled_from: dict[str, str],
+    empty: dict[str, str],
+    sources: dict[str, Any],
+) -> None:
+    """Record book[imdb_id] when a title id is available. Does not fill Gyártó.
+
+    :param str | None imdb_id: IMDb id or URL.
+    :param dict[str, str] fields: Create-form fields.
+    :param dict[str, str] filled_from: Source notes for filled fields.
+    :param dict[str, str] empty: Reasons for fields left empty.
+    :param dict[str, Any] sources: Create source snapshot.
+    """
+    if not imdb_id:
+        empty.setdefault("book[imdb_id]", "No IMDb id from the named work source or caller.")
+        sources.setdefault("imdb", None)
+        return
+    try:
+        normalized = normalize_imdb_id(imdb_id)
+    except SourceReadError as exc:
+        empty["book[imdb_id]"] = str(exc)
+        sources["imdb"] = {"error": str(exc)}
+        return
+    fields["book[imdb_id]"] = normalized
+    filled_from["book[imdb_id]"] = filled_from.get("book[imdb_id]") or "caller imdb_id"
+
+
+def _fill_publisher_from_imdb(
     sources_http: SourceClient,
     imdb_id: str | None,
     fields: dict[str, str],
@@ -476,32 +538,40 @@ def _fill_imdb_fields(
     empty: dict[str, str],
     sources: dict[str, Any],
 ) -> None:
+    """Fill non-anime Gyártó from IMDb Production Companies, or leave it empty and say why.
+
+    :param SourceClient sources_http: Source HTTP client.
+    :param str | None imdb_id: IMDb id or URL.
+    :param dict[str, str] fields: Create-form fields.
+    :param dict[str, str] filled_from: Source notes for filled fields.
+    :param dict[str, str] empty: Reasons for fields left empty.
+    :param dict[str, Any] sources: Create source snapshot.
+    """
     if not imdb_id:
         empty["book[publisher]"] = (
-            "Publisher must come from IMDb Company Credits / Production Companies. No IMDb id was available."
+            "Non-anime Gyártó must come from IMDb Production Companies. No IMDb id was available."
         )
-        empty.setdefault("book[imdb_id]", "No IMDb id from the named work source or caller.")
         sources["imdb"] = None
         return
     try:
         normalized = normalize_imdb_id(imdb_id)
     except SourceReadError as exc:
         empty["book[publisher]"] = str(exc)
-        empty["book[imdb_id]"] = str(exc)
         sources["imdb"] = {"error": str(exc)}
         return
-    fields["book[imdb_id]"] = normalized
-    filled_from["book[imdb_id]"] = filled_from.get("book[imdb_id]") or "caller imdb_id"
     result: ImdbCompanyCreditsResult = sources_http.fetch_imdb_company_credits(normalized)
     sources["imdb"] = result.to_dict()
     if result.readable and result.production_companies:
         fields["book[publisher]"] = ", ".join(result.production_companies)
-        filled_from["book[publisher]"] = f"IMDb {normalized} Company Credits / Production Companies"
+        source = f"IMDb {normalized} Company Credits / Production Companies"
+        if result.browser_read:
+            source = f"{source} (background browser)"
+        filled_from["book[publisher]"] = source
         empty.pop("book[publisher]", None)
         return
     empty["book[publisher]"] = (
         result.reason
-        or "IMDb Company Credits could not be read; publisher left empty. MAL studios were not substituted."
+        or "IMDb Company Credits page could not be read; Gyártó left empty. OMDb Production was not substituted."
     )
 
 

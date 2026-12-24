@@ -62,7 +62,7 @@ def _client() -> SnittClient:
     )
 
 
-def test_parse_mal_5114_titles_and_studios_not_used_as_publisher_source() -> None:
+def test_parse_mal_5114_titles_and_studios() -> None:
     html = (FIXTURES / "mal_anime_5114_fragment.html").read_text(encoding="utf-8")
     record = parse_mal_anime_html(html, mal_id=5114, url="https://myanimelist.net/anime/5114")
     assert record.main_title == "Fullmetal Alchemist: Brotherhood"
@@ -83,7 +83,7 @@ def test_parse_mdl_goblin_native_title_and_movie_duration() -> None:
     assert parse_mdl_movie_duration_minutes(record.duration_text, record.media_type) == 88
 
 
-def test_anime_plan_fills_titles_and_leaves_publisher_empty_when_imdb_unreadable() -> None:
+def test_anime_plan_fills_publisher_from_mal_studios_not_producers() -> None:
     with _client() as client:
         plan = client.plan_create_sheet(kind="anime", mal_id=5114, imdb_id="tt1355642")
         assert plan.dry_run is True
@@ -98,9 +98,10 @@ def test_anime_plan_fills_titles_and_leaves_publisher_empty_when_imdb_unreadable
         assert plan.fields["book[original_released_on(3i)]"] == "5"
         assert plan.fields["book[genre]"] == "143,67"
         assert plan.fields["book[imdb_id]"] == "tt1355642"
-        assert plan.fields["book[publisher]"] == ""
-        assert "Bones" not in plan.fields["book[publisher]"]
-        assert "WAF" in plan.empty["book[publisher]"] or "HTTP 202" in plan.empty["book[publisher]"]
+        assert plan.fields["book[publisher]"] == "Bones"
+        assert plan.filled_from["book[publisher]"] == "MAL 5114 Studios"
+        assert "Aniplex" not in plan.fields["book[publisher]"]
+        assert "Square Enix" not in plan.fields["book[publisher]"]
         assert plan.fields["book[duration]"] == ""
         assert "no episode-length field" in plan.empty["book[duration]"]
         with pytest.raises(SnittClientError, match="allow_save"):
@@ -113,8 +114,9 @@ def test_anime_plan_romaji_main_title_keeps_english_separate() -> None:
         assert plan.fields["book[title]"] == "Shingeki no Kyojin"
         assert plan.fields["book[english_title]"] == "Attack on Titan"
         assert plan.fields["book[original_title]"] == "進撃の巨人"
-        assert plan.fields["book[publisher]"] == ""
-        assert "IMDb id" in plan.empty["book[publisher]"]
+        assert plan.fields["book[publisher]"] == "Wit Studio"
+        assert "Production I.G" not in plan.fields["book[publisher]"]
+        assert "Kodansha" not in plan.fields["book[publisher]"]
 
 
 def test_hungarian_title_goes_to_cim_and_keeps_original() -> None:
@@ -137,6 +139,7 @@ def test_asian_plan_uses_mydramalist_not_mal() -> None:
         assert plan.fields["book[year]"] == "2022"
         assert plan.fields["book[duration]"] == "88"
         assert plan.fields["book[publisher]"] == ""
+        assert "IMDb id" in plan.empty["book[publisher]"]
         assert plan.sources["mdl"]["country"] == "South Korea"
         assert "book[nationality]" in plan.empty
 
@@ -177,7 +180,7 @@ def _apply_snitt_handler(*, search_html: str, posted: list[dict[str, str]], allo
             posted.append(fields)
             assert path == "/filmek"
             assert fields["commit"] == "Mentés"
-            assert fields["book[publisher]"] == ""
+            assert fields["book[publisher]"] == "Seven Arcs"
             assert fields["authenticity_token"] == "TEST_CSRF_TOKEN"
             return httpx.Response(
                 sample["status"],
@@ -213,13 +216,13 @@ def test_apply_create_posts_verified_fields_and_refetches_location() -> None:
         assert plan.fields["book[original_title]"] == request_sample["fields"]["book[original_title]"]
         assert plan.fields["book[year]"] == request_sample["fields"]["book[year]"]
         assert plan.fields["book[genre]"] == request_sample["fields"]["book[genre]"]
-        assert plan.fields["book[publisher]"] == ""
+        assert plan.fields["book[publisher]"] == "Seven Arcs"
         result = client.apply_create_sheet(plan, allow_save=True)
         assert result.ok is True
         assert result.status_code == 302
         assert result.verify_details["slug"] == "tonikaku-kawaii-joshikou-hen-2023"
         assert result.verified is True
-        assert posted and posted[0]["book[publisher]"] == ""
+        assert posted and posted[0]["book[publisher]"] == "Seven Arcs"
         assert posted[0]["book[title]"] == "Tonikaku Kawaii: Joshikou-hen"
         assert posted[0]["book[genre]"] == "143"
         assert posted[0]["book[duration]"] == ""
@@ -238,3 +241,93 @@ def test_apply_create_refuses_when_search_finds_title() -> None:
         with pytest.raises(SnittClientError, match="search found existing sheet"):
             client.apply_create_sheet(plan, allow_save=True)
         assert posted == []
+
+
+def test_english_plan_leaves_gyarto_empty_when_browser_sees_challenge(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    browser_urls: list[str] = []
+    challenge = (FIXTURES / "imdb_companycredits_waf_challenge.html").read_text(encoding="utf-8")
+
+    def source_handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/title/tt1375666/companycredits/":
+            return httpx.Response(202, text=challenge)
+        return httpx.Response(404, text="missing")
+
+    def browser_reader(url: str) -> tuple[str | None, str | None]:
+        browser_urls.append(url)
+        return challenge, None
+
+    monkeypatch.setattr("snitt_client.create_sources.read_companycredits_with_browser", browser_reader)
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(_snitt_handler),
+        source_transport=httpx.MockTransport(source_handler),
+    )
+    with client:
+        plan = client.plan_create_sheet(kind="english", imdb_id="tt1375666")
+        assert plan.fields["book[publisher]"] == ""
+        assert "challenge or captcha" in plan.empty["book[publisher]"]
+        assert "Gyártó left empty" in plan.empty["book[publisher]"]
+        assert plan.sources["imdb"]["url"] == "https://www.imdb.com/title/tt1375666/companycredits/?ref_=tt_dt_cmpy"
+        assert plan.sources["imdb"]["browser_read"] is True
+        assert plan.sources["imdb"]["production_companies"] == []
+    assert seen == ["https://www.imdb.com/title/tt1375666/companycredits/?ref_=tt_dt_cmpy"]
+    assert browser_urls == ["https://www.imdb.com/title/tt1375666/companycredits/?ref_=tt_dt_cmpy"]
+
+
+def test_english_plan_fills_gyarto_from_background_browser_production_companies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    challenge = (FIXTURES / "imdb_companycredits_waf_challenge.html").read_text(encoding="utf-8")
+    readable = (FIXTURES / "imdb_companycredits_readable_fragment.html").read_text(encoding="utf-8")
+    browser_urls: list[str] = []
+
+    def source_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/title/tt1375666/companycredits/":
+            assert str(request.url) == "https://www.imdb.com/title/tt1375666/companycredits/?ref_=tt_dt_cmpy"
+            return httpx.Response(202, text=challenge)
+        return httpx.Response(404, text="missing")
+
+    def browser_reader(url: str) -> tuple[str | None, str | None]:
+        browser_urls.append(url)
+        return readable, None
+
+    monkeypatch.setattr("snitt_client.create_sources.read_companycredits_with_browser", browser_reader)
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(_snitt_handler),
+        source_transport=httpx.MockTransport(source_handler),
+    )
+    with client:
+        plan = client.plan_create_sheet(kind="english", imdb_id="tt1375666")
+        assert plan.fields["book[publisher]"] == "Sample Studio, Sample Pictures"
+        assert "Sample Distributor" not in plan.fields["book[publisher]"]
+        assert plan.filled_from["book[publisher]"] == (
+            "IMDb tt1375666 Company Credits / Production Companies (background browser)"
+        )
+        assert plan.sources["imdb"]["browser_read"] is True
+        assert plan.sources["imdb"]["production_companies"] == ["Sample Studio", "Sample Pictures"]
+    assert browser_urls == ["https://www.imdb.com/title/tt1375666/companycredits/?ref_=tt_dt_cmpy"]
+
+
+def test_english_plan_fills_gyarto_from_readable_production_companies() -> None:
+    def source_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/title/tt1375666/companycredits/":
+            html = (FIXTURES / "imdb_companycredits_readable_fragment.html").read_text(encoding="utf-8")
+            return httpx.Response(200, text=html)
+        return httpx.Response(404, text="missing")
+
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(_snitt_handler),
+        source_transport=httpx.MockTransport(source_handler),
+    )
+    with client:
+        plan = client.plan_create_sheet(kind="english", imdb_id="https://www.imdb.com/title/tt1375666/")
+        assert plan.fields["book[publisher]"] == "Sample Studio, Sample Pictures"
+        assert "Sample Distributor" not in plan.fields["book[publisher]"]
+        assert plan.filled_from["book[publisher]"] == "IMDb tt1375666 Company Credits / Production Companies"
+        assert plan.sources["imdb"]["readable"] is True
+        assert plan.sources["imdb"]["browser_read"] is False
+        assert plan.sources["imdb"]["url"].endswith("/companycredits/?ref_=tt_dt_cmpy")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
@@ -20,7 +21,7 @@ from snitt_client.models import SaveResult, SheetSnapshot, TagRef
 from snitt_client.poster_plan import existing_poster_urls
 from snitt_client.source_links import (
     EPISODE_APPLY_REFUSED,
-    GYARTO_MANUAL_WARNING,
+    GYARTO_RULE,
     LINK_RULE,
     LINK_RULE_NOTE,
     collect_mal_links,
@@ -32,12 +33,26 @@ from snitt_client.source_links import (
 )
 
 BOOK_EDIT_APPLY_NOTE = (
-    "Repair plans book[imdb_id], book[end_year], and book[duration] from the edit form. Apply does not POST "
-    "form.edit_book: no sanitized Mentés sample exists for that save."
+    "Apply POSTs the sampled form.edit_book Mentés only when allow_save is true, and only for fields still present on the "
+    "form. Locked fields are not posted. Repair does not submit hibajavitas."
 )
+BOOK_EDIT_MENTES_FIELDS = ("book[imdb_id]", "book[end_year]", "book[duration]", "book[publisher]")
 SERIES_DURATION_REASON = (
     "Series duration stays empty. Snitt has no episode-length field, so book[duration] is not recorded for a series."
 )
+LOCKED_FIELD_REASON = (
+    "This field is locked: it is filled on the sheet and absent from form.edit_book. "
+    "It can change only by hibabejelentés. Repair does not submit hibajavitas."
+)
+_BOOK_EDIT_FIELDS = ("book[imdb_id]", "book[end_year]", "book[publisher]", "book[duration]")
+_LOCK_KEYS = {
+    "book[imdb_id]": "imdb_id",
+    "book[end_year]": "end_year",
+    "book[publisher]": "publisher",
+    "book[duration]": "duration",
+}
+_YEAR_SPAN_RE = re.compile(r"\((\d{4})(?:\s*[–-]\s*(\d{4}))?\)")
+_IMDB_HREF_RE = re.compile(r"imdb\.com/title/(tt\d+)", re.IGNORECASE)
 
 
 def plan_repair(
@@ -136,6 +151,7 @@ def plan_repair_for_new_sheet(
         "book[end_year]": "",
         "book[publisher]": "",
         "book[duration]": (create_fields.get("book[duration]") or "").strip(),
+        "locked_fields": [],
     }
     return _repair_plan_from_sheet(
         client,
@@ -165,7 +181,7 @@ def _repair_plan_from_sheet(
     existing_urls: list[str],
     poster_urls: list[str],
     has_descriptions: bool,
-    book_current: dict[str, str],
+    book_current: dict[str, Any],
     book_path: str,
     mal_id: int | None,
     image_file: str | None,
@@ -184,7 +200,7 @@ def _repair_plan_from_sheet(
     :param list[str] existing_urls: Link URLs already on the sheet.
     :param list[str] poster_urls: Poster URLs already on the sheet.
     :param bool has_descriptions: Whether the sheet already has a description.
-    :param dict[str, str] book_current: Current book[imdb_id], book[end_year], book[publisher], and book[duration].
+    :param dict[str, Any] book_current: Current book[imdb_id], book[end_year], book[publisher], book[duration], and locked_fields.
     :param str book_path: Edit-form path named in the book-field plan.
     :param int | None mal_id: Caller MAL id. When omitted, read it from the sheet links.
     :param str | None image_file: Caller poster file.
@@ -204,7 +220,7 @@ def _repair_plan_from_sheet(
         EPISODE_APPLY_REFUSED,
         "Plan only. Apply requires allow_save.",
         BOOK_EDIT_APPLY_NOTE,
-        GYARTO_MANUAL_WARNING,
+        GYARTO_RULE,
     ]
     if not sheet_exists:
         notes.append("This repair plan is for the sheet that create would produce. The sheet does not exist yet.")
@@ -279,7 +295,24 @@ def _repair_plan_from_sheet(
             series_sheet = bool(client.list_episodes(slug_key))
         except (SnittClientError, httpx.HTTPError):
             series_sheet = False
-    book_fields = _book_fields_from_current(book_current, existing_urls, mal_record, book_path, series=series_sheet)
+    anime_sheet = mal_record is not None or sheet.has_tag_named("anime")
+    locked_fields = tuple(book_current.get("locked_fields") or ())
+    if locked_fields:
+        notes.append(
+            "Locked fields filled on the sheet and absent from form.edit_book: "
+            + ", ".join(locked_fields)
+            + ". Those fields can change only by hibabejelentés. Repair does not submit hibajavitas."
+        )
+    book_fields = _book_fields_from_current(
+        book_current,
+        existing_urls,
+        mal_record,
+        book_path,
+        series=series_sheet,
+        anime=anime_sheet,
+        source_transport=transport,
+        locked_fields=locked_fields,
+    )
     return {
         "kind": "repair",
         "slug": slug_key,
@@ -333,7 +366,7 @@ def apply_repair(client: SnittClient, plan: dict[str, Any], *, allow_save: bool)
         "links": [],
         "creates_sheet": False,
         "book_fields": plan.get("book_fields"),
-        "warnings": [GYARTO_MANUAL_WARNING, BOOK_EDIT_APPLY_NOTE],
+        "warnings": [GYARTO_RULE, BOOK_EDIT_APPLY_NOTE],
     }
 
     def refresh() -> None:
@@ -379,62 +412,34 @@ def apply_repair(client: SnittClient, plan: dict[str, Any], *, allow_save: bool)
         refuse_episode_create()
     except SnittClientError as exc:
         details["episodes"] = {"ok": False, "error": str(exc)}
-    details["warnings"] = [GYARTO_MANUAL_WARNING, BOOK_EDIT_APPLY_NOTE]
+    details["book_edit"] = _apply_book_edit_mentes(client, slug, book_id, plan.get("book_fields") or {})
+    refresh()
+    details["warnings"] = [GYARTO_RULE, BOOK_EDIT_APPLY_NOTE]
+    book_edit = details["book_edit"]
+    book_ok = bool(book_edit.get("ok"))
     return SaveResult(
-        ok=False,
-        status_code=200,
-        response_content_type=None,
+        ok=book_ok,
+        status_code=int(book_edit.get("status_code") or 200),
+        response_content_type=book_edit.get("response_content_type"),
         response_body="",
-        verified=False,
+        verified=book_ok,
         verify_details=details,
     )
 
 
-def _book_fields_from_current(
-    current: dict[str, str],
-    existing_urls: list[str],
-    mal: MalAnimeRecord | None,
-    path: str,
-    *,
-    series: bool = False,
+def _apply_book_edit_mentes(
+    client: SnittClient, slug: str, book_id: int | None, book_fields: dict[str, Any],
 ) -> dict[str, Any]:
-    """Plan edit-form IMDb id, end year, and duration from current values. Gyártó stays empty.
+    """POST the sampled form.edit_book Mentés for planned values whose fields are still on the form.
 
-    :param dict[str, str] current: Current book[imdb_id], book[end_year], book[publisher], and book[duration].
-    :param list[str] existing_urls: Link URLs already on the sheet.
-    :param MalAnimeRecord | None mal: Parsed MAL record when a MAL id was available.
-    :param str path: Edit-form path named in the plan.
-    :param bool series: True when MAL, the sorozat genre, or existing episodes mark the sheet as a series.
-    :rtype: dict[str, Any]
-    """
-    imdb = _plan_imdb_field(current.get("book[imdb_id]") or "", existing_urls, mal)
-    end_year = _plan_end_year_field(current.get("book[end_year]") or "", mal)
-    duration = _plan_duration_field(current.get("book[duration]") or "", series)
-    publisher_current = current.get("book[publisher]") or ""
-    return {
-        "form": "form.edit_book",
-        "path": path,
-        "book[imdb_id]": imdb,
-        "book[end_year]": end_year,
-        "book[duration]": duration,
-        "book[publisher]": {
-            "field": "book[publisher]",
-            "label": "Gyártó",
-            "current": publisher_current,
-            "planned": None,
-            "warning": GYARTO_MANUAL_WARNING,
-        },
-        "apply_writes_book_fields": False,
-    }
+    The POST keeps every current form value and changes only planned book fields that are still present on the form. Locked fields
+    absent from the form are not posted. Hibajavítás is not submitted. The authenticity token is sent and is not stored.
 
-
-def _read_book_edit_fields(client: SnittClient, slug: str, book_id: int | None) -> dict[str, str]:
-    """GET the edit form and return book[imdb_id], book[end_year], book[publisher], and book[duration].
-
-    :param SnittClient client: Snitt client.
+    :param SnittClient client: Logged-in Snitt client.
     :param str slug: Current sheet slug.
     :param int | None book_id: Expected book id.
-    :rtype: dict[str, str]
+    :param dict[str, Any] book_fields: Repair book-field plan.
+    :rtype: dict[str, Any]
     """
     response = client._client.get(f"/filmek/{slug}/szerkesztes")
     response.raise_for_status()
@@ -443,23 +448,303 @@ def _read_book_edit_fields(client: SnittClient, slug: str, book_id: int | None) 
     form = soup.select_one("form.edit_book")
     if form is None:
         raise SnittClientError(f"GET /filmek/{slug}/szerkesztes did not return form.edit_book.")
-    values: dict[str, str] = {}
-    for name in ("book[imdb_id]", "book[end_year]", "book[publisher]"):
+    action = form.get("action") or ""
+    method = (form.get("method") or "").lower()
+    fields = _edit_book_form_fields(form)
+    if method != "post" or fields.get("_method") != "patch" or fields.get("commit") != "Mentés":
+        raise SnittClientError("Edit form Mentés differs from the sampled POST form.edit_book.")
+    if not action.endswith("/setup"):
+        raise SnittClientError(f"Edit form action {action!r} differs from the sampled /setup Mentés.")
+    planned_posted: dict[str, str] = {}
+    skipped_locked: list[str] = []
+    for name in BOOK_EDIT_MENTES_FIELDS:
+        row = book_fields.get(name) or {}
+        planned = row.get("planned")
+        if planned is None:
+            continue
+        if name not in fields:
+            skipped_locked.append(name)
+            continue
+        planned_text = str(planned)
+        if fields.get(name) == planned_text:
+            continue
+        fields[name] = planned_text
+        planned_posted[name] = planned_text
+    result: dict[str, Any] = {
+        "ok": True,
+        "posted": False,
+        "path": action,
+        "planned_posted": planned_posted,
+        "skipped_absent_fields": skipped_locked,
+        "status_code": 200,
+        "response_content_type": None,
+    }
+    if not planned_posted:
+        result["reason"] = "No planned book field is still present on form.edit_book, so Mentés was not posted."
+        return result
+    posted = client._client.post(
+        action,
+        data=fields,
+        headers={
+            "Referer": f"https://snitt.hu/filmek/{slug}/szerkesztes",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        follow_redirects=False,
+    )
+    result["posted"] = True
+    result["status_code"] = posted.status_code
+    result["response_content_type"] = posted.headers.get("content-type")
+    result["location"] = posted.headers.get("location")
+    result["ok"] = posted.status_code == 302
+    if not result["ok"]:
+        result["reason"] = f"Sampled Mentés expected 302, got {posted.status_code}."
+    return result
+
+
+def _edit_book_form_fields(form: Any) -> dict[str, str]:
+    """Return current form.edit_book values, including the authenticity token used only for the Mentés POST.
+
+    :param Any form: Parsed ``form.edit_book``.
+    :rtype: dict[str, str]
+    """
+    fields: dict[str, str] = {}
+    for field in form.select("input, select, textarea"):
+        name = field.get("name")
+        if not name:
+            continue
+        tag = field.name
+        field_type = (field.get("type") or tag).lower()
+        if tag == "select":
+            selected = field.select("option[selected]")
+            if selected:
+                fields[name] = selected[0].get("value") or ""
+            else:
+                first = field.select_one("option")
+                fields[name] = (first.get("value") or "") if first is not None else ""
+            continue
+        if field_type in {"checkbox", "radio"} and not field.has_attr("checked"):
+            continue
+        if tag == "textarea":
+            fields[name] = field.get_text()
+            continue
+        value = field.get("value")
+        fields[name] = "" if value is None else value
+    return fields
+
+
+def _book_fields_from_current(
+    current: dict[str, Any],
+    existing_urls: list[str],
+    mal: MalAnimeRecord | None,
+    path: str,
+    *,
+    series: bool = False,
+    anime: bool = False,
+    source_transport: httpx.BaseTransport | None = None,
+    locked_fields: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Plan edit-form IMDb id, end year, duration, and Gyártó from the current values and the chosen source.
+
+    :param dict[str, Any] current: Current book[imdb_id], book[end_year], book[publisher], book[duration], and locked_fields.
+    :param list[str] existing_urls: Link URLs already on the sheet.
+    :param MalAnimeRecord | None mal: Parsed MAL record when a MAL id was available.
+    :param str path: Edit-form path named in the plan.
+    :param bool series: True when MAL, the sorozat genre, or existing episodes mark the sheet as a series.
+    :param bool anime: True when the sheet is anime, so Gyártó comes from MAL studios.
+    :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
+    :param tuple[str, ...] locked_fields: Book fields filled on the sheet and absent from form.edit_book.
+    :rtype: dict[str, Any]
+    """
+    locked = set(locked_fields)
+    imdb = _plan_imdb_field(current.get("book[imdb_id]") or "", existing_urls, mal, locked="book[imdb_id]" in locked)
+    end_year = _plan_end_year_field(current.get("book[end_year]") or "", mal, locked="book[end_year]" in locked)
+    duration = _plan_duration_field(current.get("book[duration]") or "", series, locked="book[duration]" in locked)
+    publisher = _plan_publisher_field(
+        current.get("book[publisher]") or "",
+        imdb,
+        mal,
+        anime=anime,
+        source_transport=source_transport,
+        locked="book[publisher]" in locked,
+    )
+    return {
+        "form": "form.edit_book",
+        "path": path,
+        "book[imdb_id]": imdb,
+        "book[end_year]": end_year,
+        "book[duration]": duration,
+        "book[publisher]": publisher,
+        "apply_writes_book_fields": True,
+        "locked_fields": list(locked_fields),
+    }
+
+
+def _plan_publisher_field(
+    current: str,
+    imdb: dict[str, Any],
+    mal: MalAnimeRecord | None,
+    *,
+    anime: bool,
+    source_transport: httpx.BaseTransport | None,
+    locked: bool = False,
+) -> dict[str, Any]:
+    """Plan book[publisher]. Anime uses MAL studios. Any other sheet uses IMDb Production Companies.
+
+    :param str current: Current edit-form Gyártó value.
+    :param dict[str, Any] imdb: Planned IMDb id row.
+    :param MalAnimeRecord | None mal: Parsed MAL record.
+    :param bool anime: True when Gyártó must come from MAL studios.
+    :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
+    :param bool locked: True when Gyártó is filled on the sheet and absent from form.edit_book.
+    :rtype: dict[str, Any]
+    """
+    row: dict[str, Any] = {
+        "field": "book[publisher]",
+        "label": "Gyártó",
+        "current": current,
+        "planned": None,
+        "source": None,
+        "reason": None,
+        "warning": None,
+        "locked": locked,
+    }
+    if locked:
+        row["reason"] = f"book[publisher] is locked. {LOCKED_FIELD_REASON}"
+        return row
+    if current:
+        row["reason"] = "book[publisher] is already filled."
+        return row
+    if anime:
+        studios = tuple(name.strip() for name in (mal.studios if mal is not None else ()) if name and name.strip())
+        if not studios:
+            row["reason"] = "MAL studios could not be read; Gyártó left empty. MAL producers were not copied."
+            row["warning"] = row["reason"]
+            return row
+        row["planned"] = ", ".join(studios)
+        row["source"] = f"MAL {mal.mal_id} Studios" if mal is not None else "MAL Studios"
+        return row
+    imdb_id = (imdb.get("current") or imdb.get("planned") or "").strip()
+    if not imdb_id:
+        row["reason"] = (
+            "Non-anime Gyártó must come from IMDb Production Companies. No IMDb id was available. Gyártó left empty."
+        )
+        row["warning"] = row["reason"]
+        return row
+    with SourceClient(transport=source_transport) as sources:
+        result = sources.fetch_imdb_company_credits(imdb_id)
+    row["imdb"] = result.to_dict()
+    if result.readable and result.production_companies:
+        row["planned"] = ", ".join(result.production_companies)
+        source = f"IMDb {result.imdb_id} Company Credits / Production Companies"
+        if result.browser_read:
+            source = f"{source} (background browser)"
+        row["source"] = source
+        return row
+    row["reason"] = result.reason or (
+        "IMDb Company Credits page could not be read; Gyártó left empty. OMDb Production was not substituted."
+    )
+    row["warning"] = row["reason"]
+    return row
+
+
+def _read_book_edit_fields(client: SnittClient, slug: str, book_id: int | None) -> dict[str, Any]:
+    """GET the edit form and return current book fields, marking a filled field missing from the form as locked.
+
+    A missing field is not a hard error. When the sheet or the edit page shows that the missing field is filled, the value is read from the
+    sheet and the field is listed in ``locked_fields``. Hibajavítás is not submitted.
+
+    :param SnittClient client: Snitt client.
+    :param str slug: Current sheet slug.
+    :param int | None book_id: Expected book id.
+    :rtype: dict[str, Any]
+    """
+    response = client._client.get(f"/filmek/{slug}/szerkesztes")
+    response.raise_for_status()
+    client.require_sheet_resource(slug, response, book_id=book_id)
+    soup = BeautifulSoup(response.text, "html.parser")
+    form = soup.select_one("form.edit_book")
+    if form is None:
+        raise SnittClientError(f"GET /filmek/{slug}/szerkesztes did not return form.edit_book.")
+    sheet = client._client.get(f"/filmek/{slug}")
+    sheet.raise_for_status()
+    client.require_sheet_resource(slug, sheet, book_id=book_id)
+    sheet_values = _sheet_book_values(sheet.text)
+    lock_keys = _edit_page_lock_keys(soup)
+    values: dict[str, Any] = {}
+    locked_fields: list[str] = []
+    for name in _BOOK_EDIT_FIELDS:
         field = form.select_one(f'[name="{name}"]')
-        if field is None:
-            raise SnittClientError(f"Edit form is missing {name}.")
-        values[name] = (field.get("value") or "").strip()
-    duration = form.select_one('[name="book[duration]"]')
-    values["book[duration]"] = ((duration.get("value") if duration is not None else "") or "").strip()
+        if field is not None:
+            values[name] = (field.get("value") or "").strip()
+            continue
+        sheet_value = sheet_values.get(name) or ""
+        if sheet_value or _LOCK_KEYS[name] in lock_keys:
+            values[name] = sheet_value
+            locked_fields.append(name)
+            continue
+        values[name] = ""
+    values["locked_fields"] = locked_fields
     return values
 
 
-def _plan_imdb_field(current: str, existing_urls: list[str], mal: MalAnimeRecord | None) -> dict[str, Any]:
+def _edit_page_lock_keys(soup: BeautifulSoup) -> set[str]:
+    """Return hibajavítás keys linked from the edit page. The forms are not opened.
+
+    :param BeautifulSoup soup: Parsed edit page.
+    :rtype: set[str]
+    """
+    keys: set[str] = set()
+    for link in soup.select("a[href*='hibajavitasok/uj']"):
+        href = link.get("href") or ""
+        match = re.search(r"[?&]key=([^&]+)", href)
+        if match:
+            keys.add(match.group(1))
+    return keys
+
+
+def _sheet_book_values(html: str) -> dict[str, str]:
+    """Return filled book values visible on the sheet for fields that may be locked.
+
+    End year comes from ``span.year`` only when the span shows a year range such as ``(2023–2023)``. A single year is the start year, not
+    the end year.
+
+    :param str html: Sheet HTML.
+    :rtype: dict[str, str]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    values = {name: "" for name in _BOOK_EDIT_FIELDS}
+    year = soup.select_one("h1.book span.year") or soup.select_one("span.year")
+    if year is not None:
+        match = _YEAR_SPAN_RE.search(year.get_text(" ", strip=True))
+        if match and match.group(2):
+            values["book[end_year]"] = match.group(2)
+    for link in soup.select("a[href]"):
+        match = _IMDB_HREF_RE.search(link.get("href") or "")
+        if match:
+            values["book[imdb_id]"] = match.group(1)
+            break
+    cover = soup.select_one("div.coverbox")
+    if cover is not None:
+        for strong in cover.select("strong"):
+            if strong.get_text(" ", strip=True) != "Gyártó":
+                continue
+            parent = strong.parent
+            names = [item.get_text(" ", strip=True) for item in parent.select("a") if item.get_text(" ", strip=True)]
+            if names:
+                values["book[publisher]"] = ", ".join(names)
+            break
+    return values
+
+
+def _plan_imdb_field(
+    current: str, existing_urls: list[str], mal: MalAnimeRecord | None, *, locked: bool = False,
+) -> dict[str, Any]:
     """Plan book[imdb_id] from the current field, a sheet IMDb link, or a MAL IMDb URL.
 
     :param str current: Current edit-form value.
     :param list[str] existing_urls: Sheet link URLs.
     :param MalAnimeRecord | None mal: Parsed MAL record.
+    :param bool locked: True when the IMDb id is filled on the sheet and absent from form.edit_book.
     :rtype: dict[str, Any]
     """
     row: dict[str, Any] = {
@@ -469,7 +754,11 @@ def _plan_imdb_field(current: str, existing_urls: list[str], mal: MalAnimeRecord
         "planned": None,
         "source": None,
         "reason": None,
+        "locked": locked,
     }
+    if locked:
+        row["reason"] = f"book[imdb_id] is locked. {LOCKED_FIELD_REASON}"
+        return row
     if current:
         row["reason"] = "book[imdb_id] is already filled."
         return row
@@ -489,11 +778,12 @@ def _plan_imdb_field(current: str, existing_urls: list[str], mal: MalAnimeRecord
     return row
 
 
-def _plan_duration_field(current: str, series: bool) -> dict[str, Any]:
+def _plan_duration_field(current: str, series: bool, *, locked: bool = False) -> dict[str, Any]:
     """Plan book[duration]. A series stays empty because Snitt has no episode-length field.
 
     :param str current: Current edit-form value.
     :param bool series: True when the sheet is a series.
+    :param bool locked: True when duration is filled on the sheet and absent from form.edit_book.
     :rtype: dict[str, Any]
     """
     row: dict[str, Any] = {
@@ -503,7 +793,11 @@ def _plan_duration_field(current: str, series: bool) -> dict[str, Any]:
         "planned": None,
         "source": None,
         "reason": None,
+        "locked": locked,
     }
+    if locked:
+        row["reason"] = f"book[duration] is locked. {LOCKED_FIELD_REASON}"
+        return row
     if series:
         if current:
             row["planned"] = ""
@@ -518,11 +812,12 @@ def _plan_duration_field(current: str, series: bool) -> dict[str, Any]:
     return row
 
 
-def _plan_end_year_field(current: str, mal: MalAnimeRecord | None) -> dict[str, Any]:
+def _plan_end_year_field(current: str, mal: MalAnimeRecord | None, *, locked: bool = False) -> dict[str, Any]:
     """Plan book[end_year] only when MAL Status is Finished Airing and Aired gives an end year.
 
     :param str current: Current edit-form value.
     :param MalAnimeRecord | None mal: Parsed MAL record.
+    :param bool locked: True when the end year is filled on the sheet and absent from form.edit_book.
     :rtype: dict[str, Any]
     """
     row: dict[str, Any] = {
@@ -532,7 +827,11 @@ def _plan_end_year_field(current: str, mal: MalAnimeRecord | None) -> dict[str, 
         "planned": None,
         "source": None,
         "reason": None,
+        "locked": locked,
     }
+    if locked:
+        row["reason"] = f"book[end_year] is locked. {LOCKED_FIELD_REASON}"
+        return row
     if current:
         row["reason"] = "book[end_year] is already filled."
         return row

@@ -97,10 +97,27 @@ SHEET_RULE_ANIME = (
     "The help line do not use IMDb is for Asian live-action sheets sourced from MyDramaList, DramaWiki, and AsianWiki, "
     "not for that anime IMDb link."
 )
-SHEET_RULE_GYARTO = "Gyártó stays empty; flag a manual IMDb Company Credits check; do not copy MAL studios or OMDb Production."
+SHEET_RULE_GYARTO = (
+    "Anime Gyártó is the MAL studios list. Any other sheet uses IMDb Production Companies. "
+    "Do not copy MAL producers or OMDb Production. If the chosen source cannot be read, leave Gyártó empty and say so. "
+    "IMDb Company Credits URL: take the title IMDb URL and append companycredits/?ref_=tt_dt_cmpy#production. "
+    "The fragment is not sent; request https://www.imdb.com/title/<id>/companycredits/?ref_=tt_dt_cmpy. "
+    "If that GET returns a challenge or an unreadable page, open the same URL in a background browser and read only the "
+    "Production Companies names. If the browser shows a challenge or captcha, stop, leave Gyártó empty, and say so. "
+    "Do not solve a captcha, bypass a challenge, or use a hidden API."
+)
 SHEET_RULE_DURATION = (
     "Series duration stays empty: Snitt has no episode-length field. "
     "Fill duration only when the sheet is not a series."
+)
+SHEET_RULE_LOCKED = (
+    "A filled field missing from form.edit_book is locked and can change only by hibabejelentés. Repair reports that field as locked "
+    "and does not treat the missing form field as a hard error. Repair does not submit hibajavitas. An empty field still on the form "
+    "can still be planned."
+)
+SHEET_RULE_BOOK_MENTES = (
+    "Apply-repair POSTs the sampled form.edit_book Mentés only when allow_save is true, and only for fields still present on the "
+    "form. Locked fields absent from the form are not posted. Repair does not submit hibajavitas."
 )
 SHEET_RULE_FULL_CREATE = "Full-create is create, then the same repair."
 SHEET_RULE_LINKS = (
@@ -140,17 +157,19 @@ SHEET_RULE_CREW_DELETE = (
     "delete only that contribution id, then re-fetch the sheet crew list. Do not store or log cookies or the token."
 )
 SHEET_RULES = " ".join((
-    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_FULL_CREATE, SHEET_RULE_LINKS, SHEET_RULE_SOROZAT,
-    SHEET_RULE_SUGO, SHEET_RULE_ARTIST, SHEET_RULE_CREW, SHEET_RULE_CREW_DELETE,
+    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_LOCKED, SHEET_RULE_FULL_CREATE, SHEET_RULE_LINKS,
+    SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST, SHEET_RULE_CREW, SHEET_RULE_CREW_DELETE,
 ))
 CREATE_SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
 ))
 REPAIR_SHEET_RULES = " ".join((
-    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_LINKS, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO,
-    SHEET_RULE_ARTIST,
+    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_LOCKED, SHEET_RULE_BOOK_MENTES, SHEET_RULE_LINKS,
+    SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
 ))
-FULL_CREATE_SHEET_RULES = " ".join((SHEET_RULE_FULL_CREATE, CREATE_SHEET_RULES, SHEET_RULE_LINKS))
+FULL_CREATE_SHEET_RULES = " ".join((
+    SHEET_RULE_FULL_CREATE, CREATE_SHEET_RULES, SHEET_RULE_LOCKED, SHEET_RULE_BOOK_MENTES, SHEET_RULE_LINKS,
+))
 
 
 def _client_factory(config_path: Path | None = None) -> ClientFactory:
@@ -1254,7 +1273,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_apply_create_sheet",
         description=(
             "POST /filmek only when allow_save=true, after search finds no existing title, "
-            "then re-fetch the 302 Location sheet. Default refuses writes. Publisher stays empty. "
+            "then re-fetch the 302 Location sheet. Default refuses writes. "
             + CREATE_SHEET_RULES
         ),
     )
@@ -1340,7 +1359,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_plan_full_create",
         description=(
             "Dry-run create, then the same repair plan for the sheet that create would produce, including book[imdb_id], "
-            "book[end_year], and the Gyártó warning. Links only when the source gives the URL. No POST. "
+            "book[end_year], and Gyártó. Links only when the source gives the URL. No POST. "
             + FULL_CREATE_SHEET_RULES
         ),
     )
@@ -1473,14 +1492,14 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         allow_save: bool = False,
     ) -> dict[str, Any]:
         if not allow_save:
-            from snitt_client.source_links import GYARTO_MANUAL_WARNING
+            from snitt_client.source_links import GYARTO_RULE
 
             return {
                 "ok": False,
                 "saved": False,
                 "error": "Refusing write without allow_save=true",
                 "dry_run_hint": "Use snitt_plan_repair first",
-                "warnings": [GYARTO_MANUAL_WARNING],
+                "warnings": [GYARTO_RULE],
             }
         try:
             with factory() as client:

@@ -100,6 +100,72 @@ def test_crew_job_rule_is_in_initialize_and_tool_descriptions() -> None:
         assert "family name first without a comma" in description
 
 
+def test_gyarto_rule_is_in_initialize_and_create_repair_descriptions() -> None:
+    """Another chat must see the Gyártó source rule and the IMDb Company Credits URL."""
+    from snitt_client.mcp_server import SHEET_RULE_GYARTO
+
+    mcp = create_mcp(client_factory=_fixture_factory)
+    assert SHEET_RULE_GYARTO in (mcp.instructions or "")
+    assert "background browser" in (mcp.instructions or "")
+    assert "challenge or captcha" in (mcp.instructions or "")
+    tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
+    for name in (
+        "snitt_plan_create_sheet",
+        "snitt_apply_create_sheet",
+        "snitt_plan_repair",
+        "snitt_apply_repair",
+        "snitt_plan_full_create",
+        "snitt_apply_full_create",
+    ):
+        description = tools[name].description or ""
+        assert "Anime Gyártó is the MAL studios list" in description
+        assert "IMDb Production Companies" in description
+        assert "companycredits/?ref_=tt_dt_cmpy#production" in description
+        assert "https://www.imdb.com/title/<id>/companycredits/?ref_=tt_dt_cmpy" in description
+        assert "background browser" in description
+        assert "challenge or captcha" in description
+        assert "Do not copy MAL producers or OMDb Production" in description
+
+
+def test_locked_field_rule_is_in_initialize_and_repair_full_create_descriptions() -> None:
+    """Another chat must see that a filled field missing from the edit form is locked, not a hard error."""
+    from snitt_client.mcp_server import SHEET_RULE_LOCKED
+
+    mcp = create_mcp(client_factory=_fixture_factory)
+    assert SHEET_RULE_LOCKED in (mcp.instructions or "")
+    tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
+    for name in (
+        "snitt_plan_repair",
+        "snitt_apply_repair",
+        "snitt_plan_full_create",
+        "snitt_apply_full_create",
+    ):
+        description = tools[name].description or ""
+        assert "filled field missing from form.edit_book is locked" in description
+        assert "does not treat the missing form field as a hard error" in description
+        assert "Repair does not submit hibajavitas" in description
+        assert "An empty field still on the form can still be planned" in description
+
+
+def test_book_mentes_rule_is_in_repair_and_full_create_descriptions() -> None:
+    """Another chat must see that apply posts the sampled Mentés only for fields still on the form."""
+    from snitt_client.mcp_server import SHEET_RULE_BOOK_MENTES
+
+    mcp = create_mcp(client_factory=_fixture_factory)
+    tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
+    for name in (
+        "snitt_plan_repair",
+        "snitt_apply_repair",
+        "snitt_plan_full_create",
+        "snitt_apply_full_create",
+    ):
+        description = tools[name].description or ""
+        assert SHEET_RULE_BOOK_MENTES in description
+        assert "only when allow_save is true" in description
+        assert "only for fields still present on the form" in description
+        assert "Locked fields absent from the form are not posted" in description
+
+
 def test_crew_delete_rule_is_in_initialize_and_tool_descriptions() -> None:
     """Another chat must see the crew delete rule without this Project conversation."""
     from snitt_client.mcp_server import SHEET_RULE_CREW_DELETE

@@ -127,7 +127,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "45"
+        "SNITT_MCP_CATALOG_REV": "49"
       }
     },
     "snitt-sheets": {
@@ -159,7 +159,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `45` because the crew delete rule is now in the initialize instructions and the crew delete tool descriptions) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `49` because the sampled Mentés apply rule is now in the repair and full-create tool descriptions) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## Sheet rules
 
@@ -167,8 +167,11 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 
 - Anime sheet data comes from MAL; show the IMDb link when one exists.
 - The help line do not use IMDb is for Asian live-action sheets sourced from MyDramaList, DramaWiki, and AsianWiki, not for that anime IMDb link.
-- Gyártó stays empty; flag a manual IMDb Company Credits check; do not copy MAL studios or OMDb Production.
+- Anime Gyártó is the MAL studios list. Any other sheet uses IMDb Production Companies. Do not copy MAL producers or OMDb Production. If the chosen source cannot be read, leave Gyártó empty and say so.
+- IMDb Company Credits URL: take the title IMDb URL and append `companycredits/?ref_=tt_dt_cmpy#production`. The fragment is not sent; request `https://www.imdb.com/title/<id>/companycredits/?ref_=tt_dt_cmpy`. If that GET returns a challenge or an unreadable page, open the same URL in a background browser and read only the Production Companies names. If the browser shows a challenge or captcha, stop, leave Gyártó empty, and say so. Do not solve a captcha, bypass a challenge, or use a hidden API.
 - Series duration stays empty: Snitt has no episode-length field. Fill duration only when the sheet is not a series.
+- A filled field missing from form.edit_book is locked and can change only by hibabejelentés. Repair reports that field as locked and does not treat the missing form field as a hard error. Repair does not submit hibajavitas. An empty field still on the form can still be planned.
+- Apply-repair POSTs the sampled form.edit_book Mentés only when allow_save is true, and only for fields still present on the form. Locked fields absent from the form are not posted. Repair does not submit hibajavitas.
 - Full-create is create, then the same repair.
 - Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, other streaming, Wikipedia, official site, IMDb.
 - A series gets the sorozat genre.

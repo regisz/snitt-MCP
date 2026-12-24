@@ -224,8 +224,9 @@ def test_repair_recovers_current_slug_from_book_id_after_slug_lands_on_homepage(
             if path == f"/filmek/{CURRENT_SLUG}/cimkezesek":
                 state["writes"] += 1
                 return httpx.Response(200, text="modalbox.hide();")
-            if path.endswith("/szerkesztes") or "edit_book" in path:
+            if path == f"/filmek/{CURRENT_SLUG}/setup":
                 state["edit_posts"] += 1
+                return httpx.Response(302, headers={"Location": f"https://snitt.hu/filmek/{CURRENT_SLUG}"})
             raise AssertionError(f"Unexpected Snitt write: {request.method} {path}")
         if path == "/filmek/115840":
             return httpx.Response(200, text=_sheet_html(CURRENT_SLUG))
@@ -273,9 +274,11 @@ def test_repair_recovers_current_slug_from_book_id_after_slug_lands_on_homepage(
         plan["description"] = {"planned": False}
         result = client.apply_repair(plan, allow_save=True)
         assert state["writes"] == 1
-        assert state["edit_posts"] == 0
+        assert state["edit_posts"] == 1
         assert result.verify_details["slug"] == CURRENT_SLUG
-        assert any("manual IMDb Company Credits check" in item for item in result.verify_details["warnings"])
+        assert result.verify_details["book_edit"]["posted"] is True
+        assert result.verify_details["book_edit"]["path"] == f"/filmek/{CURRENT_SLUG}/setup"
+        assert any("MAL studios list" in item for item in result.verify_details["warnings"])
 
 
 def test_repair_plan_books_imdb_from_sheet_link_and_end_year_from_finished_aired() -> None:
@@ -299,14 +302,15 @@ def test_repair_plan_books_imdb_from_sheet_link_and_end_year_from_finished_aired
         assert end_year["planned"] == "2023"
         assert "Finished Airing" in (end_year["source"] or "")
         assert "Aug 23, 2023" in (end_year["source"] or "")
-        assert publisher["planned"] is None
-        assert "manual IMDb Company Credits check" in publisher["warning"]
-        assert plan["book_fields"]["apply_writes_book_fields"] is False
+        assert publisher["planned"] == "Seven Arcs"
+        assert publisher["source"] == "MAL 55651 Studios"
+        assert plan["book_fields"]["apply_writes_book_fields"] is True
         duration = plan["book_fields"]["book[duration]"]
         assert duration["current"] == ""
         assert duration["planned"] is None
         assert "no episode-length field" in (duration["reason"] or "")
-        assert any("manual IMDb Company Credits check" in note for note in plan["notes"])
+        assert any("MAL studios list" in note for note in plan["notes"])
+        assert any("companycredits/?ref_=tt_dt_cmpy" in note for note in plan["notes"])
 
 
 def test_repair_plan_clears_a_filled_series_duration() -> None:
@@ -331,7 +335,7 @@ def test_repair_plan_clears_a_filled_series_duration() -> None:
         assert duration["current"] == "23"
         assert duration["planned"] == ""
         assert "Clear the filled series duration." in (duration["reason"] or "")
-        assert plan["book_fields"]["apply_writes_book_fields"] is False
+        assert plan["book_fields"]["apply_writes_book_fields"] is True
 
 
 def test_repair_plan_leaves_imdb_empty_when_sheet_and_mal_give_no_id() -> None:
@@ -343,17 +347,18 @@ def test_repair_plan_leaves_imdb_empty_when_sheet_and_mal_give_no_id() -> None:
         assert plan["book_fields"]["book[end_year]"]["planned"] == "2023"
 
 
-def test_full_create_plan_warns_that_gyarto_needs_a_manual_check() -> None:
+def test_full_create_plan_fills_anime_gyarto_from_mal_studios() -> None:
     with _client() as client:
         plan = client.plan_full_create(kind="anime", mal_id=55651)
-        assert any("manual IMDb Company Credits check" in note for note in plan.notes)
-        assert plan.create["fields"]["book[publisher]"] == ""
+        assert any("MAL studios list" in note for note in plan.notes)
+        assert plan.create["fields"]["book[publisher]"] == "Seven Arcs"
         assert "book[end_year]" not in plan.create["fields"]
         assert plan.repair["book_fields"]["book[end_year]"]["planned"] == "2023"
         assert plan.create["fields"]["book[duration]"] == ""
         assert plan.repair["book_fields"]["book[duration]"]["planned"] is None
         assert "no episode-length field" in (plan.repair["book_fields"]["book[duration]"]["reason"] or "")
-        assert "manual IMDb Company Credits check" in plan.repair["book_fields"]["book[publisher]"]["warning"]
+        assert plan.repair["book_fields"]["book[publisher]"]["planned"] == "Seven Arcs"
+        assert plan.repair["book_fields"]["book[publisher]"]["source"] == "MAL 55651 Studios"
 
 
 def test_full_create_plan_uses_the_repair_book_field_helpers(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -406,7 +411,7 @@ def test_apply_full_create_calls_plan_repair_and_apply_repair(monkeypatch: pytes
             response_content_type=None,
             response_body="",
             verified=False,
-            verify_details={"warnings": ["manual IMDb Company Credits check"], "slug": plan["slug"]},
+            verify_details={"warnings": ["MAL studios list"], "slug": plan["slug"]},
         )
 
     monkeypatch.setattr(SnittClient, "apply_create_sheet", fake_create)
@@ -443,8 +448,183 @@ def test_mcp_full_create_and_repair_refuse_without_allow_save() -> None:
     repair = asyncio.run(mcp._tool_manager.call_tool("snitt_plan_repair", {"slug": SLUG, "mal_id": 55651}))
     assert repair["ok"] is True
     assert repair["plan"]["missing_links"]
-    assert any("manual IMDb Company Credits check" in note for note in repair["plan"]["notes"])
+    assert any("MAL studios list" in note for note in repair["plan"]["notes"])
+    assert repair["plan"]["book_fields"]["book[publisher]"]["planned"] == "Seven Arcs"
     repair_refused = asyncio.run(mcp._tool_manager.call_tool("snitt_apply_repair", {"slug": SLUG, "mal_id": 55651}))
     assert repair_refused["ok"] is False
     assert "allow_save" in repair_refused["error"]
-    assert any("manual IMDb Company Credits check" in item for item in repair_refused["warnings"])
+    assert any("MAL studios list" in item for item in repair_refused["warnings"])
+
+
+def test_apply_repair_posts_sampled_mentes_only_for_fields_still_on_the_form() -> None:
+    locked_sheet = _sheet_html(CURRENT_SLUG).replace("> (2023)</span>", "> (2023–2023)</span>").replace(
+        '<div class="coverbox"><p><strong>Gyártó</strong><br /><a href="/gyartok/seven-arcs">Seven Arcs</a></p></div>',
+        '<div class="coverbox"></div>',
+    )
+    locked_edit = BOOK_EDIT.replace(SLUG, CURRENT_SLUG).replace(
+        (
+            '<li><label for="book_end_year">Befejezés éve (befejezett sorozat esetén)</label> '
+            '<input id="book_end_year" name="book[end_year]" type="text"/></li>\n'
+        ),
+        '<li><a href="/hibajavitasok/uj?fixable_id=115840&amp;fixable_type=Book&amp;key=end_year">Javítás</a></li>\n',
+    )
+    posted: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method != "GET":
+            if path.startswith("/hibajavitasok"):
+                raise AssertionError(f"Repair must not open hibajavitas: {path}")
+            if path != f"/filmek/{CURRENT_SLUG}/setup":
+                raise AssertionError(f"Unexpected Snitt write: {request.method} {path}")
+            body = dict(httpx.QueryParams(request.content.decode("utf-8")))
+            posted.append(body)
+            return httpx.Response(302, headers={"Location": f"https://snitt.hu/filmek/{CURRENT_SLUG}"})
+        if path == f"/filmek/{CURRENT_SLUG}":
+            return httpx.Response(200, text=locked_sheet)
+        if path == f"/filmek/{CURRENT_SLUG}/linkek":
+            return httpx.Response(200, text=EMPTY_LINKS)
+        if path == f"/filmek/{CURRENT_SLUG}/plakatok":
+            return httpx.Response(200, text=EMPTY_POSTERS)
+        if path == f"/filmek/{CURRENT_SLUG}/leirasok":
+            return httpx.Response(200, text=EMPTY_DESCRIPTIONS)
+        if path == f"/filmek/{CURRENT_SLUG}/epizodok":
+            return httpx.Response(200, text=EMPTY_EPISODES)
+        if path == f"/filmek/{CURRENT_SLUG}/szerkesztes":
+            return httpx.Response(200, text=locked_edit)
+        return httpx.Response(404, text=f"missing {path}")
+
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(handler),
+        source_transport=httpx.MockTransport(_source_handler),
+    )
+    with client:
+        with pytest.raises(SnittClientError, match="allow_save"):
+            client.apply_repair({"slug": CURRENT_SLUG, "book_id": 115840}, allow_save=False)
+        assert posted == []
+        plan = client.plan_repair(slug=CURRENT_SLUG, mal_id=55651)
+        plan["missing_links"] = []
+        plan["missing_genres"] = []
+        plan["missing_tags"] = []
+        plan["missing_streaming"] = []
+        plan["poster"] = {"already_present": True}
+        plan["description"] = {"planned": False}
+        result = client.apply_repair(plan, allow_save=True)
+        assert len(posted) == 1
+        assert posted[0]["book[publisher]"] == "Seven Arcs"
+        assert posted[0]["_method"] == "patch"
+        assert posted[0]["commit"] == "Mentés"
+        assert "book[end_year]" not in posted[0]
+        assert "authenticity_token" in posted[0]
+        assert result.verify_details["book_edit"]["planned_posted"] == {"book[publisher]": "Seven Arcs"}
+        assert result.verify_details["book_edit"]["skipped_absent_fields"] == []
+        assert "TEST_AUTHENTICITY_TOKEN" not in str(result.to_dict())
+
+
+def test_repair_reports_filled_missing_end_year_as_locked_and_keeps_empty_publisher() -> None:
+    locked_sheet = _sheet_html(CURRENT_SLUG).replace("> (2023)</span>", "> (2023–2023)</span>").replace(
+        '<div class="coverbox"><p><strong>Gyártó</strong><br /><a href="/gyartok/seven-arcs">Seven Arcs</a></p></div>',
+        '<div class="coverbox"></div>',
+    )
+    locked_edit = BOOK_EDIT.replace(SLUG, CURRENT_SLUG).replace(
+        (
+            '<li><label for="book_end_year">Befejezés éve (befejezett sorozat esetén)</label> '
+            '<input id="book_end_year" name="book[end_year]" type="text"/></li>\n'
+        ),
+        '<li><a href="/hibajavitasok/uj?fixable_id=115840&amp;fixable_type=Book&amp;key=end_year">Javítás</a></li>\n',
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method != "GET":
+            raise AssertionError(f"Unexpected Snitt write: {request.method} {request.url.path}")
+        path = request.url.path
+        if path.startswith("/hibajavitasok"):
+            raise AssertionError(f"Repair must not open hibajavitas: {path}")
+        if path == f"/filmek/{CURRENT_SLUG}":
+            return httpx.Response(200, text=locked_sheet)
+        if path == f"/filmek/{CURRENT_SLUG}/linkek":
+            return httpx.Response(200, text=EMPTY_LINKS)
+        if path == f"/filmek/{CURRENT_SLUG}/plakatok":
+            return httpx.Response(200, text=EMPTY_POSTERS)
+        if path == f"/filmek/{CURRENT_SLUG}/leirasok":
+            return httpx.Response(200, text=EMPTY_DESCRIPTIONS)
+        if path == f"/filmek/{CURRENT_SLUG}/epizodok":
+            return httpx.Response(200, text=EMPTY_EPISODES)
+        if path == f"/filmek/{CURRENT_SLUG}/szerkesztes":
+            return httpx.Response(200, text=locked_edit)
+        return httpx.Response(404, text=f"missing {path}")
+
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(handler),
+        source_transport=httpx.MockTransport(_source_handler),
+    )
+    with client:
+        plan = client.plan_repair(slug=CURRENT_SLUG, mal_id=55651)
+        end_year = plan["book_fields"]["book[end_year]"]
+        publisher = plan["book_fields"]["book[publisher]"]
+        assert plan["book_fields"]["locked_fields"] == ["book[end_year]"]
+        assert end_year["locked"] is True
+        assert end_year["current"] == "2023"
+        assert end_year["planned"] is None
+        assert "book[end_year] is locked" in (end_year["reason"] or "")
+        assert "hibabejelentés" in (end_year["reason"] or "")
+        assert publisher.get("locked") is False
+        assert publisher["current"] == ""
+        assert publisher["planned"] == "Seven Arcs"
+        assert publisher["source"] == "MAL 55651 Studios"
+        assert any("book[end_year]" in note and "hibajavitas" in note for note in plan["notes"])
+
+
+def test_non_anime_repair_leaves_gyarto_empty_when_browser_sees_challenge(monkeypatch: pytest.MonkeyPatch) -> None:
+    slug = "eredet-2010"
+    sheet = (
+        "<html><body><h1 class=\"book\"><span class=\"item\">Eredet</span></h1>"
+        "<a href=\"/konyvjelzok/set?bookmarkable_id=65&amp;bookmarkable_type=Book\">bookmark</a>"
+        "<a href=\"/cimkek/sci-fi\">sci-fi</a></body></html>"
+    )
+    edit = BOOK_EDIT.replace('name="book[imdb_id]" type="text" value=""', 'name="book[imdb_id]" type="text" value="tt1375666"')
+
+    def snitt_handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == f"/filmek/{slug}":
+            return httpx.Response(200, text=sheet)
+        if path == f"/filmek/{slug}/linkek":
+            return httpx.Response(200, text=EMPTY_LINKS)
+        if path == f"/filmek/{slug}/plakatok":
+            return httpx.Response(200, text=EMPTY_POSTERS)
+        if path == f"/filmek/{slug}/leirasok":
+            return httpx.Response(200, text=EMPTY_DESCRIPTIONS)
+        if path == f"/filmek/{slug}/szerkesztes":
+            return httpx.Response(200, text=edit)
+        return httpx.Response(404, text=f"missing {path}")
+
+    challenge = (FIXTURES / "imdb_companycredits_waf_challenge.html").read_text(encoding="utf-8")
+    browser_urls: list[str] = []
+
+    def source_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/title/tt1375666/companycredits/":
+            assert str(request.url) == "https://www.imdb.com/title/tt1375666/companycredits/?ref_=tt_dt_cmpy"
+            return httpx.Response(202, text=challenge)
+        return httpx.Response(404, text="missing")
+
+    def browser_reader(url: str) -> tuple[str | None, str | None]:
+        browser_urls.append(url)
+        return challenge, None
+
+    monkeypatch.setattr("snitt_client.create_sources.read_companycredits_with_browser", browser_reader)
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(snitt_handler),
+        source_transport=httpx.MockTransport(source_handler),
+    )
+    with client:
+        plan = client.plan_repair(slug=slug)
+        publisher = plan["book_fields"]["book[publisher]"]
+        assert publisher["planned"] is None
+        assert "challenge or captcha" in (publisher["reason"] or "")
+        assert publisher["imdb"]["url"] == "https://www.imdb.com/title/tt1375666/companycredits/?ref_=tt_dt_cmpy"
+        assert publisher["imdb"]["browser_read"] is True
+        assert publisher["imdb"]["production_companies"] == []
+    assert browser_urls == ["https://www.imdb.com/title/tt1375666/companycredits/?ref_=tt_dt_cmpy"]

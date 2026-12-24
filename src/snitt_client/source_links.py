@@ -28,10 +28,16 @@ EPISODE_APPLY_REFUSED = (
     "Episode create apply is refused: GET /filmek/<slug>/epizodok/uj and POST /filmek/<slug>/epizodok are verified, "
     "but no sanitized Mentés response sample exists."
 )
-GYARTO_MANUAL_WARNING = (
-    "Gyártó (book[publisher]) stays empty and needs a manual IMDb Company Credits check. "
-    "Company Credits cannot be read. Do not copy MAL studios or OMDb Production."
+GYARTO_RULE = (
+    "Anime Gyártó is the MAL studios list. Any other sheet uses IMDb Production Companies. "
+    "Do not copy MAL producers or OMDb Production. If the chosen source cannot be read, leave Gyártó empty and say so. "
+    "IMDb Company Credits URL: take the title IMDb URL and append companycredits/?ref_=tt_dt_cmpy#production. "
+    "The fragment is not sent; request https://www.imdb.com/title/<id>/companycredits/?ref_=tt_dt_cmpy. "
+    "If that GET returns a challenge or an unreadable page, open the same URL in a background browser and read only the "
+    "Production Companies names. If the browser shows a challenge or captcha, stop, leave Gyártó empty, and say so. "
+    "Do not solve a captcha, bypass a challenge, or use a hidden API."
 )
+GYARTO_MANUAL_WARNING = GYARTO_RULE
 _MAL_ID_RE = re.compile(r"myanimelist\.net/anime/(\d+)", re.IGNORECASE)
 _MAX_EPISODE_PAGES = 40
 
@@ -139,8 +145,8 @@ def episode_count(episodes_text: str | None) -> int | None:
 def plan_mal_episodes(sources: SourceClient, mal: MalAnimeRecord) -> tuple[list[dict[str, Any]], str | None]:
     """GET the MAL episode list and return planned Snitt episode fields.
 
-    Episode list URL is the page canonical URL plus ``/episode``. Pagination
-    follows ``div.pagination a[href*='offset=']`` from the 2026-12-22 MAL pages.
+    Episode list URL is the page canonical URL plus ``/episode``. Pagination follows ``div.pagination a[href*='offset=']`` from the
+    2026-12-22 MAL pages.
 
     :param SourceClient sources: Public source client.
     :param MalAnimeRecord mal: Parsed MAL anime record.
@@ -183,8 +189,8 @@ def plan_mal_episodes(sources: SourceClient, mal: MalAnimeRecord) -> tuple[list[
 def parse_mal_episode_list_html(html: str, *, page_url: str) -> tuple[list[dict[str, Any]], list[str]]:
     """Parse ``table.episode_list`` rows and pagination links.
 
-    Verified row markup on 2026-12-22: ``tr.episode-list-data``, ``td.episode-number``,
-    ``td.episode-title a``, ``span.di-ib``, ``td.episode-aired``.
+    Verified row markup on 2026-12-22: ``tr.episode-list-data``, ``td.episode-number``, ``td.episode-title a``, ``span.di-ib``, and
+    ``td.episode-aired``.
 
     :param str html: MAL episode list HTML.
     :param str page_url: URL of this list page, used to resolve pagination hrefs.
