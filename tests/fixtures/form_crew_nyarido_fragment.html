@@ -1,0 +1,31 @@
+<div class="right"><a class="modal button" href="/filmek/nyarido-szamitas/mass_crew_form">+ Összes stábtag</a></div><h1>Új stábtag</h1><form accept-charset="UTF-8" action="/filmek/nyarido-szamitas/kozremukodesek" class="new_contribution" data-remote="true" data-type="script" id="new_contribution" method="post"><input name="utf8" type="hidden" value="✓"/><ul><input id="contribution_is_crew" name="contribution[is_crew]" type="hidden" value="1"/><li><label for="contribution_name">Név</label> <input id="contribution_name" name="contribution[name]" type="text"/></li><li><label for="contribution_job">Munkakör <abbr title="Kötelező megadni!">*</abbr></label> <select id="contribution_job" name="contribution[job]" required="required"><option value=""></option>
+<option value="alkotó">alkotó</option>
+<option value="rendező">rendező</option>
+<option value="forgatókönyvíró">forgatókönyvíró</option>
+<option value="író">író</option>
+<option value="operatőr">operatőr</option>
+<option value="zeneszerző">zeneszerző</option>
+<option value="executive producer">executive producer</option>
+<option value="producer">producer</option>
+<option value="gyártásvezető">gyártásvezető</option>
+<option value="vágó">vágó</option>
+<option value="hangmérnök">hangmérnök</option>
+<option value="hang">hang</option>
+<option value="karaktertervező">karaktertervező</option>
+<option value="főanimátor">főanimátor</option>
+<option value="animátor">animátor</option>
+<option value="díszlettervező">díszlettervező</option>
+<option value="jelmeztervező">jelmeztervező</option>
+<option value="látványtervező">látványtervező</option>
+<option value="speciális effektusok">speciális effektusok</option>
+<option value="vizuális effektusok">vizuális effektusok</option>
+<option value="művészeti rendező">művészeti rendező</option>
+<option value="sminkes">sminkes</option>
+<option value="fodrász">fodrász</option>
+<option value="kaszkadőr">kaszkadőr</option>
+<option value="szerkesztő">szerkesztő</option>
+<option value="koreográfus">koreográfus</option>
+<option value="feliratozó (némafilm)">feliratozó (némafilm)</option>
+<option value="casting">casting</option></select></li><li><input data-disable-with="Hozzáadás" name="commit" type="submit" value="Hozzáadás"/></li></ul></form><script>$('.new_contribution input:visible:blank:first').focus()
+
+$('#contribution_name').autocomplete('/muveszek/used_names', {width: 598})</script>

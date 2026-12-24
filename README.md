@@ -84,6 +84,16 @@ snitt fetch-artist --slug hanae-natsuki
 snitt search-artists --q "Hanae Natsuki"
 snitt list-episodes --slug nyarido-szamitas
 
+# crew / cast write dry-run (GET form only; crew apply POSTs only with --allow-save)
+snitt plan-add-crew --slug nyarido-szamitas --name "Example Name" --job rendező
+snitt apply-add-crew --slug nyarido-szamitas --name "Example Name" --job rendező
+snitt plan-delete-crew --slug nyarido-szamitas --contribution-id 1063340
+snitt apply-delete-crew --slug nyarido-szamitas --contribution-id 1063340
+snitt plan-add-cast --slug nyarido-szamitas --name "Example Actor" --role "szerep (hang)"
+snitt plan-set-cast-voices --id 1063350 --voice "Example Voice"
+snitt plan-set-main-cast --slug nyarido-szamitas --id 1063350
+snitt plan-set-cast-episodes --id 1063350 --pattern s01
+
 # user-actions (GET / dry-run only; no POST)
 snitt fetch-watching-form --slug grancrest-senki
 snitt plan-mark-watched --slug grancrest-senki --episode-label "1x01"
@@ -117,7 +127,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "41"
+        "SNITT_MCP_CATALOG_REV": "45"
       }
     },
     "snitt-sheets": {
@@ -149,7 +159,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added or tool annotations change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `41` because crew, cast, contribution, artist, and artist-search read tools were added) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `45` because the crew delete rule is now in the initialize instructions and the crew delete tool descriptions) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## Sheet rules
 
@@ -164,6 +174,13 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 - A series gets the sorozat genre.
 - Follow https://snitt.hu/sugo/filmadatlap, https://snitt.hu/sugo/cimkek, https://snitt.hu/sugo/alapok, and https://snitt.hu/sugo/hibak-az-oldalon.
 - Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek: read tools list crew and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, and only for order.
+- Crew job must be one of these form values: alkotó, rendező, forgatókönyvíró, író, operatőr, zeneszerző, executive producer, producer, gyártásvezető, vágó, hangmérnök, hang, karaktertervező, főanimátor, animátor, díszlettervező, jelmeztervező, látványtervező, speciális effektusok, vizuális effektusok, művészeti rendező, sminkes, fodrász, kaszkadőr, szerkesztő, koreográfus, feliratozó (némafilm), casting.
+- Unambiguous MAL mappings: Director → rendező; Original Creator → alkotó; Music → zeneszerző; Character Design → karaktertervező; Producer → producer; Editing → vágó; Director of Photography → operatőr; Special Effects → speciális effektusok; Key Animation → animátor; In-Between Animation → animátor; Animation Director → főanimátor; Chief Animation Director → főanimátor.
+- 2nd Key Animation → animátor only when treated as animation drawing; if unsure, skip.
+- Skip a MAL role that maps to more than one job or to none, including Script, Series Composition, Sound Director, Art Director, Assistant Producer, Associate Producer, Planning, Background Art, Color Design, Sound Effects, Storyboard, Episode Director, and theme-song roles.
+- Snitt stored name order wins. When the artist is new, use family name first without a comma.
+- Add one person and one job at a time. If one person has two unambiguous jobs, add both rows. Do not re-add a person already on the sheet for the same job.
+- Crew delete uses the sampled Törlés control: POST /kozremukodesek/<id> with body _method=delete, XHR headers, and X-CSRF-Token from the page. The browser confirm text is Biztosan törlöd? Refuse without allow_save. With allow_save, delete only that contribution id, then re-fetch the sheet crew list. Do not store or log cookies or the token.
 
 ### Tool names
 
@@ -194,6 +211,19 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_fetch_contribution` | GET `/kozremukodesek/<id>` role, artist, and film |
 | `snitt_fetch_artist` | GET `/muveszek/<slug>` name, nationality, author_data rows |
 | `snitt_search_artists` | GET `/kereses?q=` and authors API (`q` required; empty → 403) |
+| `snitt_plan_add_crew` | dry-run GET new-crew form; known fields; no POST |
+| `snitt_apply_add_crew` | POST sampled crew Hozzáadás when `allow_save=true`, then re-fetch crew |
+| `snitt_plan_delete_crew` | dry-run GET crew edit page and sampled Törlés control; no POST |
+| `snitt_apply_delete_crew` | POST sampled crew Törlés when `allow_save=true`, then re-fetch crew |
+| `snitt_plan_add_cast` | dry-run GET single new-cast form; known fields; no POST |
+| `snitt_apply_add_cast` | refuses until a sanitized Hozzáadás sample exists |
+| `snitt_apply_add_cast_mass` | refuses while mass `#fields` row names are unknown |
+| `snitt_plan_set_cast_voices` | dry-run GET voices form; token encoding unknown; no PATCH |
+| `snitt_apply_set_cast_voices` | refuses until a sanitized Mentés sample exists |
+| `snitt_plan_set_main_cast` | dry-run GET main-cast `set_main` PATCH href; no PATCH |
+| `snitt_apply_set_main_cast` | refuses until a sanitized set_main sample exists |
+| `snitt_plan_set_cast_episodes` | dry-run GET `contribution[episodes_pattern]`; no PATCH |
+| `snitt_apply_set_cast_episodes` | refuses until a sanitized Mentés sample exists |
 | `snitt_plan_update_episode` | dry-run Mentés (`POST …/setup`, titles + air date) |
 | `snitt_apply_update_episode` | gated Mentés (`allow_save=true`) |
 | `snitt_plan_add_streaming` | dry-run POST `…/streaming?service=<id>` |

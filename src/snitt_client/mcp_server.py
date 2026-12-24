@@ -39,6 +39,19 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_fetch_contribution",
     "snitt_fetch_artist",
     "snitt_search_artists",
+    "snitt_plan_add_crew",
+    "snitt_apply_add_crew",
+    "snitt_plan_delete_crew",
+    "snitt_apply_delete_crew",
+    "snitt_plan_add_cast",
+    "snitt_apply_add_cast",
+    "snitt_apply_add_cast_mass",
+    "snitt_plan_set_cast_voices",
+    "snitt_apply_set_cast_voices",
+    "snitt_plan_set_main_cast",
+    "snitt_apply_set_main_cast",
+    "snitt_plan_set_cast_episodes",
+    "snitt_apply_set_cast_episodes",
     "snitt_plan_add_link",
     "snitt_apply_link",
     "snitt_plan_update_link",
@@ -104,9 +117,31 @@ SHEET_RULE_ARTIST = (
     "and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, "
     "and only for order."
 )
+SHEET_RULE_CREW = (
+    "Crew job must be one of these form values: alkotó, rendező, forgatókönyvíró, író, operatőr, zeneszerző, "
+    "executive producer, producer, gyártásvezető, vágó, hangmérnök, hang, karaktertervező, főanimátor, animátor, "
+    "díszlettervező, jelmeztervező, látványtervező, speciális effektusok, vizuális effektusok, művészeti rendező, "
+    "sminkes, fodrász, kaszkadőr, szerkesztő, koreográfus, feliratozó (némafilm), casting. "
+    "Unambiguous MAL mappings: Director → rendező; Original Creator → alkotó; Music → zeneszerző; "
+    "Character Design → karaktertervező; Producer → producer; Editing → vágó; Director of Photography → operatőr; "
+    "Special Effects → speciális effektusok; Key Animation → animátor; In-Between Animation → animátor; "
+    "Animation Director → főanimátor; Chief Animation Director → főanimátor. "
+    "2nd Key Animation → animátor only when treated as animation drawing; if unsure, skip. "
+    "Skip a MAL role that maps to more than one job or to none, including Script, Series Composition, Sound Director, "
+    "Art Director, Assistant Producer, Associate Producer, Planning, Background Art, Color Design, Sound Effects, "
+    "Storyboard, Episode Director, and theme-song roles. "
+    "Snitt stored name order wins. When the artist is new, use family name first without a comma. "
+    "Add one person and one job at a time. If one person has two unambiguous jobs, add both rows. "
+    "Do not re-add a person already on the sheet for the same job."
+)
+SHEET_RULE_CREW_DELETE = (
+    "Crew delete uses the sampled Törlés control: POST /kozremukodesek/<id> with body _method=delete, XHR headers, and "
+    "X-CSRF-Token from the page. The browser confirm text is Biztosan törlöd? Refuse without allow_save. With allow_save, "
+    "delete only that contribution id, then re-fetch the sheet crew list. Do not store or log cookies or the token."
+)
 SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_FULL_CREATE, SHEET_RULE_LINKS, SHEET_RULE_SOROZAT,
-    SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
+    SHEET_RULE_SUGO, SHEET_RULE_ARTIST, SHEET_RULE_CREW, SHEET_RULE_CREW_DELETE,
 ))
 CREATE_SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
@@ -398,7 +433,10 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
 
     @mcp.tool(
         name="snitt_list_crew",
-        description="List coverbox crew credits from GET /filmek/<slug> (role, name, artist path, contribution id). Read-only.",
+        description=(
+            "List coverbox crew credits from GET /filmek/<slug> (role, name, artist path, contribution id). Read-only. "
+            + SHEET_RULE_CREW
+        ),
         annotations=_READ_ONLY,
     )
     def snitt_list_crew(slug: str) -> dict[str, Any]:
@@ -455,7 +493,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_search_artists",
         description=(
             "Search artists with GET /kereses?q= and GET /api/authors_with_names_and_birthdays_deathdays.json?q=. "
-            "Non-empty q required (empty authors API → 403). Read-only."
+            "Non-empty q required (empty authors API → 403). Read-only. "
+            "Snitt stored name order wins. When the artist is new, use family name first without a comma."
         ),
         annotations=_READ_ONLY,
     )
@@ -469,6 +508,204 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
                     "search_hits": [hit.to_dict() for hit in found["search_hits"]],
                     "api_matches": [hit.to_dict() for hit in found["api_matches"]],
                 }
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_add_crew",
+        description=(
+            "Dry-run GET /filmek/<slug>/kozremukodesek/uj?contribution[is_crew]=true. Returns known form fields. No POST. "
+            "Apply POSTs the sampled Hozzáadás fields only when allow_save=true. " + SHEET_RULE_CREW
+        ),
+    )
+    def snitt_plan_add_crew(slug: str, name: str, job: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_add_crew(slug, name, job)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_add_crew",
+        description=(
+            "POST sampled crew Hozzáadás to /filmek/<slug>/kozremukodesek only when allow_save=true, then re-fetch the crew list. "
+            "Default refuses writes. " + SHEET_RULE_CREW
+        ),
+    )
+    def snitt_apply_add_crew(slug: str, name: str, job: str, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {"ok": False, "error": "Refusing write without allow_save=true", "dry_run_hint": "Use snitt_plan_add_crew first"}
+        try:
+            with factory() as client:
+                plan = client.plan_add_crew(slug, name, job)
+                result = client.apply_add_crew(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_delete_crew",
+        description=(
+            "Dry-run GET /kozremukodesek/<id>/szerkesztes and confirm the sampled Törlés control. No POST. "
+            + SHEET_RULE_CREW_DELETE
+        ),
+    )
+    def snitt_plan_delete_crew(slug: str, contribution_id: int) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_delete_crew(slug, contribution_id)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_delete_crew",
+        description=(
+            "POST sampled crew Törlés only when allow_save=true, then re-fetch the crew list. Default refuses writes. "
+            + SHEET_RULE_CREW_DELETE
+        ),
+    )
+    def snitt_apply_delete_crew(slug: str, contribution_id: int, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_delete_crew first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_delete_crew(slug, contribution_id)
+                result = client.apply_delete_crew(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_add_cast",
+        description=(
+            "Dry-run GET /filmek/<slug>/kozremukodesek/uj single cast form. Returns known form fields. No POST. "
+            "Apply refuses until a sanitized Hozzáadás sample exists."
+        ),
+    )
+    def snitt_plan_add_cast(slug: str, name: str, role: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_add_cast(slug, name, role)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_add_cast",
+        description="Refuse single-form cast Hozzáadás until a sanitized sample exists. Default refuses writes.",
+    )
+    def snitt_apply_add_cast(slug: str, name: str, role: str, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {"ok": False, "error": "Refusing write without allow_save=true", "dry_run_hint": "Use snitt_plan_add_cast first"}
+        try:
+            with factory() as client:
+                plan = client.plan_add_cast(slug, name, role)
+                client.apply_add_cast(plan, allow_save=True)
+                return {"ok": False, "error": "unreachable"}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_add_cast_mass",
+        description="Refuse mass cast Mentés while GET mass_actors_form #fields row names are unknown. No invented fields.",
+    )
+    def snitt_apply_add_cast_mass(slug: str, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {"ok": False, "error": "Refusing write without allow_save=true"}
+        try:
+            with factory() as client:
+                client.apply_add_cast_mass(slug, allow_save=True)
+                return {"ok": False, "error": "unreachable"}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_set_cast_voices",
+        description=(
+            "Dry-run GET /kozremukodesek/<id>/edit_voices. Known field contribution[voice_author_tokens]; POST encoding "
+            "unknown without a Mentés sample. No PATCH."
+        ),
+    )
+    def snitt_plan_set_cast_voices(contribution_id: int, voices: list[str]) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_set_cast_voices(contribution_id, voices)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_set_cast_voices",
+        description="Refuse voices Mentés until a sanitized sample exists. Default refuses writes.",
+    )
+    def snitt_apply_set_cast_voices(contribution_id: int, voices: list[str], allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {"ok": False, "error": "Refusing write without allow_save=true"}
+        try:
+            with factory() as client:
+                plan = client.plan_set_cast_voices(contribution_id, voices)
+                client.apply_set_cast_voices(plan, allow_save=True)
+                return {"ok": False, "error": "unreachable"}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_set_main_cast",
+        description="Dry-run GET /filmek/<slug>/fobb-szereplok-megadasa set_main PATCH href. No PATCH.",
+    )
+    def snitt_plan_set_main_cast(slug: str, contribution_id: int) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_set_main_cast(slug, contribution_id)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_set_main_cast",
+        description="Refuse set_main until a sanitized sample exists. Default refuses writes.",
+    )
+    def snitt_apply_set_main_cast(slug: str, contribution_id: int, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {"ok": False, "error": "Refusing write without allow_save=true"}
+        try:
+            with factory() as client:
+                plan = client.plan_set_main_cast(slug, contribution_id)
+                client.apply_set_main_cast(plan, allow_save=True)
+                return {"ok": False, "error": "unreachable"}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_set_cast_episodes",
+        description="Dry-run GET /kozremukodesek/<id>/edit_episodes field contribution[episodes_pattern]. No PATCH.",
+    )
+    def snitt_plan_set_cast_episodes(contribution_id: int, pattern: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_set_cast_episodes(contribution_id, pattern)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_set_cast_episodes",
+        description="Refuse episodes Mentés until a sanitized sample exists. Default refuses writes.",
+    )
+    def snitt_apply_set_cast_episodes(contribution_id: int, pattern: str, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {"ok": False, "error": "Refusing write without allow_save=true"}
+        try:
+            with factory() as client:
+                plan = client.plan_set_cast_episodes(contribution_id, pattern)
+                client.apply_set_cast_episodes(plan, allow_save=True)
+                return {"ok": False, "error": "unreachable"}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 

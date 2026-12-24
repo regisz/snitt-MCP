@@ -132,6 +132,68 @@ def build_parser() -> argparse.ArgumentParser:
     search_artists = sub.add_parser("search-artists", help="Search artists via /kereses and authors API (read-only)")
     search_artists.add_argument("--q", required=True, help="Artist name query (empty/whitespace refused)")
 
+    plan_add_crew = sub.add_parser("plan-add-crew", help="Dry-run new crew form (GET only; no POST)")
+    plan_add_crew.add_argument("--slug", required=True)
+    plan_add_crew.add_argument("--name", required=True)
+    plan_add_crew.add_argument("--job", required=True)
+
+    apply_add_crew = sub.add_parser("apply-add-crew", help="POST sampled crew Hozzáadás (requires --allow-save)")
+    apply_add_crew.add_argument("--slug", required=True)
+    apply_add_crew.add_argument("--name", required=True)
+    apply_add_crew.add_argument("--job", required=True)
+    apply_add_crew.add_argument("--allow-save", action="store_true")
+
+    plan_del_crew = sub.add_parser("plan-delete-crew", help="Dry-run crew Törlés (GET only; no POST)")
+    plan_del_crew.add_argument("--slug", required=True)
+    plan_del_crew.add_argument("--contribution-id", type=int, required=True)
+
+    apply_del_crew = sub.add_parser("apply-delete-crew", help="POST sampled crew Törlés (requires --allow-save)")
+    apply_del_crew.add_argument("--slug", required=True)
+    apply_del_crew.add_argument("--contribution-id", type=int, required=True)
+    apply_del_crew.add_argument("--allow-save", action="store_true")
+
+    plan_add_cast = sub.add_parser("plan-add-cast", help="Dry-run single new-cast form (GET only; no POST)")
+    plan_add_cast.add_argument("--slug", required=True)
+    plan_add_cast.add_argument("--name", required=True)
+    plan_add_cast.add_argument("--role", required=True)
+
+    apply_add_cast = sub.add_parser("apply-add-cast", help="Refuse single cast add until a Hozzáadás sample exists")
+    apply_add_cast.add_argument("--slug", required=True)
+    apply_add_cast.add_argument("--name", required=True)
+    apply_add_cast.add_argument("--role", required=True)
+    apply_add_cast.add_argument("--allow-save", action="store_true")
+
+    apply_add_cast_mass = sub.add_parser("apply-add-cast-mass", help="Refuse mass cast Mentés while #fields names are unknown")
+    apply_add_cast_mass.add_argument("--slug", required=True)
+    apply_add_cast_mass.add_argument("--allow-save", action="store_true")
+
+    plan_set_voices = sub.add_parser("plan-set-cast-voices", help="Dry-run voices form (GET only; token encoding unknown)")
+    plan_set_voices.add_argument("--id", type=int, required=True, dest="contribution_id")
+    plan_set_voices.add_argument("--voice", action="append", required=True, dest="voices")
+
+    apply_set_voices = sub.add_parser("apply-set-cast-voices", help="Refuse voices Mentés until a sample exists")
+    apply_set_voices.add_argument("--id", type=int, required=True, dest="contribution_id")
+    apply_set_voices.add_argument("--voice", action="append", required=True, dest="voices")
+    apply_set_voices.add_argument("--allow-save", action="store_true")
+
+    plan_set_main = sub.add_parser("plan-set-main-cast", help="Dry-run set_main PATCH (GET only; no PATCH)")
+    plan_set_main.add_argument("--slug", required=True)
+    plan_set_main.add_argument("--id", type=int, required=True, dest="contribution_id")
+
+    apply_set_main = sub.add_parser("apply-set-main-cast", help="Refuse set_main until a sample exists")
+    apply_set_main.add_argument("--slug", required=True)
+    apply_set_main.add_argument("--id", type=int, required=True, dest="contribution_id")
+    apply_set_main.add_argument("--allow-save", action="store_true")
+
+    plan_set_episodes = sub.add_parser("plan-set-cast-episodes", help="Dry-run episodes_pattern form (GET only; no POST)")
+    plan_set_episodes.add_argument("--id", type=int, required=True, dest="contribution_id")
+    plan_set_episodes.add_argument("--pattern", required=True)
+
+    apply_set_episodes = sub.add_parser("apply-set-cast-episodes", help="Refuse episodes Mentés until a sample exists")
+    apply_set_episodes.add_argument("--id", type=int, required=True, dest="contribution_id")
+    apply_set_episodes.add_argument("--pattern", required=True)
+    apply_set_episodes.add_argument("--allow-save", action="store_true")
+
     fetch_episode = sub.add_parser("fetch-episode", help="GET episode edit modal fields (read-only)")
     fetch_episode.add_argument("--episode-id", type=int, required=True)
 
@@ -442,6 +504,66 @@ def main(argv: list[str] | None = None) -> int:
                     "search_hits": [hit.to_dict() for hit in found["search_hits"]],
                     "api_matches": [hit.to_dict() for hit in found["api_matches"]],
                 })
+            if args.command == "plan-add-crew":
+                plan = client.plan_add_crew(args.slug, args.name, args.job)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-add-crew":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_add_crew(args.slug, args.name, args.job)
+                result = client.apply_add_crew(plan, allow_save=True)
+                return _print_json(
+                    {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
+            if args.command == "plan-delete-crew":
+                plan = client.plan_delete_crew(args.slug, args.contribution_id)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-delete-crew":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_delete_crew(args.slug, args.contribution_id)
+                result = client.apply_delete_crew(plan, allow_save=True)
+                return _print_json(
+                    {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()},
+                    exit_code=0 if result.ok else 1,
+                )
+            if args.command == "plan-add-cast":
+                plan = client.plan_add_cast(args.slug, args.name, args.role)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-add-cast":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_add_cast(args.slug, args.name, args.role)
+                client.apply_add_cast(plan, allow_save=True)
+            if args.command == "apply-add-cast-mass":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                client.apply_add_cast_mass(args.slug, allow_save=True)
+            if args.command == "plan-set-cast-voices":
+                plan = client.plan_set_cast_voices(args.contribution_id, args.voices)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-set-cast-voices":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_set_cast_voices(args.contribution_id, args.voices)
+                client.apply_set_cast_voices(plan, allow_save=True)
+            if args.command == "plan-set-main-cast":
+                plan = client.plan_set_main_cast(args.slug, args.contribution_id)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-set-main-cast":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_set_main_cast(args.slug, args.contribution_id)
+                client.apply_set_main_cast(plan, allow_save=True)
+            if args.command == "plan-set-cast-episodes":
+                plan = client.plan_set_cast_episodes(args.contribution_id, args.pattern)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-set-cast-episodes":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_set_cast_episodes(args.contribution_id, args.pattern)
+                client.apply_set_cast_episodes(plan, allow_save=True)
             if args.command == "fetch-episode":
                 form = client.fetch_episode(args.episode_id)
                 return _print_json({"ok": True, "episode": form.to_dict()})

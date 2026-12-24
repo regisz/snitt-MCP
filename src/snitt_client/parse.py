@@ -12,6 +12,7 @@ from snitt_client.models import (
     ArtistDataRow,
     ArtistSearchHit,
     ArtistSnapshot,
+    CastCrewWritePlan,
     CastEntry,
     ContributionSnapshot,
     CrewEntry,
@@ -958,3 +959,197 @@ def _hungarian_voice_from_buttons(block) -> tuple[str | None, str | None]:
     if href and _MUVESZ_PATH_RE.match(href) is None:
         href = None
     return name or None, href
+
+
+def parse_contribution_form_html(html: str, *, slug: str, crew: bool) -> CastCrewWritePlan:
+    """Parse GET ``/filmek/<slug>/kozremukodesek/uj`` for crew or the single cast form.
+
+    Verified: form ``#new_contribution`` posts to ``/filmek/<slug>/kozremukodesek`` with ``contribution[is_crew]``, ``contribution[name]``,
+    and either ``contribution[job]`` (crew select) or ``contribution[role]`` (cast), plus ``commit=Hozzáadás``. Crew jobs are the non-empty
+    ``contribution[job]`` option values.
+
+    :param str html: New-contribution form HTML.
+    :param str slug: Film slug.
+    :param bool crew: True for the crew form (``contribution[is_crew]=1``).
+    :rtype: CastCrewWritePlan
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    form = soup.select_one("form#new_contribution") or soup.select_one("form.new_contribution")
+    if form is None:
+        raise ValueError("No new_contribution form in kozremukodesek/uj HTML.")
+    action = (form.get("action") or "").strip() or f"/filmek/{slug}/kozremukodesek"
+    fields = _form_field_defaults(form)
+    expected_crew = "1" if crew else "0"
+    if fields.get("contribution[is_crew]") != expected_crew:
+        raise ValueError(f"contribution[is_crew] is {fields.get('contribution[is_crew]')!r}, expected {expected_crew!r}.")
+    job_choices: tuple[str, ...] = ()
+    if crew:
+        select = form.select_one('select[name="contribution[job]"]')
+        if select is None:
+            raise ValueError("Crew form has no contribution[job] select.")
+        job_choices = tuple(
+            (option.get("value") or "").strip() for option in select.find_all("option") if (option.get("value") or "").strip()
+        )
+    get_path = (
+        f"/filmek/{slug}/kozremukodesek/uj?contribution[is_crew]=true" if crew else f"/filmek/{slug}/kozremukodesek/uj"
+    )
+    return CastCrewWritePlan(
+        kind="add_crew" if crew else "add_cast",
+        method="post",
+        path=action,
+        fields=fields,
+        form_get_path=get_path,
+        slug=slug,
+        job_choices=job_choices,
+        notes=(
+            (
+                "Dry-run only. Apply POSTs the sampled crew Hozzáadás fields only when allow_save is true."
+                if crew
+                else "Dry-run only. Apply refuses until a sanitized Hozzáadás sample exists."
+            ),
+        ),
+    )
+
+
+def parse_edit_voices_form_html(html: str, *, contribution_id: int) -> CastCrewWritePlan:
+    """Parse GET ``/kozremukodesek/<id>/edit_voices``.
+
+    Verified: form posts to ``/kozremukodesek/<id>/update_voices`` with ``_method=patch``, ``contribution[voice_author_tokens]``, and
+    ``commit=Mentés``. The token POST encoding is unknown without a Mentés sample, so the plan leaves that field empty.
+
+    :param str html: Edit-voices form HTML.
+    :param int contribution_id: Contribution id.
+    :rtype: CastCrewWritePlan
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    form = soup.select_one(f"form#edit_contribution_{contribution_id}") or soup.select_one("form.edit_contribution")
+    if form is None:
+        raise ValueError(f"No edit_contribution form for contribution_id={contribution_id}.")
+    action = (form.get("action") or "").strip() or f"/kozremukodesek/{contribution_id}/update_voices"
+    fields = _form_field_defaults(form)
+    if "contribution[voice_author_tokens]" not in fields:
+        raise ValueError("Voices form has no contribution[voice_author_tokens] field.")
+    fields["contribution[voice_author_tokens]"] = ""
+    return CastCrewWritePlan(
+        kind="set_cast_voices",
+        method="patch",
+        path=action,
+        fields=fields,
+        form_get_path=f"/kozremukodesek/{contribution_id}/edit_voices",
+        contribution_id=contribution_id,
+        notes=(
+            "Dry-run only. contribution[voice_author_tokens] POST encoding is unknown without a Mentés sample.",
+            "Apply refuses until a sanitized Mentés sample exists.",
+        ),
+    )
+
+
+def parse_edit_episodes_form_html(html: str, *, contribution_id: int) -> CastCrewWritePlan:
+    """Parse GET ``/kozremukodesek/<id>/edit_episodes``.
+
+    Verified: form posts to ``/kozremukodesek/<id>/update_episodes`` with ``_method=patch``, ``contribution[episodes_pattern]``, and
+    ``commit=Mentés``. Help text on the form lists ``s01``, ``s02e02``, ``s03e01-e12``, and ``-s01e04``.
+
+    :param str html: Edit-episodes form HTML.
+    :param int contribution_id: Contribution id.
+    :rtype: CastCrewWritePlan
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    form = soup.select_one(f"form#edit_contribution_{contribution_id}") or soup.select_one("form.edit_contribution")
+    if form is None:
+        raise ValueError(f"No edit_contribution form for contribution_id={contribution_id}.")
+    action = (form.get("action") or "").strip() or f"/kozremukodesek/{contribution_id}/update_episodes"
+    fields = _form_field_defaults(form)
+    if "contribution[episodes_pattern]" not in fields:
+        raise ValueError("Episodes form has no contribution[episodes_pattern] field.")
+    return CastCrewWritePlan(
+        kind="set_cast_episodes",
+        method="patch",
+        path=action,
+        fields=fields,
+        form_get_path=f"/kozremukodesek/{contribution_id}/edit_episodes",
+        contribution_id=contribution_id,
+        notes=("Dry-run only. Apply refuses until a sanitized Mentés sample exists.",),
+    )
+
+
+def parse_main_cast_form_html(html: str, *, slug: str) -> list[dict[str, str | int]]:
+    """Parse GET ``/filmek/<slug>/fobb-szereplok-megadasa`` star links.
+
+    Verified on the main-cast page: each row is ``div.contribution.contribution_<id>`` with ``a.set_main`` ``data-method=patch`` and
+    ``href=/kozremukodesek/<id>/set_main``. There is no Mentés form on that page.
+
+    :param str html: Main-cast page HTML.
+    :param str slug: Film slug (unused except for caller context).
+    :rtype: list[dict[str, str | int]]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    rows: list[dict[str, str | int]] = []
+    seen: set[int] = set()
+    for anchor in soup.select("a.set_main[href]"):
+        href = (anchor.get("href") or "").strip()
+        match = re.match(r"^/kozremukodesek/(\d+)/set_main$", href)
+        if match is None:
+            continue
+        contribution_id = int(match.group(1))
+        if contribution_id in seen:
+            continue
+        seen.add(contribution_id)
+        block = anchor.find_parent(class_="contribution") or anchor.parent
+        text = block.get_text(" ", strip=True) if block is not None else ""
+        rows.append({
+            "contribution_id": contribution_id,
+            "path": href,
+            "method": (anchor.get("data-method") or "patch").lower(),
+            "text": text,
+            "slug": slug,
+        })
+    return rows
+
+
+def mass_actors_field_names(html: str) -> tuple[str, ...]:
+    """Return input names inside ``#fields`` on GET ``/filmek/<slug>/mass_actors_form``.
+
+    Verified empty on the nyáridő sample: ``#fields`` has no inputs until the page ``+`` script runs. An empty tuple means the mass POST
+    row field names are unknown.
+
+    :param str html: Mass actors form HTML.
+    :rtype: tuple[str, ...]
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    fields = soup.select_one("#fields")
+    if fields is None:
+        return ()
+    names = []
+    for element in fields.find_all(["input", "select", "textarea"]):
+        name = (element.get("name") or "").strip()
+        if name:
+            names.append(name)
+    return tuple(names)
+
+
+def _form_field_defaults(form) -> dict[str, str]:
+    """Return named form controls and their current values, skipping the submit button name only when unnamed.
+
+    :param form: BeautifulSoup form element.
+    :rtype: dict[str, str]
+    """
+    fields: dict[str, str] = {}
+    for element in form.find_all(["input", "select", "textarea"]):
+        name = (element.get("name") or "").strip()
+        if not name or element.get("type") == "submit":
+            if name == "commit" and element.get("type") == "submit":
+                fields[name] = (element.get("value") or "").strip()
+            continue
+        if element.name == "textarea":
+            fields[name] = element.get_text()
+            continue
+        if element.name == "select":
+            selected = element.find("option", selected=True)
+            fields[name] = (selected.get("value") if selected is not None else "") or ""
+            continue
+        fields[name] = element.get("value") or ""
+    submit = form.find("input", attrs={"name": "commit", "type": "submit"})
+    if submit is not None:
+        fields["commit"] = (submit.get("value") or "").strip()
+    return fields

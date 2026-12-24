@@ -20,6 +20,7 @@ from snitt_client.episode_titles import air_date_to_form_fields, form_fields_to_
 from snitt_client.models import (
     ArtistSearchHit,
     ArtistSnapshot,
+    CastCrewWritePlan,
     CastEntry,
     ContributionSnapshot,
     CrewEntry,
@@ -54,11 +55,15 @@ from snitt_client.parse import (
     default_link_title,
     description_list_contains_text,
     extract_leirasok_ids,
+    mass_actors_field_names,
     parse_artist_html,
     parse_authors_api_payload,
     parse_cast_html,
+    parse_contribution_form_html,
     parse_contribution_html,
     parse_crew_html,
+    parse_edit_episodes_form_html,
+    parse_edit_voices_form_html,
     parse_episode_edit_form,
     parse_epizodok_list_html,
     parse_kereses_artists_html,
@@ -66,6 +71,7 @@ from snitt_client.parse import (
     parse_link_confirm_form,
     parse_link_edit_form,
     parse_linkek_list_html,
+    parse_main_cast_form_html,
     parse_sheet_html,
     parse_streaming_edit_html,
     parse_watching_form_html,
@@ -80,6 +86,29 @@ AUTHORS_API = "/api/authors_with_names_and_birthdays_deathdays.json"
 JS_ACCEPT = "text/javascript, application/javascript, application/ecmascript, application/x-ecmascript, */*; q=0.01"
 JSON_ACCEPT = "application/json, text/javascript, */*; q=0.01"
 DEFAULT_USERNAME = "balage"
+CREW_HOZZAADAS_OK = "modalbox.reloadParent()"
+CREW_POST_FIELDS = ("utf8", "contribution[is_crew]", "contribution[name]", "contribution[job]", "commit")
+CREW_DELETE_CONFIRM = "Biztosan törlöd?"
+CAST_APPLY_REFUSED = (
+    "Add cast apply is refused: GET /filmek/<slug>/kozremukodesek/uj and POST /filmek/<slug>/kozremukodesek are verified, "
+    "but no sanitized Hozzáadás response sample exists."
+)
+VOICES_APPLY_REFUSED = (
+    "Set cast voices apply is refused: GET /kozremukodesek/<id>/edit_voices and PATCH /kozremukodesek/<id>/update_voices "
+    "are verified, but no sanitized Mentés sample exists and contribution[voice_author_tokens] encoding is unknown."
+)
+MAIN_CAST_APPLY_REFUSED = (
+    "Set main cast apply is refused: GET /filmek/<slug>/fobb-szereplok-megadasa and PATCH /kozremukodesek/<id>/set_main "
+    "are verified, but no sanitized set_main request/response sample exists."
+)
+EPISODES_APPLY_REFUSED = (
+    "Set cast episodes apply is refused: GET /kozremukodesek/<id>/edit_episodes and "
+    "PATCH /kozremukodesek/<id>/update_episodes are verified, but no sanitized Mentés sample exists."
+)
+MASS_CAST_APPLY_REFUSED = (
+    "Mass cast apply is refused: GET /filmek/<slug>/mass_actors_form shows empty #fields, so the row POST field names "
+    "are unknown until a filled-row HTML or Mentés body sample exists."
+)
 
 
 class SnittClientError(RuntimeError):
@@ -1077,6 +1106,358 @@ class SnittClient:
             "search_hits": parse_kereses_artists_html(search_response.text),
             "api_matches": parse_authors_api_payload(api_response.json()),
         }
+
+    def _xhr_get(self, path: str, *, params: dict[str, str] | None = None) -> httpx.Response:
+        """GET a modal form with the verified XHR headers.
+
+        :param str path: Request path.
+        :param dict[str, str] | None params: Optional query params.
+        :rtype: httpx.Response
+        """
+        response = self._client.get(
+            path,
+            params=params,
+            headers={"Accept": JS_ACCEPT, "X-Requested-With": "XMLHttpRequest"},
+        )
+        response.raise_for_status()
+        landed = urlparse(str(response.url)).path
+        if landed.rstrip("/") == "/belepes" or landed.startswith("/belepes"):
+            raise SnittClientError(f"GET {path} redirected to login; final URL is {response.url}.")
+        return response
+
+    def plan_add_crew(self, slug: str, name: str, job: str) -> CastCrewWritePlan:
+        """GET the new-crew form and build a dry-run Hozzáadás plan. Does not POST.
+
+        :param str slug: Film slug.
+        :param str name: Artist name in Snitt order.
+        :param str job: Crew job; must match a ``contribution[job]`` option, case-insensitive.
+        :rtype: CastCrewWritePlan
+        """
+        stripped_name = name.strip()
+        stripped_job = job.strip()
+        if not stripped_name or not stripped_job:
+            raise SnittClientError("plan-add-crew requires non-empty name and job.")
+        response = self._xhr_get(f"/filmek/{slug}/kozremukodesek/uj", params={"contribution[is_crew]": "true"})
+        try:
+            parsed = parse_contribution_form_html(response.text, slug=slug, crew=True)
+        except ValueError as exc:
+            raise SnittClientError(str(exc)) from exc
+        job_value = next((choice for choice in parsed.job_choices if choice.casefold() == stripped_job.casefold()), None)
+        if job_value is None:
+            raise SnittClientError(f"Unknown crew job {stripped_job!r}. Form choices: {', '.join(parsed.job_choices)}.")
+        fields = dict(parsed.fields)
+        fields["contribution[name]"] = stripped_name
+        fields["contribution[job]"] = job_value
+        existing = self.list_crew(slug)
+        already = any(row.name.casefold() == stripped_name.casefold() and row.role.casefold() == job_value.casefold() for row in existing)
+        notes = list(parsed.notes)
+        if already:
+            notes.append("Matching crew name and job already on the sheet; do not add a duplicate blindly.")
+        return CastCrewWritePlan(
+            kind=parsed.kind, method=parsed.method, path=parsed.path, fields=fields, form_get_path=parsed.form_get_path,
+            apply_allowed=False, already_present=already, slug=slug, job_choices=parsed.job_choices, notes=tuple(notes),
+        )
+
+    def plan_delete_crew(self, slug: str, contribution_id: int) -> DeletePlan:
+        """GET the crew edit page and build a dry-run Törlés plan. Does not POST.
+
+        Verified sample: GET ``/kozremukodesek/<id>/szerkesztes`` shows ``a.button.alert.delete_inplace`` href ``/kozremukodesek/<id>``.
+        Confirm text is ``Biztosan törlöd?``. Captured request is POST ``/kozremukodesek/<id>`` body ``_method=delete``. CSRF comes from
+        the sheet page meta and is not stored.
+
+        :param str slug: Film slug whose crew list must contain the contribution.
+        :param int contribution_id: Crew contribution id from ``list_crew``.
+        :rtype: DeletePlan
+        """
+        if contribution_id <= 0:
+            raise SnittClientError("contribution_id must be a positive integer.")
+        crew = self.list_crew(slug)
+        match = next((row for row in crew if row.contribution_id == contribution_id), None)
+        if match is None:
+            raise SnittClientError(f"Contribution {contribution_id} is not on the crew list of {slug}.")
+        edit_path = f"/kozremukodesek/{contribution_id}/szerkesztes"
+        response = self._xhr_get(edit_path)
+        landed = urlparse(str(response.url)).path.rstrip("/")
+        if landed != edit_path:
+            raise SnittClientError(f"Crew edit GET {edit_path} landed on {response.url}.")
+        html = response.text
+        expected_href = f"/kozremukodesek/{contribution_id}"
+        sampled_control = f'class="button alert delete_inplace" href="{expected_href}"'
+        if sampled_control not in html or "Törlés" not in html:
+            raise SnittClientError(f"Crew edit page for {contribution_id} does not show the sampled Törlés control.")
+        return DeletePlan(
+            kind="delete_crew", resource_id=contribution_id, method="POST", path=expected_href,
+            fields={"_method": "delete"}, slug=slug, notes=(
+                f"Verified UI: GET {edit_path} → Törlés a.delete_inplace.", f"Browser confirm text: {CREW_DELETE_CONFIRM}",
+                "POST /kozremukodesek/<id> with _method=delete, XHR headers, and X-CSRF-Token from the page.",
+                "Delete only that contribution id, then re-fetch the sheet crew list.", f"Dry-run row: {match.role} {match.name}.",
+            ),
+        )
+
+    def apply_delete_crew(self, plan: DeletePlan, allow_save: bool = False) -> SaveResult:
+        """POST the sampled crew Törlés only when allow_save is True, then re-fetch the crew list.
+
+        Verified sample: POST ``/kozremukodesek/<id>`` with body ``_method=delete``. Headers are JavaScript Accept and ``X-Requested-With:
+        XMLHttpRequest``, sheet ``csrf-token`` meta as ``X-CSRF-Token``. Token is not stored on the result. Success body fades out
+        and removes ``.contribution_<id>``.
+
+        :param DeletePlan plan: Dry-run plan from ``plan_delete_crew``.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        if plan.kind != "delete_crew" or plan.method != "POST" or not plan.slug:
+            raise SnittClientError("apply-delete-crew requires a delete_crew POST plan.")
+        expected_path = f"/kozremukodesek/{plan.resource_id}"
+        if plan.path != expected_path or plan.fields != {"_method": "delete"}:
+            raise SnittClientError("Crew delete plan differs from the sampled Törlés request.")
+        crew_before = self.list_crew(plan.slug)
+        before_ids = {row.contribution_id for row in crew_before if row.contribution_id is not None}
+        if plan.resource_id not in before_ids:
+            raise SnittClientError(f"Contribution {plan.resource_id} is not on the crew list of {plan.slug}.")
+        snapshot = self.fetch_sheet(plan.slug)
+        if not snapshot.csrf_token:
+            raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        response = self._client.post(plan.path, data=plan.fields, headers=self._write_headers(snapshot.csrf_token))
+        body = response.text
+        crew_after = self.list_crew(plan.slug) if response.status_code == 200 else []
+        after_ids = {row.contribution_id for row in crew_after if row.contribution_id is not None}
+        still_present = plan.resource_id in after_ids
+        expected_body = (
+            f"$('.contribution_{plan.resource_id}').fadeOut(500, function(){{"
+            f"$('.contribution_{plan.resource_id}').remove()}});"
+        )
+        others_kept = after_ids == (before_ids - {plan.resource_id})
+        verified = response.status_code == 200 and body.strip() == expected_body and not still_present and others_kept
+        return SaveResult(
+            ok=verified, status_code=response.status_code, response_content_type=response.headers.get("content-type"),
+            response_body=body[:4000], verified=verified if response.status_code == 200 else None, verify_details={
+                "crew": [row.to_dict() for row in crew_after], "deleted_contribution_id": plan.resource_id,
+                "still_present": still_present, "other_crew_ids_kept": others_kept,
+            },
+        )
+
+    def apply_add_crew(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
+        """POST the sampled crew Hozzáadás only when allow_save is True, then re-fetch the crew list.
+
+        Verified sample: POST ``/filmek/<slug>/kozremukodesek`` with ``utf8``, ``contribution[is_crew]=1``, ``contribution[name]``,
+        ``contribution[job]``, and ``commit=Hozzáadás``. Headers are JavaScript Accept, ``X-Requested-With: XMLHttpRequest``, and the
+        sheet ``csrf-token`` meta as ``X-CSRF-Token``. The token is not stored on the result.
+
+        :param CastCrewWritePlan plan: Dry-run plan from ``plan_add_crew``.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        if plan.kind != "add_crew" or plan.method != "post" or not plan.slug:
+            raise SnittClientError("apply-add-crew requires an add_crew POST plan.")
+        if plan.already_present:
+            raise SnittClientError("Refusing save: matching crew name and job already on the sheet.")
+        expected_path = f"/filmek/{plan.slug}/kozremukodesek"
+        if plan.path != expected_path:
+            raise SnittClientError(f"Crew POST path {plan.path!r} differs from sampled path {expected_path!r}.")
+        if tuple(plan.fields) != CREW_POST_FIELDS:
+            raise SnittClientError(f"Crew POST fields {tuple(plan.fields)!r} differ from the sampled field names.")
+        if (
+            plan.fields.get("utf8") != "✓"
+            or plan.fields.get("contribution[is_crew]") != "1"
+            or plan.fields.get("commit") != "Hozzáadás"
+            or not plan.fields.get("contribution[name]")
+            or not plan.fields.get("contribution[job]")
+        ):
+            raise SnittClientError("Crew POST field values differ from the sampled Hozzáadás form.")
+        snapshot = self.fetch_sheet(plan.slug)
+        if not snapshot.csrf_token:
+            raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        response = self._client.post(plan.path, data=plan.fields, headers=self._write_headers(snapshot.csrf_token))
+        body = response.text
+        crew_after = self.list_crew(plan.slug) if response.status_code == 200 else []
+        name = plan.fields["contribution[name]"]
+        job = plan.fields["contribution[job]"]
+        matched = [row for row in crew_after if row.name.casefold() == name.casefold() and row.role.casefold() == job.casefold()]
+        verified = response.status_code == 200 and body.strip() == CREW_HOZZAADAS_OK and bool(matched)
+        return SaveResult(
+            ok=verified,
+            status_code=response.status_code,
+            response_content_type=response.headers.get("content-type"),
+            response_body=body[:4000],
+            verified=verified if response.status_code == 200 else None,
+            verify_details={
+                "crew": [row.to_dict() for row in crew_after],
+                "matched": [row.to_dict() for row in matched],
+            },
+        )
+
+    def plan_add_cast(self, slug: str, name: str, role: str) -> CastCrewWritePlan:
+        """GET the single new-cast form and build a dry-run Hozzáadás plan. Does not POST.
+
+        :param str slug: Film slug.
+        :param str name: Actor name in Snitt order.
+        :param str role: Role text, including ``(hang)`` when the help requires it.
+        :rtype: CastCrewWritePlan
+        """
+        stripped_name = name.strip()
+        stripped_role = role.strip()
+        if not stripped_name or not stripped_role:
+            raise SnittClientError("plan-add-cast requires non-empty name and role.")
+        response = self._xhr_get(f"/filmek/{slug}/kozremukodesek/uj")
+        try:
+            parsed = parse_contribution_form_html(response.text, slug=slug, crew=False)
+        except ValueError as exc:
+            raise SnittClientError(str(exc)) from exc
+        fields = dict(parsed.fields)
+        fields["contribution[name]"] = stripped_name
+        fields["contribution[role]"] = stripped_role
+        existing = self.list_cast(slug)
+        already = any(
+            row.actor_name.casefold() == stripped_name.casefold() and row.role.casefold() == stripped_role.casefold() for row in existing
+        )
+        notes = list(parsed.notes)
+        if already:
+            notes.append("Matching cast name and role already on the sheet; do not add a duplicate blindly.")
+        return CastCrewWritePlan(
+            kind=parsed.kind, method=parsed.method, path=parsed.path, fields=fields, form_get_path=parsed.form_get_path,
+            apply_allowed=False, already_present=already, slug=slug, notes=tuple(notes),
+        )
+
+    def apply_add_cast(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
+        """Refuse single-form cast Hozzáadás until a sanitized sample exists.
+
+        :param CastCrewWritePlan plan: Dry-run plan.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        raise SnittClientError(CAST_APPLY_REFUSED)
+
+    def plan_set_cast_voices(self, contribution_id: int, voices: list[str]) -> CastCrewWritePlan:
+        """GET the voices form and resolve artist ids. Leaves the token field empty because encoding is unknown.
+
+        :param int contribution_id: Contribution id.
+        :param list[str] voices: Hungarian voice names to look up.
+        :rtype: CastCrewWritePlan
+        """
+        names = [item.strip() for item in voices if item.strip()]
+        if not names:
+            raise SnittClientError("plan-set-cast-voices requires at least one non-empty voice name.")
+        response = self._xhr_get(f"/kozremukodesek/{contribution_id}/edit_voices")
+        try:
+            parsed = parse_edit_voices_form_html(response.text, contribution_id=contribution_id)
+        except ValueError as exc:
+            raise SnittClientError(str(exc)) from exc
+        notes = list(parsed.notes)
+        for voice in names:
+            found = self.search_artists(voice)
+            matches = found["api_matches"]
+            if len(matches) != 1:
+                notes.append(f"Voice {voice!r} matched {len(matches)} authors API rows; plan stops short of a token value.")
+            else:
+                notes.append(f"Voice {voice!r} authors API id {matches[0].artist_id}; token encoding still unknown.")
+        return CastCrewWritePlan(
+            kind=parsed.kind, method=parsed.method, path=parsed.path, fields=dict(parsed.fields),
+            form_get_path=parsed.form_get_path, apply_allowed=False, contribution_id=contribution_id, notes=tuple(notes),
+        )
+
+    def apply_set_cast_voices(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
+        """Refuse voices Mentés until a sanitized sample exists.
+
+        :param CastCrewWritePlan plan: Dry-run plan.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        raise SnittClientError(VOICES_APPLY_REFUSED)
+
+    def plan_set_main_cast(self, slug: str, contribution_id: int) -> CastCrewWritePlan:
+        """GET the main-cast page and plan the observed ``set_main`` PATCH. Does not PATCH.
+
+        :param str slug: Film slug.
+        :param int contribution_id: Contribution id that must appear on the page.
+        :rtype: CastCrewWritePlan
+        """
+        response = self._client.get(f"/filmek/{slug}/fobb-szereplok-megadasa")
+        response.raise_for_status()
+        self.require_sheet_resource(slug, response)
+        rows = parse_main_cast_form_html(response.text, slug=slug)
+        match = next((row for row in rows if row["contribution_id"] == contribution_id), None)
+        if match is None:
+            raise SnittClientError(f"Contribution {contribution_id} has no set_main link on /filmek/{slug}/fobb-szereplok-megadasa.")
+        return CastCrewWritePlan(
+            kind="set_main_cast",
+            method=str(match["method"]),
+            path=str(match["path"]),
+            fields={},
+            form_get_path=f"/filmek/{slug}/fobb-szereplok-megadasa",
+            apply_allowed=False,
+            slug=slug,
+            contribution_id=contribution_id,
+            notes=("Dry-run only. Apply refuses until a sanitized set_main sample exists.", str(match["text"])),
+        )
+
+    def apply_set_main_cast(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
+        """Refuse set_main until a sanitized sample exists.
+
+        :param CastCrewWritePlan plan: Dry-run plan.
+        :param bool allow_save: Explicit write gate; False refuses the PATCH.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        raise SnittClientError(MAIN_CAST_APPLY_REFUSED)
+
+    def plan_set_cast_episodes(self, contribution_id: int, pattern: str) -> CastCrewWritePlan:
+        """GET the episodes form and build a dry-run Mentés plan. Does not POST.
+
+        :param int contribution_id: Contribution id.
+        :param str pattern: ``contribution[episodes_pattern]`` text.
+        :rtype: CastCrewWritePlan
+        """
+        stripped = pattern.strip()
+        if not stripped:
+            raise SnittClientError("plan-set-cast-episodes requires a non-empty pattern.")
+        response = self._xhr_get(f"/kozremukodesek/{contribution_id}/edit_episodes")
+        try:
+            parsed = parse_edit_episodes_form_html(response.text, contribution_id=contribution_id)
+        except ValueError as exc:
+            raise SnittClientError(str(exc)) from exc
+        fields = dict(parsed.fields)
+        fields["contribution[episodes_pattern]"] = stripped
+        return CastCrewWritePlan(
+            kind=parsed.kind, method=parsed.method, path=parsed.path, fields=fields, form_get_path=parsed.form_get_path,
+            apply_allowed=False, contribution_id=contribution_id, notes=parsed.notes,
+        )
+
+    def apply_set_cast_episodes(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
+        """Refuse episodes Mentés until a sanitized sample exists.
+
+        :param CastCrewWritePlan plan: Dry-run plan.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        raise SnittClientError(EPISODES_APPLY_REFUSED)
+
+    def apply_add_cast_mass(self, slug: str, allow_save: bool = False) -> SaveResult:
+        """Refuse mass cast Mentés while ``#fields`` row names are unknown.
+
+        :param str slug: Film slug.
+        :param bool allow_save: Explicit write gate; False refuses the POST.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing write without allow_save=true")
+        response = self._client.get(f"/filmek/{slug}/mass_actors_form")
+        response.raise_for_status()
+        self.require_sheet_resource(slug, response)
+        names = mass_actors_field_names(response.text)
+        if not names:
+            raise SnittClientError(MASS_CAST_APPLY_REFUSED)
+        raise SnittClientError(MASS_CAST_APPLY_REFUSED)
 
     def fetch_episode(self, episode_id: int) -> EpisodeFormSnapshot:
         """GET ``/epizodok/<id>/szerkesztes`` (XHR modal) and parse editable fields.

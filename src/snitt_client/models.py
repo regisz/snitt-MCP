@@ -175,6 +175,42 @@ class ContributionSnapshot:
 
 
 @dataclass(frozen=True)
+class CastCrewWritePlan:
+    """Dry-run plan for a verified crew/cast write form. Crew apply needs allow_save and the Hozzáadás sample."""
+
+    kind: str
+    method: str
+    path: str
+    fields: dict[str, str]
+    form_get_path: str
+    apply_allowed: bool = False
+    already_present: bool = False
+    slug: str | None = None
+    contribution_id: int | None = None
+    job_choices: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "method": self.method,
+            "path": self.path,
+            "fields": dict(self.fields),
+            "form_get_path": self.form_get_path,
+            "apply_allowed": self.apply_allowed,
+            "already_present": self.already_present,
+            "slug": self.slug,
+            "contribution_id": self.contribution_id,
+            "job_choices": list(self.job_choices),
+            "notes": list(self.notes),
+        }
+
+
+@dataclass(frozen=True)
 class ArtistSearchHit:
     """One artist match from GET ``/kereses`` or the authors autocomplete JSON."""
 
@@ -615,13 +651,14 @@ class DeletePlan:
     path: str
     fields: dict[str, str]
     notes: tuple[str, ...] = ()
+    slug: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
 
         :rtype: dict[str, Any]
         """
-        return {
+        payload = {
             "kind": self.kind,
             "resource_id": self.resource_id,
             "method": self.method,
@@ -629,6 +666,9 @@ class DeletePlan:
             "fields": dict(self.fields),
             "notes": list(self.notes),
         }
+        if self.slug:
+            payload["slug"] = self.slug
+        return payload
 
 
 @dataclass(frozen=True)

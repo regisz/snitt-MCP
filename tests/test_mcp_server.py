@@ -65,6 +65,8 @@ def _cast_crew_fixture_factory() -> SnittClient:
             return httpx.Response(200, text=sheet)
         if path == "/kozremukodesek/1063350":
             return httpx.Response(200, text=contribution)
+        if path == "/kozremukodesek/1063340/szerkesztes":
+            return httpx.Response(200, text=(FIXTURES / "form_edit_crew_1063340_fragment.html").read_text(encoding="utf-8"))
         if path == "/muveszek/hanae-natsuki":
             return httpx.Response(200, text=artist)
         if path == "/kereses":
@@ -80,6 +82,40 @@ def _call(mcp, name: str, arguments: dict) -> dict:
     result = asyncio.run(mcp._tool_manager.call_tool(name, arguments))
     assert isinstance(result, dict)
     return result
+
+
+def test_crew_job_rule_is_in_initialize_and_tool_descriptions() -> None:
+    """Another chat must see the crew job rule without this Project conversation."""
+    from snitt_client.mcp_server import SHEET_RULE_CREW
+
+    mcp = create_mcp(client_factory=_fixture_factory)
+    assert SHEET_RULE_CREW in (mcp.instructions or "")
+    tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
+    for name in ("snitt_plan_add_crew", "snitt_apply_add_crew"):
+        description = tools[name].description or ""
+        assert "Crew job must be one of these form values" in description
+        assert "Editing → vágó" in description
+        assert "Skip a MAL role that maps to more than one job or to none" in description
+        assert "Snitt stored name order wins" in description
+        assert "family name first without a comma" in description
+
+
+def test_crew_delete_rule_is_in_initialize_and_tool_descriptions() -> None:
+    """Another chat must see the crew delete rule without this Project conversation."""
+    from snitt_client.mcp_server import SHEET_RULE_CREW_DELETE
+
+    mcp = create_mcp(client_factory=_fixture_factory)
+    assert SHEET_RULE_CREW_DELETE in (mcp.instructions or "")
+    tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
+    for name in ("snitt_plan_delete_crew", "snitt_apply_delete_crew"):
+        description = tools[name].description or ""
+        assert "POST /kozremukodesek/<id>" in description
+        assert "_method=delete" in description
+        assert "Biztosan törlöd?" in description
+        assert "Refuse without allow_save" in description
+        assert "delete only that contribution id" in description
+        assert "re-fetch the sheet crew list" in description
+        assert "Do not store or log cookies or the token" in description
 
 
 def test_registered_tool_names_match_contract() -> None:
@@ -136,6 +172,13 @@ def test_apply_tools_refuse_without_allow_save() -> None:
         ("snitt_apply_poster", {"slug": "tonikaku-kawaii-joshikou-hen-2023"}),
         ("snitt_apply_full_create", {"kind": "anime", "mal_id": 55651}),
         ("snitt_apply_repair", {"slug": "tonikaku-kawaii-joshikou-hen-2023", "mal_id": 55651}),
+        ("snitt_apply_add_crew", {"slug": "nyarido-szamitas", "name": "Example", "job": "rendező"}),
+        ("snitt_apply_delete_crew", {"slug": "nyarido-szamitas", "contribution_id": 1063340}),
+        ("snitt_apply_add_cast", {"slug": "nyarido-szamitas", "name": "Example", "role": "szerep"}),
+        ("snitt_apply_add_cast_mass", {"slug": "nyarido-szamitas"}),
+        ("snitt_apply_set_cast_voices", {"contribution_id": 1063350, "voices": ["Example"]}),
+        ("snitt_apply_set_main_cast", {"slug": "nyarido-szamitas", "contribution_id": 1063350}),
+        ("snitt_apply_set_cast_episodes", {"contribution_id": 1063350, "pattern": "s01"}),
     ):
         result = _call(mcp, tool_name, args)
         assert result["ok"] is False
@@ -227,3 +270,8 @@ def test_list_crew_cast_and_artist_reads_via_mcp() -> None:
     empty = _call(mcp, "snitt_search_artists", {"q": "  "})
     assert empty["ok"] is False
     assert "non-empty q" in empty["error"]
+    plan_delete = _call(mcp, "snitt_plan_delete_crew", {"slug": "nyarido-szamitas", "contribution_id": 1063340})
+    assert plan_delete["ok"] is True
+    assert plan_delete["dry_run"] is True
+    assert plan_delete["plan"]["path"] == "/kozremukodesek/1063340"
+    assert plan_delete["plan"]["fields"] == {"_method": "delete"}
