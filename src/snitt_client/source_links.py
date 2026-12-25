@@ -15,14 +15,18 @@ LINK_RULE: tuple[str, ...] = (
     "AniDB",
     "AniList",
     "Crunchyroll",
-    "other streaming",
     "Wikipedia",
     "official site",
     "IMDb",
 )
 LINK_RULE_NOTE = (
     "Add a link only when the source page gives the URL: MAL, AniDB, AniList, Crunchyroll if available, "
-    "other streaming if present, Wikipedia, official site, IMDb. Do not invent URLs."
+    "Wikipedia, official site, IMDb. Do not invent URLs."
+)
+OTHER_STREAMING = "other streaming"
+OTHER_STREAMING_RULE = (
+    "Other services in the MAL Streaming Platforms box are not added, because MAL does not say whether the title is available in "
+    "Hungary. The plan lists them in skipped_streaming_links. Add one with snitt_apply_link only when the user asks for it."
 )
 EPISODE_APPLY_REFUSED = (
     "Episode create apply is refused: GET /filmek/<slug>/epizodok/uj and POST /filmek/<slug>/epizodok are verified, "
@@ -58,7 +62,9 @@ def refuse_episode_create() -> None:
 
 
 def collect_mal_links(html: str, mal: MalAnimeRecord) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    """Collect rule links that the MAL anime page actually contains.
+    """Collect rule links that the MAL anime page actually contains, plus its other streaming services.
+
+    The caller decides about the ``OTHER_STREAMING`` rows; repair does not add them.
 
     :param str html: MAL anime page HTML.
     :param MalAnimeRecord mal: Parsed MAL record for the same page.
@@ -103,7 +109,7 @@ def collect_mal_links(html: str, mal: MalAnimeRecord) -> tuple[list[dict[str, An
         url = _streaming_url(href)
         if not url:
             continue
-        kind = "Crunchyroll" if "crunchyroll" in caption.casefold() or "crunchyroll.com" in url else "other streaming"
+        kind = "Crunchyroll" if "crunchyroll" in caption.casefold() or "crunchyroll.com" in url else OTHER_STREAMING
         add(kind, url, "Crunchyroll" if kind == "Crunchyroll" else caption, f"MAL {mal.mal_id} Streaming Platforms")
     empty = _empty_kinds(found)
     return found, empty

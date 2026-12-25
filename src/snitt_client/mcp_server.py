@@ -13,6 +13,7 @@ from mcp.types import ToolAnnotations
 from snitt_client.client import SnittClient, SnittClientError
 from snitt_client.create_sources import SourceReadError
 from snitt_client.session import SessionConfigError
+from snitt_client.source_links import OTHER_STREAMING_RULE
 
 ClientFactory = Callable[[], SnittClient]
 _TOOL_ERRORS = (SessionConfigError, SnittClientError, SourceReadError, OSError, httpx.HTTPError)
@@ -133,8 +134,8 @@ REPAIR_OPTIONS = (
 )
 SHEET_RULE_FULL_CREATE = "Full-create is create, then the same repair."
 SHEET_RULE_LINKS = (
-    "Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, other streaming, "
-    "Wikipedia, official site, IMDb."
+    "Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, Wikipedia, "
+    "official site, IMDb. " + OTHER_STREAMING_RULE
 )
 SHEET_RULE_SOROZAT = "A series gets the sorozat genre."
 SHEET_RULE_SUGO = (
@@ -1619,7 +1620,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_plan_repair",
         description=(
             "Dry-run repair of an existing sheet. Does not create a sheet. Links only when the source gives the URL: "
-            "MAL, AniDB, AniList, Crunchyroll if available, other streaming if present, Wikipedia, official site, IMDb. "
+            "MAL, AniDB, AniList, Crunchyroll if available, Wikipedia, official site, IMDb. "
             "Lists missing links. Episode create is planned only; apply refuses it. No POST. "
             + REPAIR_OPTIONS
             + REPAIR_SHEET_RULES

@@ -24,6 +24,8 @@ from snitt_client.source_links import (
     GYARTO_RULE,
     LINK_RULE,
     LINK_RULE_NOTE,
+    OTHER_STREAMING,
+    OTHER_STREAMING_RULE,
     collect_mal_links,
     is_series,
     mal_id_from_links,
@@ -239,6 +241,7 @@ def _repair_plan_from_sheet(
     resolved_mal = mal_id or mal_id_from_links(existing_urls)
     notes = [
         LINK_RULE_NOTE,
+        OTHER_STREAMING_RULE,
         "Repair expects an existing sheet and does not create one.",
         EPISODE_APPLY_REFUSED,
         "Plan only. Apply requires allow_save.",
@@ -287,6 +290,8 @@ def _repair_plan_from_sheet(
                     row["already_present"] = item["episode_number"] in existing_numbers
                     row["action"] = "update" if row["already_present"] else "create"
                     episodes.append(row)
+    skipped_streaming = [link for link in links if link["kind"] == OTHER_STREAMING]
+    links = [link for link in links if link["kind"] != OTHER_STREAMING]
     if caller_imdb is not None:
         links = [link for link in links if link["kind"] != "IMDb"]
         links.append(
@@ -363,6 +368,7 @@ def _repair_plan_from_sheet(
         "mal": mal_summary,
         "links": links,
         "missing_links": missing_links,
+        "skipped_streaming_links": skipped_streaming,
         "empty_links": empty_links,
         "existing_link_urls": existing_urls,
         "poster": poster,

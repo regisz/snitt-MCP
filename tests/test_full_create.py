@@ -199,6 +199,20 @@ def test_repair_plan_follows_stale_slug_when_redirect_is_the_same_book() -> None
         assert "https://anidb.net/perl-bin/animedb.pl?show=anime&aid=18062" in missing
 
 
+def test_repair_skips_streaming_links_other_than_crunchyroll() -> None:
+    client = SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(_redirect_handler(f"/filmek/{CURRENT_SLUG}")),
+        source_transport=httpx.MockTransport(_source_handler),
+    )
+    with client:
+        plan = client.plan_repair(slug=SLUG, mal_id=55651)
+    watcha = "https://watcha.com/contents/tPrzXLO"
+    assert "Crunchyroll" in {item["kind"] for item in plan["links"]}
+    assert [item["url"] for item in plan["skipped_streaming_links"]] == [watcha]
+    assert watcha not in [item["url"] for item in (*plan["links"], *plan["missing_links"])]
+    assert "other streaming" not in {*plan["link_rule"], *plan["empty_links"]}
+
 def test_repair_plan_refuses_stale_slug_that_lands_on_homepage() -> None:
     client = SnittClient(
         cookie_header="browser=test",

@@ -1,0 +1,36 @@
+# snitt-mcp: szabályok az MI-ügynököknek
+
+Közös fájl a Groknak, a Cursornak és a Claude Code-nak. A `CLAUDE.md` csak ezt importálja, ezért itt szerkeszd. Balázzsal magyarul beszélj.
+
+## Előbb ezt olvasd el
+
+- **Snitt-adatlap** ellenőrzése, kitöltése vagy javítása (linkek, címkék, műfajok, figyelmeztető címkék, szereplők, stáb, leírás, IMDb):
+  `.claude/skills/snitt-adatlap/SKILL.md`. Akkor is olvasd el, ha skillként nem töltődött be. Balázs döntései ott vannak, ne ide másold őket.
+- **Anime befejezése, értékelése, véleménye:** `.cursor/rules/anime-finish-sync-checklist.mdc`
+- **Kedvenc jelölése:** `.cursor/rules/anime-favorite-sync.mdc`
+- **Mezők, Gyártó, MAL-munkakörök és az MCP eszközei:** `README.md`, „Sheet rules” és „Tool names”.
+
+Ha két leírás ellentmond egymásnak, szólj, és ne válassz csendben.
+
+## Írás külső oldalakra
+
+- A Snittre, a Google Sheetbe, a MAL-ra, az AniListre, az AniDB-re és a Crunchyrollra csak Balázs jóváhagyása után írj. Előbb mutasd meg a tervet
+  (`plan_*`), és csak azután add át az `allow_save=true` vagy `allow_write=true` értéket.
+- Írás után olvasd vissza az eredményt. Ha valami kimaradt vagy zárolt, mondd meg.
+- Sütit, jelszót és tokent ne írj ki, ne naplózz, és ne tegyél a repóba vagy az `mcp.json`-ba.
+
+## Fejlesztés
+
+- Telepítés: `uv sync`. Ez az MCP-csomagokat is telepíti. A `uv sync --no-dev` kihagyja őket, és attól az MCP-szerverek nem indulnak el.
+- Tesztek: `.venv/bin/python -m pytest -q`. A teszt nem érhet el éles oldalt és valódi jelszótárcát.
+- Új Snitt-írást csak a valódi űrlap alapján építs be: legyen terv, `allow_save` kapu és mentés utáni visszaolvasás.
+- Ha MCP-eszköz, eszközleírás vagy az MCP kezdő leírása változik, emeld a `SNITT_MCP_CATALOG_REV` értékét a `README.md`-ben és a
+  `docs/cursor-mcp.json.example` fájlban, és szólj Balázsnak, hogy a saját `mcp.json`-jában is emelje.
+- Adatlapszabály változásakor a skillt, a `README.md`-t és az `mcp_server.py` szabályait együtt módosítsd.
+- A címkék egyetlen forrása a `src/snitt_client/data/snitt-tag-catalog.json`.
+- A futó MCP-szerver csak újraindítás után használja az új kódot.
+
+## Git
+
+- Commitolni és pusholni csak Balázs kérésére szabad.
+- A commit szövege angol, az első sor `[IMP] snitt-client: …` vagy `[FIX] snitt-anidb: …` alakú.

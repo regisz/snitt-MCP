@@ -18,8 +18,8 @@ részében vannak. Itt a munkamenet, a címkézés és Balázs döntései állna
 1. **Olvasás:** `snitt_plan_repair`, `snitt_fetch_sheet`, `snitt_list_cast`, `snitt_list_crew`, `snitt_list_descriptions`, valamint a MAL szereplői és
    stábja. Ami már fent van, azt ne vedd fel újra.
 2. **Terv:** mutasd meg Balázsnak, mi hiányzik, mit vennél fel és mit hagynál ki. Jelezd, ha új művész jönne létre.
-3. **Írás csak a jóváhagyása után**, `allow_save=true`-val. A `snitt_apply_repair`-nek mindig adj `only`-t, különben a külföldi streaminglinkeket is
-   felveszi.
+3. **Írás csak a jóváhagyása után**, `allow_save=true`-val. A `snitt_apply_repair`-nek mindig adj `only`-t, hogy csak a jóváhagyott lépések
+   fussanak le.
 4. **Ellenőrzés:** olvasd vissza, amit írtál. A kihagyott vagy zárolt mezőt mondd meg.
 
 ## Címkék és műfajok
@@ -63,8 +63,13 @@ részében vannak. Itt a munkamenet, a címkézés és Balázs döntései állna
 
 ## Linkek
 
-MAL, AniDB, AniList, Crunchyroll, Wikipédia, hivatalos oldal, IMDb. A külföldi streamingszolgáltatókat hagyd ki. A streamingjelölés csak a magyar
-platformon elérhető szolgáltatóé.
+MAL, AniDB, AniList, Crunchyroll, Wikipédia, hivatalos oldal, IMDb. Az IMDb-nél lásd a fenti részt.
+
+A MAL „Streaming Platforms” dobozából csak a Crunchyroll linkje kell. A többit (például Watcha, U-NEXT, Netflix, Prime Video, HBO Max) ne vedd
+fel linkként: a MAL nem mondja meg, hogy a mű Magyarországon elérhető-e, és a link sokszor csak a szolgáltató főoldala. A terv ezeket a
+`skipped_streaming_links` alatt sorolja fel. Egyet csak akkor vegyél fel, ha Balázs külön kéri.
+
+Ha a mű egy szolgáltatónál Magyarországon is nézhető, azt nem linkkel, hanem a Snitt streamingjelölésével add meg (`snitt_plan_add_streaming`).
 
 ## Amit csak a Snitt adminjai tudnak
 
