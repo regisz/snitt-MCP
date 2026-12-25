@@ -40,19 +40,19 @@ def build_parser() -> argparse.ArgumentParser:
     fetch_parser = sub.add_parser("fetch", help="GET and parse a film sheet")
     fetch_parser.add_argument("--slug", required=True)
 
-    resolve_tag = sub.add_parser("resolve-tag", help="Resolve open tag via open_tags API")
+    resolve_tag = sub.add_parser("resolve-tag", help="Resolve a tag from the saved catalog, including warning tags")
     resolve_tag.add_argument("--name", required=True)
 
     resolve_genre = sub.add_parser("resolve-genre", help="Resolve műfaj via genres API")
     resolve_genre.add_argument("--name", required=True)
 
-    list_tags = sub.add_parser("list-tags", help="List open-tag autocomplete matches (requires non-empty --q)")
-    list_tags.add_argument("--q", required=True, help="Autocomplete query (API q; empty/whitespace refused)")
+    list_tags = sub.add_parser("list-tags", help="List saved-catalog tags matching --q, including warning tags")
+    list_tags.add_argument("--q", required=True, help="Name fragment (empty/whitespace refused)")
 
     list_genres = sub.add_parser("list-genres", help="List műfaj autocomplete matches (requires non-empty --q)")
     list_genres.add_argument("--q", required=True, help="Autocomplete query (API q; empty/whitespace refused)")
 
-    plan_tag = sub.add_parser("plan-tag", help="Dry-run plan for open tag add")
+    plan_tag = sub.add_parser("plan-tag", help="Dry-run plan for open tag add from the saved catalog")
     plan_tag.add_argument("--slug", required=True)
     plan_tag.add_argument("--name", required=True)
 
@@ -65,10 +65,22 @@ def build_parser() -> argparse.ArgumentParser:
     plan_description.add_argument("--text")
     plan_description.add_argument("--text-file")
 
-    apply_tag = sub.add_parser("apply-tag", help="Save open tag (requires --allow-save)")
+    apply_tag = sub.add_parser("apply-tag", help="Save open tag from the saved catalog (requires --allow-save)")
     apply_tag.add_argument("--slug", required=True)
     apply_tag.add_argument("--name", required=True)
     apply_tag.add_argument("--allow-save", action="store_true")
+
+    list_warnings = sub.add_parser("list-warnings", help="List the warning tags of a sheet")
+    list_warnings.add_argument("--slug", required=True)
+
+    plan_warning = sub.add_parser("plan-warning", help="Dry-run plan for warning tag add from the saved catalog")
+    plan_warning.add_argument("--slug", required=True)
+    plan_warning.add_argument("--name", required=True)
+
+    apply_warning = sub.add_parser("apply-warning", help="Save warning tag (requires --allow-save)")
+    apply_warning.add_argument("--slug", required=True)
+    apply_warning.add_argument("--name", required=True)
+    apply_warning.add_argument("--allow-save", action="store_true")
 
     apply_genre = sub.add_parser("apply-genre", help="Save műfaj (requires --allow-save)")
     apply_genre.add_argument("--slug", required=True)
@@ -412,6 +424,8 @@ def _add_repair_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--genre", action="append", default=[])
     parser.add_argument("--tag", action="append", default=[])
     parser.add_argument("--streaming", action="append", default=[])
+    parser.add_argument("--imdb-id", help="IMDb id or title URL found on IMDb")
+    parser.add_argument("--only", action="append", help="Repair only this step, such as links or imdb_id; repeatable")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -429,13 +443,13 @@ def main(argv: list[str] | None = None) -> int:
                 sheet = client.fetch_sheet(args.slug)
                 return _print_json({"ok": True, "sheet": sheet.to_dict()})
             if args.command == "resolve-tag":
-                tag = client.resolve_open_tag(args.name, exact_name=args.name)
+                tag = client.resolve_tag(args.name)
                 return _print_json({"ok": True, "tag": tag.to_dict()})
             if args.command == "resolve-genre":
                 tag = client.resolve_genre(args.name, exact_name=args.name)
                 return _print_json({"ok": True, "genre": tag.to_dict()})
             if args.command == "list-tags":
-                tags = client.list_open_tags(args.q)
+                tags = client.list_tags(args.q)
                 return _print_json({"ok": True, "q": args.q.strip(), "count": len(tags), "tags": [tag.to_dict() for tag in tags]})
             if args.command == "list-genres":
                 genres = client.list_genres(args.q)
@@ -445,6 +459,18 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "plan-tag":
                 plan = client.plan_add_tag(args.slug, args.name)
                 return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "list-warnings":
+                warnings = client.list_warnings(client.fetch_sheet(args.slug).slug)
+                return _print_json({"ok": True, "count": len(warnings), "warnings": [tag.to_dict() for tag in warnings]})
+            if args.command == "plan-warning":
+                plan = client.plan_add_warning(args.slug, args.name)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-warning":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_add_warning(args.slug, args.name)
+                result = client.save_tagging(plan, allow_save=True)
+                return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
             if args.command == "plan-genre":
                 plan = client.plan_add_genre(args.slug, args.name)
                 return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
@@ -880,6 +906,8 @@ def main(argv: list[str] | None = None) -> int:
                     genres=args.genre,
                     tags=args.tag,
                     streaming=args.streaming,
+                    imdb_id=args.imdb_id,
+                    only=args.only,
                 )
                 return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan})
             if args.command == "apply-repair":
@@ -903,6 +931,8 @@ def main(argv: list[str] | None = None) -> int:
                     genres=args.genre,
                     tags=args.tag,
                     streaming=args.streaming,
+                    imdb_id=args.imdb_id,
+                    only=args.only,
                 )
                 try:
                     result = client.apply_repair(plan, allow_save=True)

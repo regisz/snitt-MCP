@@ -46,6 +46,9 @@ snitt-crunchyroll = "snitt_crunchyroll.cli:main"
 where = ["src"]
 include = ["snitt_client*", "snitt_google_sheets*", "snitt_anidb*", "snitt_crunchyroll*"]
 
+[tool.setuptools.package-data]
+snitt_client = ["data/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

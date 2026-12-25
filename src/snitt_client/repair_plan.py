@@ -45,6 +45,19 @@ LOCKED_FIELD_REASON = (
     "It can change only by hibabejelentés. Repair does not submit hibajavitas."
 )
 _BOOK_EDIT_FIELDS = ("book[imdb_id]", "book[end_year]", "book[publisher]", "book[duration]")
+_PLAN_STEP_KEYS = {
+    "links": "missing_links",
+    "genres": "missing_genres",
+    "tags": "missing_tags",
+    "streaming": "missing_streaming",
+}
+_BOOK_STEP_FIELDS = {
+    "imdb_id": "book[imdb_id]",
+    "end_year": "book[end_year]",
+    "publisher": "book[publisher]",
+    "duration": "book[duration]",
+}
+REPAIR_STEPS: tuple[str, ...] = (*_PLAN_STEP_KEYS, "poster", "description", *_BOOK_STEP_FIELDS)
 _LOCK_KEYS = {
     "book[imdb_id]": "imdb_id",
     "book[end_year]": "end_year",
@@ -65,6 +78,8 @@ def plan_repair(
     genres: list[str] | None = None,
     tags: list[str] | None = None,
     streaming: list[str] | None = None,
+    imdb_id: str | None = None,
+    only: list[str] | None = None,
     source_transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
     """Plan missing links and other existing-sheet repairs. No POST and no new sheet.
@@ -77,9 +92,13 @@ def plan_repair(
     :param list[str] | None genres: Caller genre names.
     :param list[str] | None tags: Caller open tag names.
     :param list[str] | None streaming: Caller Snitt streaming service names.
+    :param str | None imdb_id: IMDb id or title URL that the caller found on IMDb. Wins over the sheet links and MAL.
+    :param list[str] | None only: Steps from ``REPAIR_STEPS`` to keep. None keeps every step.
     :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
     :rtype: dict[str, Any]
     """
+    only_steps = _checked_steps(only)
+    caller_imdb = _checked_imdb_id(imdb_id)
     requested_slug = slug.strip().strip("/")
     if not requested_slug or requested_slug == "uj":
         raise SnittClientError("Repair needs an existing sheet slug.")
@@ -90,7 +109,7 @@ def plan_repair(
     poster_urls = existing_poster_urls(client, slug_key)
     descriptions = client.list_descriptions(slug_key)
     book_current = _read_book_edit_fields(client, slug_key, sheet.book_id)
-    return _repair_plan_from_sheet(
+    plan = _repair_plan_from_sheet(
         client,
         sheet=sheet,
         requested_slug=requested_slug,
@@ -107,7 +126,9 @@ def plan_repair(
         streaming=streaming,
         source_transport=source_transport,
         sheet_exists=True,
+        caller_imdb=caller_imdb,
     )
+    return _keep_only_steps(plan, only_steps)
 
 
 def plan_repair_for_new_sheet(
@@ -191,6 +212,7 @@ def _repair_plan_from_sheet(
     streaming: list[str] | None,
     source_transport: httpx.BaseTransport | None,
     sheet_exists: bool,
+    caller_imdb: str | None = None,
 ) -> dict[str, Any]:
     """Build the repair plan from sheet state. Used for a live sheet and for the sheet create would produce.
 
@@ -210,6 +232,7 @@ def _repair_plan_from_sheet(
     :param list[str] | None streaming: Caller streaming service names.
     :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
     :param bool sheet_exists: True when the plan read a live sheet.
+    :param str | None caller_imdb: Checked IMDb id from the caller.
     :rtype: dict[str, Any]
     """
     slug_key = sheet.slug
@@ -264,6 +287,17 @@ def _repair_plan_from_sheet(
                     row["already_present"] = item["episode_number"] in existing_numbers
                     row["action"] = "update" if row["already_present"] else "create"
                     episodes.append(row)
+    if caller_imdb is not None:
+        links = [link for link in links if link["kind"] != "IMDb"]
+        links.append(
+            {
+                "kind": "IMDb",
+                "url": f"https://www.imdb.com/title/{caller_imdb}/",
+                "title": "IMDb",
+                "source": "caller imdb_id",
+            }
+        )
+        empty_links.pop("IMDb", None)
     for link in links:
         present = urls_already_present(link["url"], existing_urls)
         row = dict(link)
@@ -312,6 +346,7 @@ def _repair_plan_from_sheet(
         anime=anime_sheet,
         source_transport=transport,
         locked_fields=locked_fields,
+        caller_imdb=caller_imdb,
     )
     return {
         "kind": "repair",
@@ -343,6 +378,68 @@ def _repair_plan_from_sheet(
         "book_fields": book_fields,
         "notes": notes,
     }
+
+
+def _checked_steps(only: list[str] | None) -> tuple[str, ...] | None:
+    """Return the caller's repair steps, or None when every step stays.
+
+    :param list[str] | None only: Caller step names.
+    :raises SnittClientError: When the list is empty or has an unknown step.
+    :rtype: tuple[str, ...] | None
+    """
+    if only is None:
+        return None
+    steps = tuple(item.strip() for item in only)
+    unknown = [step for step in steps if step not in REPAIR_STEPS]
+    if unknown or not steps:
+        raise SnittClientError(f"Unknown or empty only={list(only)!r}. Repair steps: {', '.join(REPAIR_STEPS)}.")
+    return steps
+
+
+def _checked_imdb_id(imdb_id: str | None) -> str | None:
+    """Return the caller's IMDb id in ``tt`` form, or None when the caller gave none.
+
+    :param str | None imdb_id: IMDb id or title URL.
+    :raises SnittClientError: When the value is not an IMDb title id or URL.
+    :rtype: str | None
+    """
+    if not (imdb_id or "").strip():
+        return None
+    try:
+        return normalize_imdb_id(imdb_id)
+    except SourceReadError as exc:
+        raise SnittClientError(str(exc)) from exc
+
+
+def _keep_only_steps(plan: dict[str, Any], steps: tuple[str, ...] | None) -> dict[str, Any]:
+    """Take the steps the caller did not ask for out of the plan and list them in ``left_out``.
+
+    :param dict[str, Any] plan: Full repair plan.
+    :param tuple[str, ...] | None steps: Checked steps. None keeps the whole plan.
+    :rtype: dict[str, Any]
+    """
+    if steps is None:
+        return plan
+    left_out: dict[str, Any] = {}
+    for step, key in _PLAN_STEP_KEYS.items():
+        if step not in steps and plan[key]:
+            left_out[step] = plan[key]
+            plan[key] = []
+    if "poster" not in steps and plan["poster"]["image_file"]:
+        left_out["poster"] = plan["poster"]["image_file"]
+        plan["poster"]["image_file"] = None
+    if "description" not in steps and plan["description"]["planned"]:
+        left_out["description"] = plan["description"]["caller"]
+        plan["description"]["planned"] = False
+    for step, name in _BOOK_STEP_FIELDS.items():
+        row = plan["book_fields"][name]
+        if step not in steps and row["planned"] is not None:
+            left_out[step] = row["planned"]
+            row["planned"] = None
+            row["reason"] = f"{name} was left out, because only does not name {step}."
+    plan["only"] = list(steps)
+    plan["left_out"] = left_out
+    return plan
 
 
 def apply_repair(client: SnittClient, plan: dict[str, Any], *, allow_save: bool) -> SaveResult:
@@ -416,15 +513,31 @@ def apply_repair(client: SnittClient, plan: dict[str, Any], *, allow_save: bool)
     refresh()
     details["warnings"] = [GYARTO_RULE, BOOK_EDIT_APPLY_NOTE]
     book_edit = details["book_edit"]
-    book_ok = bool(book_edit.get("ok"))
+    details["failed_steps"] = _failed_steps(details)
+    all_ok = not details["failed_steps"]
     return SaveResult(
-        ok=book_ok,
+        ok=all_ok,
         status_code=int(book_edit.get("status_code") or 200),
         response_content_type=book_edit.get("response_content_type"),
         response_body="",
-        verified=book_ok,
+        verified=all_ok,
         verify_details=details,
     )
+
+
+def _failed_steps(details: dict[str, Any]) -> list[str]:
+    """Return the repair steps whose save was not ok. Episode create is always refused, so it does not count.
+
+    :param dict[str, Any] details: Per-step save results from ``apply_repair``.
+    :rtype: list[str]
+    """
+    failed: list[str] = []
+    for step in ("links", "poster", "description", "genres", "tags", "streaming", "book_edit"):
+        saved = details.get(step) or []
+        rows = [saved] if isinstance(saved, dict) else saved
+        if any(row.get("ok") is False for row in rows):
+            failed.append(step)
+    return failed
 
 
 def _apply_book_edit_mentes(
@@ -542,6 +655,7 @@ def _book_fields_from_current(
     anime: bool = False,
     source_transport: httpx.BaseTransport | None = None,
     locked_fields: tuple[str, ...] = (),
+    caller_imdb: str | None = None,
 ) -> dict[str, Any]:
     """Plan edit-form IMDb id, end year, duration, and Gyártó from the current values and the chosen source.
 
@@ -553,10 +667,17 @@ def _book_fields_from_current(
     :param bool anime: True when the sheet is anime, so Gyártó comes from MAL studios.
     :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
     :param tuple[str, ...] locked_fields: Book fields filled on the sheet and absent from form.edit_book.
+    :param str | None caller_imdb: Checked IMDb id from the caller.
     :rtype: dict[str, Any]
     """
     locked = set(locked_fields)
-    imdb = _plan_imdb_field(current.get("book[imdb_id]") or "", existing_urls, mal, locked="book[imdb_id]" in locked)
+    imdb = _plan_imdb_field(
+        current.get("book[imdb_id]") or "",
+        existing_urls,
+        mal,
+        locked="book[imdb_id]" in locked,
+        caller_imdb=caller_imdb,
+    )
     end_year = _plan_end_year_field(current.get("book[end_year]") or "", mal, locked="book[end_year]" in locked)
     duration = _plan_duration_field(current.get("book[duration]") or "", series, locked="book[duration]" in locked)
     publisher = _plan_publisher_field(
@@ -737,14 +858,20 @@ def _sheet_book_values(html: str) -> dict[str, str]:
 
 
 def _plan_imdb_field(
-    current: str, existing_urls: list[str], mal: MalAnimeRecord | None, *, locked: bool = False,
+    current: str,
+    existing_urls: list[str],
+    mal: MalAnimeRecord | None,
+    *,
+    locked: bool = False,
+    caller_imdb: str | None = None,
 ) -> dict[str, Any]:
-    """Plan book[imdb_id] from the current field, a sheet IMDb link, or a MAL IMDb URL.
+    """Plan book[imdb_id] from the current field, the caller, a sheet IMDb link, or a MAL IMDb URL.
 
     :param str current: Current edit-form value.
     :param list[str] existing_urls: Sheet link URLs.
     :param MalAnimeRecord | None mal: Parsed MAL record.
     :param bool locked: True when the IMDb id is filled on the sheet and absent from form.edit_book.
+    :param str | None caller_imdb: Checked IMDb id from the caller.
     :rtype: dict[str, Any]
     """
     row: dict[str, Any] = {
@@ -762,6 +889,10 @@ def _plan_imdb_field(
     if current:
         row["reason"] = "book[imdb_id] is already filled."
         return row
+    if caller_imdb is not None:
+        row["planned"] = caller_imdb
+        row["source"] = "caller imdb_id"
+        return row
     for url in existing_urls:
         planned = _imdb_id_or_none(url)
         if planned:
@@ -774,7 +905,10 @@ def _plan_imdb_field(
             row["planned"] = planned
             row["source"] = f"MAL {mal.mal_id} IMDb link"
             return row
-    row["reason"] = "The sheet links and the MAL page gave no IMDb URL or tt id; book[imdb_id] stays empty."
+    row["reason"] = (
+        "The sheet links and the MAL page gave no IMDb URL or tt id; book[imdb_id] stays empty. "
+        "Search for the title on IMDb and pass imdb_id. IMDb can list an OVA or special as an episode of the series, with its own id."
+    )
     return row
 
 

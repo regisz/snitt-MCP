@@ -13,6 +13,8 @@ class TagRef:
     name: str
     href: str | None = None
     tag_id: int | None = None
+    note: str = ""
+    kinds: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
@@ -376,7 +378,7 @@ class SheetSnapshot:
 
 @dataclass(frozen=True)
 class TaggingPlan:
-    """Dry-run plan for POST /filmek/<slug>/cimkezesek (open tag or műfaj)."""
+    """Dry-run plan for POST /filmek/<slug>/cimkezesek (open tag, műfaj, or warning tag)."""
 
     kind: str
     slug: str

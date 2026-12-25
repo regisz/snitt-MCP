@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -78,9 +79,16 @@ from snitt_client.parse import (
     parse_main_cast_form_html,
     parse_sheet_html,
     parse_streaming_edit_html,
+    parse_warnings_html,
     parse_watching_form_html,
 )
 from snitt_client.session import cookie_header_to_httpx_cookies, load_cookie_header
+from snitt_client.tag_catalog import (
+    WARNING_NEEDS_OWN_COMMAND,
+    TagCatalogError,
+    list_catalog_tags,
+    resolve_catalog_tag,
+)
 
 BASE_URL = "https://snitt.hu"
 _SHEET_PATH_RE = re.compile(r"^/filmek/([^/?#]+)/?$")
@@ -90,6 +98,7 @@ AUTHORS_API = "/api/authors_with_names_and_birthdays_deathdays.json"
 JS_ACCEPT = "text/javascript, application/javascript, application/ecmascript, application/x-ecmascript, */*; q=0.01"
 JSON_ACCEPT = "application/json, text/javascript, */*; q=0.01"
 DEFAULT_USERNAME = "balage"
+LINK_TITLE_FIX_WAIT = 1.1
 CREW_HOZZAADAS_OK = "modalbox.reloadParent()"
 CREW_POST_FIELDS = ("utf8", "contribution[is_crew]", "contribution[name]", "contribution[job]", "commit")
 CAST_HOZZAADAS_OK = "modalbox.reloadParent()"
@@ -284,6 +293,45 @@ class SnittClient:
         """
         return self._resolve_catalog(OPEN_TAGS_API, query, exact_name, csrf_token)
 
+    def resolve_tag(self, name: str) -> TagRef:
+        """Resolve a tag from the saved catalog, including a warning tag and its usage note.
+
+        When a plain and a warning tag share the name, the plain tag is returned.
+
+        :param str name: Exact tag display name.
+        :rtype: TagRef
+        """
+        try:
+            return resolve_catalog_tag(name)
+        except TagCatalogError as exc:
+            raise SnittClientError(str(exc)) from exc
+
+    def list_tags(self, query: str) -> list[TagRef]:
+        """List saved-catalog tags whose name contains the query, including warning tags.
+
+        :param str query: Non-empty name fragment.
+        :rtype: list[TagRef]
+        """
+        try:
+            return list_catalog_tags(query)
+        except TagCatalogError as exc:
+            raise SnittClientError(str(exc)) from exc
+
+    def list_warnings(self, slug: str) -> list[TagRef]:
+        """List the warning tags of a sheet via GET /filmek/<slug>/warnings.
+
+        :param str slug: Film slug.
+        :rtype: list[TagRef]
+        """
+        response = self._client.get(
+            f"/filmek/{slug}/warnings", headers={"Accept": JS_ACCEPT, "X-Requested-With": "XMLHttpRequest"}
+        )
+        response.raise_for_status()
+        warnings = parse_warnings_html(response.text)
+        if warnings is None:
+            raise SnittClientError(f"/filmek/{slug}/warnings did not return the warning-tag list.")
+        return warnings
+
     def resolve_genre(self, query: str, exact_name: str | None = None, csrf_token: str | None = None) -> TagRef:
         """Resolve a műfaj via GET /api/genres_with_names.json.
 
@@ -319,7 +367,7 @@ class SnittClient:
         return self._list_catalog(GENRES_API, query, csrf_token)
 
     def plan_add_tag(self, slug: str, name: str, sheet: SheetSnapshot | None = None) -> TaggingPlan:
-        """Build a dry-run plan to add an open tag (cimke).
+        """Build a dry-run plan to add an open tag from the saved catalog. A warning tag has its own command.
 
         :param str slug: Film slug.
         :param str name: Exact tag display name.
@@ -327,8 +375,28 @@ class SnittClient:
         :rtype: TaggingPlan
         """
         snapshot = sheet or self.fetch_sheet(slug)
-        resolved = self.resolve_open_tag(name, exact_name=name, csrf_token=snapshot.csrf_token)
+        resolved = self.resolve_tag(name)
+        if "warning" in resolved.kinds:
+            raise SnittClientError(WARNING_NEEDS_OWN_COMMAND.format(name=name))
         return self._tagging_plan(kind="open_tag", slug=slug, name=name, tag_id=resolved.tag_id or 0, sheet=snapshot)
+
+    def plan_add_warning(self, slug: str, name: str, sheet: SheetSnapshot | None = None) -> TaggingPlan:
+        """Build a dry-run plan to add a warning tag (figyelmeztető címke) from the saved catalog.
+
+        :param str slug: Film slug.
+        :param str name: Exact warning tag display name.
+        :param SheetSnapshot | None sheet: Optional pre-fetched sheet.
+        :rtype: TaggingPlan
+        """
+        snapshot = sheet or self.fetch_sheet(slug)
+        try:
+            resolved = resolve_catalog_tag(name, warning=True)
+        except TagCatalogError as exc:
+            raise SnittClientError(str(exc)) from exc
+        already = any(tag.name == resolved.name for tag in self.list_warnings(snapshot.slug))
+        return self._tagging_plan(
+            kind="warning", slug=snapshot.slug, name=resolved.name, tag_id=resolved.tag_id or 0, sheet=snapshot, already=already,
+        )
 
     def plan_add_genre(self, slug: str, name: str, sheet: SheetSnapshot | None = None) -> TaggingPlan:
         """Build a dry-run plan to add a műfaj.
@@ -974,11 +1042,10 @@ class SnittClient:
         details: dict[str, Any] = {}
         if response.status_code == 200:
             after = self.fetch_sheet(plan.slug)
-            verified = after.has_tag_named(plan.name)
-            details = {
-                "after_has_name": verified,
-                "matching_hrefs": [tag.href for tag in after.all_tags if tag.name == plan.name],
-            }
+            tags_after = self.list_warnings(after.slug) if plan.kind == "warning" else after.all_tags
+            hrefs = [tag.href for tag in tags_after if tag.name == plan.name]
+            verified = bool(hrefs)
+            details = {"after_has_name": verified, "matching_hrefs": hrefs}
         return SaveResult(
             ok=response.status_code == 200 and bool(verified),
             status_code=response.status_code,
@@ -1963,6 +2030,8 @@ class SnittClient:
     ) -> SaveResult:
         """POST an episode update plan only when allow_save is True.
 
+        Nothing is posted when every requested field is locked. When only some are locked, the rest is saved and ``ok`` is False.
+
         :param EpisodeUpdatePlan plan: Dry-run update plan.
         :param bool allow_save: Explicit write gate.
         :param str | None csrf_token: Optional CSRF from a sheet fetch.
@@ -1973,6 +2042,12 @@ class SnittClient:
             raise SnittClientError("Refusing save: pass allow_save=True only with explicit permission.")
         if not plan.editable or not any(k.startswith("episode[") for k in plan.fields):
             raise SnittClientError(f"Refusing save: episode {plan.episode_id} has no editable Mentés fields.")
+        asked = [key for key, value in plan.requested.items() if value is not None]
+        if plan.skipped_keys and not set(asked) - set(plan.skipped_keys):
+            raise SnittClientError(
+                f"Refusing save: episode {plan.episode_id} has none of the requested fields on the Mentés form, so nothing was "
+                f"posted. Locked: {', '.join(plan.skipped_keys)}. A locked field can change only by hibabejelentés."
+            )
         token = csrf_token
         if not token and slug:
             token = self.fetch_sheet(slug).csrf_token
@@ -2015,8 +2090,14 @@ class SnittClient:
                 checks.append(air_after.isoformat() == str(air_req)[:10] if air_after else False)
                 details["original_air_date"] = air_after.isoformat() if air_after else None
             verified = all(checks) if checks else True
+        if plan.skipped_keys:
+            details["reason"] = (
+                "These requested fields are locked and were not written: "
+                + ", ".join(plan.skipped_keys)
+                + ". They can change only by hibabejelentés."
+            )
         return SaveResult(
-            ok=response.status_code == 200 and bool(verified),
+            ok=response.status_code == 200 and bool(verified) and not plan.skipped_keys,
             status_code=response.status_code,
             response_content_type=response.headers.get("content-type"),
             response_body=body[:4000],
@@ -2197,6 +2278,8 @@ class SnittClient:
             details["links_nav_after"] = self.fetch_sheet(plan.slug).links_nav_text
             if matches and matches[0].title != preferred_title:
                 # safety net: own newly-added link still shows scraped title → PATCH
+                # The list keeps the old title when the PATCH lands in the same second as the create (seen 2026-12-24).
+                time.sleep(LINK_TITLE_FIX_WAIT)
                 try:
                     fix_plan = self.plan_update_link(matches[0].link_id, preferred_title, url=plan.url)
                     if fix_plan.editable:
@@ -2215,7 +2298,9 @@ class SnittClient:
             if matches:
                 details["title_after"] = matches[0].title
                 if plan.title_explicit:
-                    verified = matches[0].title == preferred_title
+                    # The edit form is the stored title. The list can lag behind it.
+                    details["list_title_stale"] = matches[0].title != preferred_title and bool(details.get("title_fix_ok"))
+                    verified = matches[0].title == preferred_title or details["list_title_stale"]
                 else:
                     verified = True
         return SaveResult(
@@ -2554,10 +2639,12 @@ class SnittClient:
             raise SnittClientError(f"No exact autocomplete match for {target!r} in {api_path}?q={quote(query.strip())}")
         return exact[0]
 
-    def _tagging_plan(self, *, kind: str, slug: str, name: str, tag_id: int, sheet: SheetSnapshot) -> TaggingPlan:
+    def _tagging_plan(
+        self, *, kind: str, slug: str, name: str, tag_id: int, sheet: SheetSnapshot, already: bool | None = None,
+    ) -> TaggingPlan:
         if not tag_id:
             raise SnittClientError(f"Missing tag id for {name!r}")
-        already = sheet.has_tag_named(name)
+        already = sheet.has_tag_named(name) if already is None else already
         notes = [
             "Verified POST path: /filmek/<slug>/cimkezesek with tagging[tag_id] and commit=Hozzáadás.",
             "CSRF via X-CSRF-Token from sheet meta csrf-token (no authenticity_token in modal).",
@@ -2565,8 +2652,11 @@ class SnittClient:
         ]
         if kind == "genre":
             notes.append("Genre UI uses /cimkezesek/uj-mufaj and /api/genres_with_names.json.")
+        elif kind == "warning":
+            notes.append("Warning tag id comes from the saved catalog. UI uses /cimkezesek/uj-figyelmezteto-cimke, same POST.")
+            notes.append("Warning tags are listed at /filmek/<slug>/warnings, not on the sheet page.")
         else:
-            notes.append("Open tag UI uses /cimkezesek/uj and /api/open_tags_with_names.json.")
+            notes.append("Open tag id comes from the saved catalog. UI uses /cimkezesek/uj.")
         if already:
             notes.append("Name already visible on sheet; save would be refused.")
         return TaggingPlan(
@@ -2711,9 +2801,13 @@ class SnittClient:
         genres: list[str] | None = None,
         tags: list[str] | None = None,
         streaming: list[str] | None = None,
+        imdb_id: str | None = None,
+        only: list[str] | None = None,
     ) -> dict[str, Any]:
         """Dry-run repair of an existing sheet. Does not create a sheet or POST.
 
+        :param str | None imdb_id: IMDb id or title URL found on IMDb.
+        :param list[str] | None only: Repair steps to keep, see ``repair_plan.REPAIR_STEPS``. Omit for all steps.
         :rtype: dict[str, Any]
         """
         from snitt_client.repair_plan import plan_repair
@@ -2727,6 +2821,8 @@ class SnittClient:
             genres=genres,
             tags=tags,
             streaming=streaming,
+            imdb_id=imdb_id,
+            only=only,
         )
 
     def apply_repair(self, plan: dict[str, Any], allow_save: bool = False) -> SaveResult:

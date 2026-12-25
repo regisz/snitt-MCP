@@ -27,6 +27,9 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_plan_add_genre",
     "snitt_plan_add_description",
     "snitt_apply_tag",
+    "snitt_list_warnings",
+    "snitt_plan_add_warning",
+    "snitt_apply_warning",
     "snitt_apply_genre",
     "snitt_apply_description",
     "snitt_list_descriptions",
@@ -123,6 +126,11 @@ SHEET_RULE_BOOK_MENTES = (
     "Apply-repair POSTs the sampled form.edit_book Mentés only when allow_save is true, and only for fields still present on the "
     "form. Locked fields absent from the form are not posted. Repair does not submit hibajavitas."
 )
+REPAIR_OPTIONS = (
+    "imdb_id takes an id or title URL found on IMDb; when the plan has no IMDb id, search IMDb and pass it. IMDb can list an OVA or "
+    "special as an episode of the series, with its own id. only limits the repair to the named steps: links, genres, tags, "
+    "streaming, poster, description, imdb_id, end_year, publisher, duration. Omit only to repair everything. "
+)
 SHEET_RULE_FULL_CREATE = "Full-create is create, then the same repair."
 SHEET_RULE_LINKS = (
     "Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, other streaming, "
@@ -172,9 +180,16 @@ SHEET_RULE_CREW_DELETE = (
     "X-CSRF-Token from the page. The browser confirm text is Biztosan törlöd? Refuse without allow_save. With allow_save, "
     "delete only that contribution id, then re-fetch the sheet crew list. Do not store or log cookies or the token."
 )
+SHEET_RULE_TAGS = (
+    "Tag lookup reads the saved catalog, including warning tags. The catalog comes from https://snitt.hu/cimkek/osszes and "
+    "https://snitt.hu/cimkek/figyelmezteto. The usage note is the text shown on the tag page; a tag with no note stays empty. When a plain "
+    "and a warning tag share a name, lookup by name and tag add use the plain tag; the tag list shows both. Warning tags "
+    "have their own tools: snitt_list_warnings, snitt_plan_add_warning, snitt_apply_warning. The sheet page does not list them."
+)
 SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_LOCKED, SHEET_RULE_FULL_CREATE, SHEET_RULE_LINKS,
     SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST, SHEET_RULE_CAST, SHEET_RULE_CREW, SHEET_RULE_CREW_DELETE,
+    SHEET_RULE_TAGS,
 ))
 CREATE_SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
@@ -228,11 +243,17 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 
-    @mcp.tool(name="snitt_resolve_tag", description="Resolve an open tag id via /api/open_tags_with_names.json.", annotations=_READ_ONLY)
+    @mcp.tool(
+        name="snitt_resolve_tag",
+        description=(
+            "Resolve a tag from the saved catalog, including a warning tag and its usage note. " + SHEET_RULE_TAGS
+        ),
+        annotations=_READ_ONLY,
+    )
     def snitt_resolve_tag(name: str) -> dict[str, Any]:
         try:
             with factory() as client:
-                tag = client.resolve_open_tag(name, exact_name=name)
+                tag = client.resolve_tag(name)
                 return {"ok": True, "tag": tag.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
@@ -249,15 +270,15 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_list_tags",
         description=(
-            "List open-tag autocomplete matches (GET /api/open_tags_with_names.json?q=). "
-            "Non-empty q required (empty → 403). Broad prefixes may be capped (~20); no verified pagination."
+            "List saved-catalog tags whose name contains q, including warning tags and usage notes. Non-empty q required. "
+            + SHEET_RULE_TAGS
         ),
         annotations=_READ_ONLY,
     )
     def snitt_list_tags(q: str) -> dict[str, Any]:
         try:
             with factory() as client:
-                tags = client.list_open_tags(q)
+                tags = client.list_tags(q)
                 return {"ok": True, "q": q.strip(), "count": len(tags), "tags": [tag.to_dict() for tag in tags]}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
@@ -283,7 +304,12 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 
-    @mcp.tool(name="snitt_plan_add_tag", description="Dry-run plan to add an open tag (no POST).")
+    @mcp.tool(
+        name="snitt_plan_add_tag",
+        description=(
+            "Dry-run plan to add an open tag from the saved catalog (no POST). For a warning tag use snitt_plan_add_warning. " + SHEET_RULE_TAGS
+        ),
+    )
     def snitt_plan_add_tag(slug: str, name: str) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -312,7 +338,10 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
 
     @mcp.tool(
         name="snitt_apply_tag",
-        description="POST an open tag only when allow_save=true, then re-fetch verify. Default refuses writes.",
+        description=(
+            "POST an open tag only when allow_save=true, then re-fetch verify. Default refuses writes. "
+            "For a warning tag use snitt_apply_warning. " + SHEET_RULE_TAGS
+        ),
     )
     def snitt_apply_tag(slug: str, name: str, allow_save: bool = False) -> dict[str, Any]:
         if not allow_save:
@@ -324,6 +353,53 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         try:
             with factory() as client:
                 plan = client.plan_add_tag(slug, name)
+                result = client.save_tagging(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_list_warnings",
+        description="List the warning tags (figyelmeztető címkék) of a sheet from GET /filmek/<slug>/warnings (read-only).",
+        annotations=_READ_ONLY,
+    )
+    def snitt_list_warnings(slug: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                warnings = client.list_warnings(client.fetch_sheet(slug).slug)
+                return {"ok": True, "slug": slug, "count": len(warnings), "warnings": [tag.to_dict() for tag in warnings]}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_add_warning",
+        description="Dry-run plan to add a warning tag (figyelmeztető címke) from the saved catalog (no POST). " + SHEET_RULE_TAGS,
+    )
+    def snitt_plan_add_warning(slug: str, name: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_add_warning(slug, name)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_warning",
+        description=(
+            "POST a warning tag (figyelmeztető címke) only when allow_save=true, then verify on the sheet's warning list. "
+            "Default refuses writes. " + SHEET_RULE_TAGS
+        ),
+    )
+    def snitt_apply_warning(slug: str, name: str, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_add_warning first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_add_warning(slug, name)
                 result = client.save_tagging(plan, allow_save=True)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
@@ -878,7 +954,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_apply_update_episode",
         description=(
             "POST episode Mentés only when allow_save=true, then re-fetch verify. "
-            "Default refuses writes. Prefer snitt_plan_update_episode first."
+            "Default refuses writes. Prefer snitt_plan_update_episode first. "
+            "A locked field is not written: ok is false when any requested field is locked, and nothing is posted when all are."
         ),
     )
     def snitt_apply_update_episode(
@@ -1544,6 +1621,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
             "Dry-run repair of an existing sheet. Does not create a sheet. Links only when the source gives the URL: "
             "MAL, AniDB, AniList, Crunchyroll if available, other streaming if present, Wikipedia, official site, IMDb. "
             "Lists missing links. Episode create is planned only; apply refuses it. No POST. "
+            + REPAIR_OPTIONS
             + REPAIR_SHEET_RULES
         ),
     )
@@ -1555,6 +1633,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         genres: list[str] | None = None,
         tags: list[str] | None = None,
         streaming: list[str] | None = None,
+        imdb_id: str | None = None,
+        only: list[str] | None = None,
     ) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -1566,6 +1646,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
                     genres=genres,
                     tags=tags,
                     streaming=streaming,
+                    imdb_id=imdb_id,
+                    only=only,
                 )
                 return {"ok": True, "dry_run": True, "saved": False, "plan": plan}
         except _TOOL_ERRORS as exc:
@@ -1576,6 +1658,7 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         description=(
             "Apply repair of an existing sheet only when allow_save=true. Never creates a sheet. "
             "Episode create refuses until a sanitized Mentés sample exists. Default refuses writes. "
+            + REPAIR_OPTIONS
             + REPAIR_SHEET_RULES
         ),
     )
@@ -1587,6 +1670,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         genres: list[str] | None = None,
         tags: list[str] | None = None,
         streaming: list[str] | None = None,
+        imdb_id: str | None = None,
+        only: list[str] | None = None,
         allow_save: bool = False,
     ) -> dict[str, Any]:
         if not allow_save:
@@ -1609,6 +1694,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
                     genres=genres,
                     tags=tags,
                     streaming=streaming,
+                    imdb_id=imdb_id,
+                    only=only,
                 )
                 result = client.apply_repair(plan, allow_save=True)
                 return {"ok": result.ok, "saved": bool(result.ok), "plan": plan, "result": result.to_dict()}

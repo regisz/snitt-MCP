@@ -39,6 +39,11 @@ GYARTO_RULE = (
 )
 GYARTO_MANUAL_WARNING = GYARTO_RULE
 _MAL_ID_RE = re.compile(r"myanimelist\.net/anime/(\d+)", re.IGNORECASE)
+_ANIDB_ID_RE = re.compile(r"^/(?:anime/|a)(\d+)$", re.IGNORECASE)
+_ANILIST_ID_RE = re.compile(r"^/anime/(\d+)(?:/|$)", re.IGNORECASE)
+_IMDB_ID_RE = re.compile(r"^(?:/[a-z]{2}(?:-[a-z]{2})?)?/title/(tt\d+)(?:/|$)", re.IGNORECASE)
+_CRUNCHYROLL_OLD_RE = re.compile(r"^/series-\d+$", re.IGNORECASE)
+_CRUNCHYROLL_NEW_RE = re.compile(r"^/(?:[a-z]{2}(?:-[a-z0-9]{2,3})?/)?series/[a-z0-9]+(?:/|$)", re.IGNORECASE)
 _MAX_EPISODE_PAGES = 40
 
 
@@ -258,12 +263,20 @@ def parse_mal_episode_list_html(html: str, *, page_url: str) -> tuple[list[dict[
 def urls_already_present(planned_url: str, existing_urls: list[str]) -> bool:
     """Return whether an existing sheet link matches the planned URL.
 
+    MAL, AniDB, AniList, and IMDb links match by id, whatever the URL form. MAL still gives the old Crunchyroll form
+    ``/series-279974``, which has no id in common with ``/series/GRWMGGQ86``, so an old and a new series link count as the same.
+
     :param str planned_url: URL from the source page.
     :param list[str] existing_urls: URLs already on the sheet.
     :rtype: bool
     """
     wanted = _normalize_link_url(planned_url)
-    return any(_normalize_link_url(url) == wanted for url in existing_urls)
+    if any(_normalize_link_url(url) == wanted for url in existing_urls):
+        return True
+    planned_form = _crunchyroll_form(planned_url)
+    if planned_form is None:
+        return False
+    return any(_crunchyroll_form(url) not in (None, planned_form) for url in existing_urls)
 
 
 def _caption(anchor) -> str:
@@ -301,4 +314,54 @@ def _normalize_link_url(url: str) -> str:
     if host.startswith("www."):
         host = host[4:]
     path = parsed.path.rstrip("/")
+    source_id = _source_link_id(host, path, parsed.query)
+    if source_id is not None:
+        return source_id
     return f"{host}{path}?{parsed.query}".casefold()
+
+
+def _source_link_id(host: str, path: str, query: str) -> str | None:
+    """Return ``site:id`` for a MAL, AniDB, AniList, or IMDb title URL.
+
+    :param str host: Lower-case host without ``www.``.
+    :param str path: URL path without a trailing slash.
+    :param str query: URL query string.
+    :rtype: str | None
+    """
+    if host == "myanimelist.net":
+        match = re.match(r"^/anime/(\d+)(?:/[^/]*)?$", path, re.IGNORECASE)
+        return f"mal:{match.group(1)}" if match else None
+    if host == "anidb.net":
+        match = _ANIDB_ID_RE.match(path)
+        if match:
+            return f"anidb:{match.group(1)}"
+        params = parse_qs(query)
+        aid = params.get("aid", [""])[0]
+        if path.casefold() == "/perl-bin/animedb.pl" and params.get("show") == ["anime"] and aid.isdigit():
+            return f"anidb:{aid}"
+        return None
+    if host == "anilist.co":
+        match = _ANILIST_ID_RE.match(path)
+        return f"anilist:{match.group(1)}" if match else None
+    if host in {"imdb.com", "m.imdb.com"}:
+        match = _IMDB_ID_RE.match(path)
+        return f"imdb:{match.group(1).lower()}" if match else None
+    return None
+
+
+def _crunchyroll_form(url: str) -> str | None:
+    """Return ``old`` or ``new`` for a Crunchyroll series URL, otherwise None.
+
+    :param str url: Link URL.
+    :rtype: str | None
+    """
+    parsed = urlparse(url.strip())
+    host = (parsed.hostname or "").lower()
+    if host not in {"crunchyroll.com", "www.crunchyroll.com"}:
+        return None
+    path = parsed.path.rstrip("/")
+    if _CRUNCHYROLL_OLD_RE.match(path):
+        return "old"
+    if _CRUNCHYROLL_NEW_RE.match(path):
+        return "new"
+    return None

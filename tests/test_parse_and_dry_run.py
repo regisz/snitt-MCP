@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import httpx
@@ -64,13 +63,10 @@ def test_plan_genre_dry_run_uses_verified_fields() -> None:
 
 def test_plan_tag_marks_already_present() -> None:
     html = (FIXTURES / "sheet_nyarido_fragment.html").read_text(encoding="utf-8")
-    payload = json.dumps([{"id": 1, "name": "időhurok"}])
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/filmek/nyarido-szamitas":
             return httpx.Response(200, text=html)
-        if request.url.path == "/api/open_tags_with_names.json":
-            return httpx.Response(200, text=payload, headers={"content-type": "application/json"})
         return httpx.Response(404, text="missing")
 
     transport = httpx.MockTransport(handler)

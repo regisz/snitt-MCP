@@ -45,6 +45,8 @@ snitt plan-genre --slug nyarido-szamitas --name thriller
 
 # dry-run open tag plan
 snitt plan-tag --slug grancrest-senki --name politika
+snitt list-warnings --slug nyarido-szamitas
+snitt plan-warning --slug grancrest-senki --name erőszak
 
 # dry-run description plan (no POST)
 snitt plan-description --slug dota-a-sarkany-vere --text "példa szöveg"
@@ -60,6 +62,8 @@ snitt apply-create --kind anime --mal-id 5114
 # Wikipedia, official site, IMDb. Do not invent URLs. Same rule for repair.
 snitt plan-full-create --kind anime --mal-id 55651
 snitt plan-repair --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
+# repair only the named steps; --imdb-id takes the id found on IMDb when MAL gives none
+snitt plan-repair --slug tonikaku-kawaii-sns-2021 --imdb-id tt15296306 --only imdb_id --only links
 # apply without --allow-save refuses; episode create stays refused until a Mentés sample exists
 snitt apply-full-create --kind anime --mal-id 55651
 snitt apply-repair --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
@@ -127,7 +131,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "53"
+        "SNITT_MCP_CATALOG_REV": "54"
       }
     },
     "snitt-sheets": {
@@ -159,7 +163,12 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `53` because cast edit and delete apply now POST the sampled gear Mentés and Törlés) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `54` because tag lookup now reads the saved tag catalog, including usage notes, and warning tags can be listed and added) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+
+## Agent skill
+
+`.claude/skills/snitt-adatlap/SKILL.md` is the only skill file: workflow, tag rules, and which crew to add on a Snitt sheet. Claude Code and Cursor both load
+project skills from `.claude/skills/`, so do not add a copy under `.cursor/skills/`.
 
 ## Sheet rules
 
@@ -185,20 +194,24 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 - Snitt stored name order wins. When the artist is new, use family name first without a comma.
 - Add one person and one job at a time. If one person has two unambiguous jobs, add both rows. Do not re-add a person already on the sheet for the same job.
 - Crew delete uses the sampled Törlés control: POST /kozremukodesek/<id> with body _method=delete, XHR headers, and X-CSRF-Token from the page. The browser confirm text is Biztosan törlöd? Refuse without allow_save. With allow_save, delete only that contribution id, then re-fetch the sheet crew list. Do not store or log cookies or the token.
+- Tag lookup reads the saved catalog, including warning tags. The catalog comes from https://snitt.hu/cimkek/osszes and https://snitt.hu/cimkek/figyelmezteto. The usage note is the text shown on the tag page; a tag with no note stays empty. When a plain and a warning tag share a name, lookup by name and tag add use the plain tag; the tag list shows both. Warning tags have their own tools: `snitt_list_warnings`, `snitt_plan_add_warning`, `snitt_apply_warning`. The sheet page does not list them; they are at `/filmek/<slug>/warnings`. Catalog file: `src/snitt_client/data/snitt-tag-catalog.json`.
 
 ### Tool names
 
 | Tool | Role |
 |------|------|
 | `snitt_fetch_sheet` | GET + parse sheet |
-| `snitt_resolve_tag` | open tag id from API |
+| `snitt_resolve_tag` | saved catalog tag, including warning tag and usage note |
 | `snitt_resolve_genre` | műfaj id from API |
-| `snitt_list_tags` | open-tag autocomplete list (`q` required; empty → 403) |
+| `snitt_list_tags` | saved catalog tags matching `q`, including warning tags |
 | `snitt_list_genres` | műfaj autocomplete list (`q` required; empty → 403) |
 | `snitt_plan_add_tag` | dry-run open tag |
 | `snitt_plan_add_genre` | dry-run műfaj |
 | `snitt_plan_add_description` | dry-run description |
 | `snitt_apply_tag` | gated POST (`allow_save=true`) |
+| `snitt_list_warnings` | warning tags of a sheet (GET `/filmek/<slug>/warnings`) |
+| `snitt_plan_add_warning` | dry-run warning tag |
+| `snitt_apply_warning` | gated POST (`allow_save=true`); verified on the warning list |
 | `snitt_apply_genre` | gated POST (`allow_save=true`) |
 | `snitt_apply_description` | gated POST (`allow_save=true`) |
 | `snitt_list_descriptions` | GET `/filmek/<slug>/leirasok` list |
@@ -233,7 +246,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_plan_set_cast_episodes` | dry-run GET `contribution[episodes_pattern]`; no PATCH |
 | `snitt_apply_set_cast_episodes` | refuses until a sanitized Mentés sample exists |
 | `snitt_plan_update_episode` | dry-run Mentés (`POST …/setup`, titles + air date) |
-| `snitt_apply_update_episode` | gated Mentés (`allow_save=true`) |
+| `snitt_apply_update_episode` | gated Mentés (`allow_save=true`); `ok` is false when a requested field is locked |
 | `snitt_plan_add_streaming` | dry-run POST `…/streaming?service=<id>` |
 | `snitt_apply_streaming` | gated POST (`allow_save=true`) |
 | `snitt_verify_sheet` | re-fetch; optional `expected_tag` |
@@ -260,8 +273,8 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_apply_poster` | gated multipart POST (`allow_save=true`); refuse if poster exists; 302 + cover verify |
 | `snitt_plan_full_create` | dry-run create, then the same repair plan for the sheet create would produce; sheet rules; no POST |
 | `snitt_apply_full_create` | gated create, then the existing repair path (`allow_save=true`); episode create refuses; sheet rules |
-| `snitt_plan_repair` | dry-run existing-sheet repair; lists missing source links; sheet rules; no new sheet; no POST |
-| `snitt_apply_repair` | gated repair (`allow_save=true`); never creates a sheet; episode create refuses; sheet rules |
+| `snitt_plan_repair` | dry-run existing-sheet repair; lists missing source links; optional `imdb_id` and `only`; sheet rules; no new sheet; no POST |
+| `snitt_apply_repair` | gated repair (`allow_save=true`); optional `imdb_id` and `only`; never creates a sheet; episode create refuses; sheet rules |
 
 #### `snitt-sheets` server (`snitt-sheets-mcp`)
 
@@ -299,8 +312,9 @@ Writes default to refuse; only pass `allow_save` / `allow_write=true` after expl
 ## Watch history / ratings (read-only)
 
 ```bash
-# open-tag / műfaj autocomplete (GET …_with_names.json?q=; non-empty q required)
+# saved catalog tags (non-empty q required) and műfaj autocomplete
 snitt list-tags --q harc
+snitt resolve-tag --name 3D
 snitt list-genres --q thr
 
 # what Balázs watched in 2024 (movies)
@@ -345,6 +359,7 @@ Direct Sheets API reads (no CSV). Sync Snitt → sheet not wired yet. Full OAuth
 - `src/snitt_anidb/` — paced AniDB UDP client + `snitt-anidb-mcp`
 - `src/snitt_crunchyroll/` — unofficial Crunchyroll client + `snitt-crunchyroll-mcp`
 - `tests/fixtures/` — sanitized HTML/JSON samples
+- `.claude/skills/snitt-adatlap/` — agent skill for Snitt sheets, shared by Claude Code and Cursor
 - `docs/google-sheets-oauth.md` — first-run browser OAuth
 - `docs/anidb-mcp.md` — AniDB credentials, registration, flood/ban, license choice
 - `docs/crunchyroll-mcp.md` — Crunchyroll token file, watchlist/playhead, ToS note

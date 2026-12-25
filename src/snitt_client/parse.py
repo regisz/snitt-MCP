@@ -186,6 +186,26 @@ def _parse_rating_and_book_id(soup: BeautifulSoup, html: str) -> tuple[int | Non
     return book_id, personal_stars, set_rating_path
 
 
+def parse_warnings_html(html: str) -> list[TagRef] | None:
+    """Parse the warning-tag popup GET ``/filmek/<slug>/warnings``.
+
+    The sheet page does not list warning tags. A sheet without any gives an empty ``ul``.
+
+    :param str html: Popup HTML.
+    :returns: Warning tags, or None when this is not the popup, such as the redirect script of a missing sheet.
+    :rtype: list[TagRef] | None
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    heading = soup.find("h1")
+    if heading is None or heading.get_text(" ", strip=True) != "Figyelmeztető címkék":
+        return None
+    return [
+        TagRef(name=anchor.get_text(" ", strip=True), href=anchor["href"], kinds=("warning",))
+        for anchor in soup.find_all("a", href=True)
+        if anchor["href"].startswith("/cimkek/")
+    ]
+
+
 def parse_watching_form_html(html: str, slug: str) -> WatchingFormSnapshot:
     """Parse the mark-watched modal from GET ``/filmek/<slug>/filmnezesek/uj``.
 

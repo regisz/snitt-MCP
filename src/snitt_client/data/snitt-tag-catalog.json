@@ -1,0 +1,9818 @@
+{
+  "source": "snitt.hu",
+  "fetched_at": "2026-12-24T20:24:14.504977+00:00",
+  "listing_pages": {
+    "all_tags": "https://snitt.hu/cimkek/osszes",
+    "warning_tags": "https://snitt.hu/cimkek/figyelmezteto",
+    "next_batch": "GET the a.load_items href until that link is absent",
+    "all_tags_pages": 22,
+    "warning_tags_pages": 1
+  },
+  "name_rule": "name is the listing link text; the tag page h1 also shows a warning hint and a film counter",
+  "note_rule": "note is the text shown in div.text on the tag page; empty when that page shows no note",
+  "kind_rule": "warning when the href is on the warning listing or the tag page hint is figyelmeztető; genre or nationality only when the live name already appears in the previous catalog lists",
+  "counts": {
+    "all_listing_rows": 1088,
+    "warning_listing_rows": 34,
+    "tags": 1088,
+    "with_note": 165,
+    "warning": 34,
+    "genre": 67,
+    "nationality": 162,
+    "open_tag": 825
+  },
+  "tags": [
+    {
+      "id": 12,
+      "name": "1001 film",
+      "href": "/cimkek/1001-film",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "http://hu.wikipedia.org/wiki/1001_film,_amit_látnod_kel…"
+    },
+    {
+      "id": 1247,
+      "name": "13. század",
+      "href": "/cimkek/13-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 917,
+      "name": "14. század",
+      "href": "/cimkek/14-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 765,
+      "name": "15. század",
+      "href": "/cimkek/15-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 843,
+      "name": "16. század",
+      "href": "/cimkek/16-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 786,
+      "name": "17. század",
+      "href": "/cimkek/17-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 789,
+      "name": "18. század",
+      "href": "/cimkek/18-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 930,
+      "name": "1848-49-es forradalom és szabadságharc",
+      "href": "/cimkek/1848-49-es-forradalom-es-szabadsagharc",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 428,
+      "name": "19. század",
+      "href": "/cimkek/19-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 673,
+      "name": "1900-as évek",
+      "href": "/cimkek/1900-as-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 672,
+      "name": "1910-es évek",
+      "href": "/cimkek/1910-es-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 7,
+      "name": "1920-as évek",
+      "href": "/cimkek/1920-as-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Az 1920-as években játszódó filmek."
+    },
+    {
+      "id": 667,
+      "name": "1930-as évek",
+      "href": "/cimkek/1930-as-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 668,
+      "name": "1940-es évek",
+      "href": "/cimkek/1940-es-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 550,
+      "name": "1950-es évek",
+      "href": "/cimkek/1950-es-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 613,
+      "name": "1956-os forradalom",
+      "href": "/cimkek/1956-os-forradalom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 669,
+      "name": "1960-as évek",
+      "href": "/cimkek/1960-as-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 670,
+      "name": "1970-es évek",
+      "href": "/cimkek/1970-es-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 398,
+      "name": "1980-as évek",
+      "href": "/cimkek/1980-as-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 671,
+      "name": "1990-es évek",
+      "href": "/cimkek/1990-es-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 427,
+      "name": "20. század",
+      "href": "/cimkek/20-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 674,
+      "name": "2000-es évek",
+      "href": "/cimkek/2000-es-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 675,
+      "name": "2010-es évek",
+      "href": "/cimkek/2010-es-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1272,
+      "name": "2020-as évek",
+      "href": "/cimkek/2020-as-evek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 841,
+      "name": "21. század",
+      "href": "/cimkek/21-szazad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 418,
+      "name": "3D",
+      "href": "/cimkek/3d",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekből készült 3D-ben nézhető verzió."
+    },
+    {
+      "id": 1189,
+      "name": "9/11",
+      "href": "/cimkek/9-11",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 471,
+      "name": "AIDS",
+      "href": "/cimkek/aids",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 657,
+      "name": "Afganisztán",
+      "href": "/cimkek/afganisztan",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 385,
+      "name": "Afrika",
+      "href": "/cimkek/afrika",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyek Afrikában játszódnak vagy Afrikáról szólnak. Ne rakd rá olyan filmekre, amelyekről lehet tudni, hogy Afrika mely országában játszódnak, ezekre használd az adott ország címkéjét!"
+    },
+    {
+      "id": 1162,
+      "name": "Alabama",
+      "href": "/cimkek/alabama",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 279,
+      "name": "Alaszka",
+      "href": "/cimkek/alaszka",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 6,
+      "name": "Anglia",
+      "href": "/cimkek/anglia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Angliában játszódó filmek."
+    },
+    {
+      "id": 388,
+      "name": "Antarktisz",
+      "href": "/cimkek/antarktisz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 965,
+      "name": "Argentína",
+      "href": "/cimkek/argentina",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 522,
+      "name": "Artúr mondakör",
+      "href": "/cimkek/artur-mondakor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1114,
+      "name": "Ausztria",
+      "href": "/cimkek/ausztria",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1149,
+      "name": "Ausztrália",
+      "href": "/cimkek/ausztralia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 924,
+      "name": "Balaton",
+      "href": "/cimkek/balaton",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1248,
+      "name": "Bangkok",
+      "href": "/cimkek/bangkok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1136,
+      "name": "Belgium",
+      "href": "/cimkek/belgium",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 713,
+      "name": "Berlin",
+      "href": "/cimkek/berlin",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 644,
+      "name": "Bollywood",
+      "href": "/cimkek/bollywood",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1257,
+      "name": "Borneó",
+      "href": "/cimkek/borneo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 954,
+      "name": "Boston",
+      "href": "/cimkek/boston",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 135,
+      "name": "Brazília",
+      "href": "/cimkek/brazilia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1137,
+      "name": "Brüsszel",
+      "href": "/cimkek/brusszel",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 469,
+      "name": "Budapest",
+      "href": "/cimkek/budapest",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 966,
+      "name": "Buenos Aires",
+      "href": "/cimkek/buenos-aires",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 768,
+      "name": "Burkina Faso-i",
+      "href": "/cimkek/burkina-faso-i",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 519,
+      "name": "CIA",
+      "href": "/cimkek/cia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 939,
+      "name": "Chicago",
+      "href": "/cimkek/chicago",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 985,
+      "name": "Chile",
+      "href": "/cimkek/chile",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1278,
+      "name": "Ciprus",
+      "href": "/cimkek/ciprus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 983,
+      "name": "Costa Rica-i",
+      "href": "/cimkek/costa-rica-i",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 997,
+      "name": "Csehország",
+      "href": "/cimkek/csehorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1002,
+      "name": "Csehszlovákia",
+      "href": "/cimkek/csehszlovakia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 881,
+      "name": "DC Comics",
+      "href": "/cimkek/dc-comics",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Minden, amit DC képregényből adaptáltak."
+    },
+    {
+      "id": 1118,
+      "name": "DVD/Blu-ray extra",
+      "href": "/cimkek/dvd-blu-ray-extra",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan kisfilmek, amelyek DVD/Blu-ray extraként (is) megjelentek."
+    },
+    {
+      "id": 630,
+      "name": "Dogma-film",
+      "href": "/cimkek/dogma-film",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "„A Dogme 95 egy avantgárd filmes mozgalom volt, amelyet 1995-ben indított a dán Lars von Trier és Thomas Vinterberg rendezők. A mozgalom eredményei a Dogma-filmek.” Forrás: https://hu.wikipedia.org/wiki/Dogma-filmek"
+    },
+    {
+      "id": 955,
+      "name": "Dánia",
+      "href": "/cimkek/dania",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 607,
+      "name": "Dél-Korea",
+      "href": "/cimkek/del-korea",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1281,
+      "name": "Egyesült Arab Emírségek",
+      "href": "/cimkek/egyesult-arab-emirsegek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 988,
+      "name": "Egyesült Arab Emírségek-i",
+      "href": "/cimkek/egyesult-arab-emirsegek-i",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 483,
+      "name": "Egyiptom",
+      "href": "/cimkek/egyiptom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1059,
+      "name": "Erdély",
+      "href": "/cimkek/erdely",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 223,
+      "name": "FBI",
+      "href": "/cimkek/fbi",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1258,
+      "name": "Finnország",
+      "href": "/cimkek/finnorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 8,
+      "name": "Franciaország",
+      "href": "/cimkek/franciaorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 510,
+      "name": "Föld",
+      "href": "/cimkek/fold",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 425,
+      "name": "Fülöp-szigeteki",
+      "href": "/cimkek/fulop-szigeteki",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1161,
+      "name": "Georgia állam",
+      "href": "/cimkek/georgia-allam",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 806,
+      "name": "Görögország",
+      "href": "/cimkek/gorogorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1178,
+      "name": "Hawaii",
+      "href": "/cimkek/hawaii",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Hawaiin játszódó vagy Hawaiiról szóló filmek."
+    },
+    {
+      "id": 1174,
+      "name": "Himalája",
+      "href": "/cimkek/himalaja",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 662,
+      "name": "Hold",
+      "href": "/cimkek/hold",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1028,
+      "name": "Hollandia",
+      "href": "/cimkek/hollandia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1254,
+      "name": "Hongkong",
+      "href": "/cimkek/hongkong",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 647,
+      "name": "India",
+      "href": "/cimkek/india",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1141,
+      "name": "Interpol",
+      "href": "/cimkek/interpol",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 820,
+      "name": "Irak",
+      "href": "/cimkek/irak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 656,
+      "name": "Irán",
+      "href": "/cimkek/iran",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 177,
+      "name": "Isten",
+      "href": "/cimkek/isten",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1286,
+      "name": "Izland",
+      "href": "/cimkek/izland",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1135,
+      "name": "Izrael",
+      "href": "/cimkek/izrael",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 609,
+      "name": "Japán",
+      "href": "/cimkek/japan-2",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Az országban játszódó filmek."
+    },
+    {
+      "id": 1123,
+      "name": "Kalifornia",
+      "href": "/cimkek/kalifornia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 549,
+      "name": "Kanada",
+      "href": "/cimkek/kanada",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 594,
+      "name": "Kolumbia",
+      "href": "/cimkek/kolumbia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 649,
+      "name": "Kuba",
+      "href": "/cimkek/kuba",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 81,
+      "name": "Kína",
+      "href": "/cimkek/kina",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 292,
+      "name": "LMBTQ",
+      "href": "/cimkek/lmbtq",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben a főszereplő LMBTQ és/vagy ez a témája a filmnek."
+    },
+    {
+      "id": 788,
+      "name": "Las Vegas",
+      "href": "/cimkek/las-vegas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 677,
+      "name": "Lengyelország",
+      "href": "/cimkek/lengyelorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 525,
+      "name": "London",
+      "href": "/cimkek/london",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 466,
+      "name": "Los Angeles",
+      "href": "/cimkek/los-angeles",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1256,
+      "name": "Madagaszkár",
+      "href": "/cimkek/madagaszkar",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 624,
+      "name": "Madrid",
+      "href": "/cimkek/madrid",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 9,
+      "name": "Magyarország",
+      "href": "/cimkek/magyarorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Magyarországon játszódó filmek."
+    },
+    {
+      "id": 625,
+      "name": "Marokkó",
+      "href": "/cimkek/marokko",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 467,
+      "name": "Mars",
+      "href": "/cimkek/mars",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 880,
+      "name": "Marvel Comics",
+      "href": "/cimkek/marvel-comics",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Minden, amit Marvel képregényből adaptáltak."
+    },
+    {
+      "id": 179,
+      "name": "Mexikó",
+      "href": "/cimkek/mexiko",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 43,
+      "name": "Mikulás",
+      "href": "/cimkek/mikulas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1199,
+      "name": "Moszkva",
+      "href": "/cimkek/moszkva",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1194,
+      "name": "New Orleans",
+      "href": "/cimkek/new-orleans",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Főként itt játszódó filmek."
+    },
+    {
+      "id": 182,
+      "name": "New York",
+      "href": "/cimkek/new-york",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 10,
+      "name": "Németország",
+      "href": "/cimkek/nemetorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Németországban játszódó filmek."
+    },
+    {
+      "id": 1230,
+      "name": "ONA",
+      "href": "/cimkek/ona",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 453,
+      "name": "OVA",
+      "href": "/cimkek/ova",
+      "kinds": [
+        "genre"
+      ],
+      "note": "https://hu.wikipedia.org/wiki/Original_Video_Animation"
+    },
+    {
+      "id": 110,
+      "name": "Olaszország",
+      "href": "/cimkek/olaszorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 680,
+      "name": "Oroszország",
+      "href": "/cimkek/oroszorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1095,
+      "name": "Oscar-díj",
+      "href": "/cimkek/oscar-dij",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Ezt a címkét azok a filmek kapják, amik Oscar-díjat nyertek, vagy Oscar-díjra jelölték őket."
+    },
+    {
+      "id": 999,
+      "name": "PTSD",
+      "href": "/cimkek/ptsd",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "poszttraumás stressz zavar"
+    },
+    {
+      "id": 1120,
+      "name": "Portugália",
+      "href": "/cimkek/portugalia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1129,
+      "name": "Pozsony",
+      "href": "/cimkek/pozsony",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 996,
+      "name": "Prága",
+      "href": "/cimkek/praga",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 754,
+      "name": "Puerto Ricó-i",
+      "href": "/cimkek/puerto-rico-i",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 278,
+      "name": "Párizs",
+      "href": "/cimkek/parizs",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1058,
+      "name": "Románia",
+      "href": "/cimkek/romania",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 589,
+      "name": "Róma",
+      "href": "/cimkek/roma",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 146,
+      "name": "Római Birodalom",
+      "href": "/cimkek/romai-birodalom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1261,
+      "name": "Saint Kitts és Nevis-i",
+      "href": "/cimkek/saint-kitts-es-nevis-i",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 918,
+      "name": "San Francisco",
+      "href": "/cimkek/san-francisco",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1145,
+      "name": "Sanghaj",
+      "href": "/cimkek/sanghaj",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1056,
+      "name": "Seattle",
+      "href": "/cimkek/seattle",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 488,
+      "name": "Skócia",
+      "href": "/cimkek/skocia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 731,
+      "name": "Spanyolország",
+      "href": "/cimkek/spanyolorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1205,
+      "name": "Svájc",
+      "href": "/cimkek/svajc",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1128,
+      "name": "Svédország",
+      "href": "/cimkek/svedorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 814,
+      "name": "Szicília",
+      "href": "/cimkek/szicilia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1103,
+      "name": "Szlovákia",
+      "href": "/cimkek/szlovakia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 681,
+      "name": "Szovjetunió",
+      "href": "/cimkek/szovjetunio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1196,
+      "name": "Texas",
+      "href": "/cimkek/texas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1244,
+      "name": "Thaiföld",
+      "href": "/cimkek/thaifold",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 719,
+      "name": "Tibet",
+      "href": "/cimkek/tibet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 610,
+      "name": "Tokió",
+      "href": "/cimkek/tokio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 663,
+      "name": "Törökország",
+      "href": "/cimkek/torokorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 26,
+      "name": "USA",
+      "href": "/cimkek/usa",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1197,
+      "name": "Ukrajna",
+      "href": "/cimkek/ukrajna",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1124,
+      "name": "Vajdaság",
+      "href": "/cimkek/vajdasag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 914,
+      "name": "Valentin-nap",
+      "href": "/cimkek/valentin-nap",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1195,
+      "name": "Velence",
+      "href": "/cimkek/velence",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Főként itt játszódó filmek."
+    },
+    {
+      "id": 215,
+      "name": "Wales",
+      "href": "/cimkek/wales",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 593,
+      "name": "Washington DC",
+      "href": "/cimkek/washington-dc",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1142,
+      "name": "Wyoming",
+      "href": "/cimkek/wyoming",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1300,
+      "name": "Zambia",
+      "href": "/cimkek/zambia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 912,
+      "name": "Zs-kategória",
+      "href": "/cimkek/zs-kategoria",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 24,
+      "name": "a világ megmentése",
+      "href": "/cimkek/a-vilag-megmentese",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Az emberiség, a Föld, a világ megmentéséről szóló filmek."
+    },
+    {
+      "id": 921,
+      "name": "a város megmentése",
+      "href": "/cimkek/a-varos-megmentese",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1298,
+      "name": "aeni",
+      "href": "/cimkek/aeni",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Koreai animációs filmek."
+    },
+    {
+      "id": 479,
+      "name": "afgán",
+      "href": "/cimkek/afgan",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 778,
+      "name": "afroamerikaiak",
+      "href": "/cimkek/afroamerikaiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 51,
+      "name": "akció",
+      "href": "/cimkek/akcio",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 409,
+      "name": "alacsony költségvetésű",
+      "href": "/cimkek/alacsony-koltsegvetesu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1109,
+      "name": "alakváltás",
+      "href": "/cimkek/alakvaltas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben a fő cselekményszál része, hogy valaki alakot vált, például emberből sárkánnyá alakul. Ne használd a címkét, ha elspoilerezi a cselekményt!"
+    },
+    {
+      "id": 648,
+      "name": "albán",
+      "href": "/cimkek/alban",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 442,
+      "name": "algír",
+      "href": "/cimkek/algir",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 340,
+      "name": "alkoholizmus",
+      "href": "/cimkek/alkoholizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1089,
+      "name": "alkímia",
+      "href": "/cimkek/alkimia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 604,
+      "name": "alternatív történelem",
+      "href": "/cimkek/alternativ-tortenelem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 831,
+      "name": "altáji humor",
+      "href": "/cimkek/altaji-humor",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 968,
+      "name": "alvászavar",
+      "href": "/cimkek/alvaszavar",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 271,
+      "name": "alzheimer-kór",
+      "href": "/cimkek/alzheimer-kor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 73,
+      "name": "amerikai",
+      "href": "/cimkek/amerikai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1051,
+      "name": "amerikai Dél",
+      "href": "/cimkek/amerikai-del",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 436,
+      "name": "amerikai foci",
+      "href": "/cimkek/amerikai-foci",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 890,
+      "name": "amerikai polgárháború",
+      "href": "/cimkek/amerikai-polgarhaboru",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 602,
+      "name": "amerikaiak",
+      "href": "/cimkek/amerikaiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben jellemzően amerikaiak szerepelnek, vagy legalább az egyik főszereplő amerikai."
+    },
+    {
+      "id": 540,
+      "name": "amisok",
+      "href": "/cimkek/amisok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 395,
+      "name": "amnézia",
+      "href": "/cimkek/amnezia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1265,
+      "name": "andorrai",
+      "href": "/cimkek/andorrai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1087,
+      "name": "android",
+      "href": "/cimkek/android",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1242,
+      "name": "angol",
+      "href": "/cimkek/angol",
+      "kinds": [
+        "nationality"
+      ],
+      "note": "Ha a film adatlapján azt látod: „Country: United Kingdom”, elsősorban használd az „egyesült királysági” címkét! Az angol címkét csak akkor használd ezen kívül, ha biztos vagy benne, hogy a gyártónak az Egyesült Királyságon belül Anglia területén van a székhelye."
+    },
+    {
+      "id": 1225,
+      "name": "angolai",
+      "href": "/cimkek/angolai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 875,
+      "name": "angolok",
+      "href": "/cimkek/angolok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 408,
+      "name": "angyal",
+      "href": "/cimkek/angyal",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 143,
+      "name": "anime",
+      "href": "/cimkek/anime",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 53,
+      "name": "animációs",
+      "href": "/cimkek/animacios",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 915,
+      "name": "anorexia",
+      "href": "/cimkek/anorexia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 454,
+      "name": "antihős",
+      "href": "/cimkek/antihos",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 987,
+      "name": "antropomorf főszereplő",
+      "href": "/cimkek/antropomorf-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1288,
+      "name": "anyaság",
+      "href": "/cimkek/anyasag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyekben egy anya a főszereplő, és a középpontban végig az anyasággal kapcsolatos megélései vannak."
+    },
+    {
+      "id": 1289,
+      "name": "apaság",
+      "href": "/cimkek/apasag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyekben egy apa a főszereplő, és a középpontban végig az apasággal kapcsolatos megélései vannak."
+    },
+    {
+      "id": 184,
+      "name": "apokalipszis",
+      "href": "/cimkek/apokalipszis",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1046,
+      "name": "arabok",
+      "href": "/cimkek/arabok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 205,
+      "name": "argentin",
+      "href": "/cimkek/argentin",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 584,
+      "name": "arisztokrácia",
+      "href": "/cimkek/arisztokracia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1237,
+      "name": "arubai",
+      "href": "/cimkek/arubai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1134,
+      "name": "aszexuális",
+      "href": "/cimkek/aszexualis",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 816,
+      "name": "asztrológia",
+      "href": "/cimkek/asztrologia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 934,
+      "name": "ateizmus",
+      "href": "/cimkek/ateizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 77,
+      "name": "ausztrál",
+      "href": "/cimkek/ausztral",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 882,
+      "name": "ausztrálok",
+      "href": "/cimkek/ausztralok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 270,
+      "name": "autizmus",
+      "href": "/cimkek/autizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 167,
+      "name": "autó",
+      "href": "/cimkek/auto",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek autókról vagy autó főszereplővel, vagy nagyrészt autóban játszódó filmek. Ne rakd rá egy filmre, csak mert van benne autó!"
+    },
+    {
+      "id": 366,
+      "name": "autós üldözés",
+      "href": "/cimkek/autos-uldozes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 438,
+      "name": "autóverseny",
+      "href": "/cimkek/autoverseny",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 603,
+      "name": "avantgárd",
+      "href": "/cimkek/avantgard",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1008,
+      "name": "azerbajdzsáni",
+      "href": "/cimkek/azerbajdzsani",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1031,
+      "name": "aztékok",
+      "href": "/cimkek/aztekok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1183,
+      "name": "bahamai",
+      "href": "/cimkek/bahamai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1190,
+      "name": "bahreini",
+      "href": "/cimkek/bahreini",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1110,
+      "name": "bakiparádé",
+      "href": "/cimkek/bakiparade",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A film után bevágott felvételek, ahol bemutatják, hogy rontották el a film egyes jeleneteit, és jókat lehet rajta nevetni."
+    },
+    {
+      "id": 298,
+      "name": "baleset",
+      "href": "/cimkek/baleset",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1214,
+      "name": "baleset",
+      "href": "/cimkek/baleset-2",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 457,
+      "name": "balett",
+      "href": "/cimkek/balett",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 844,
+      "name": "bangladesi",
+      "href": "/cimkek/bangladesi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 570,
+      "name": "bankrablás",
+      "href": "/cimkek/bankrablas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 256,
+      "name": "barátság",
+      "href": "/cimkek/baratsag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 872,
+      "name": "baseball",
+      "href": "/cimkek/baseball",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 556,
+      "name": "beatnemzedék",
+      "href": "/cimkek/beatnemzedek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 240,
+      "name": "belga",
+      "href": "/cimkek/belga",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1139,
+      "name": "belgák",
+      "href": "/cimkek/belgak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1301,
+      "name": "benini",
+      "href": "/cimkek/benini",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 885,
+      "name": "bentlakásos iskola",
+      "href": "/cimkek/bentlakasos-iskola",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 714,
+      "name": "berlini fal",
+      "href": "/cimkek/berlini-fal",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 485,
+      "name": "betegség",
+      "href": "/cimkek/betegseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 637,
+      "name": "bevándorló",
+      "href": "/cimkek/bevandorlo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 434,
+      "name": "bhutáni",
+      "href": "/cimkek/bhutani",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 526,
+      "name": "bibliai történet",
+      "href": "/cimkek/bibliai-tortenet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 699,
+      "name": "bishoujo",
+      "href": "/cimkek/bishoujo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 698,
+      "name": "bishounen",
+      "href": "/cimkek/bishounen",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Japán filmes kifejezés. Olyan művek, melyekben nagyon szép fiúk szerepelnek."
+    },
+    {
+      "id": 796,
+      "name": "biszexuális",
+      "href": "/cimkek/biszexualis",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A biszexuális kifejezés olyanokra vonatkozik, akik nem csak egy nemhez vonzódnak."
+    },
+    {
+      "id": 775,
+      "name": "bizalom",
+      "href": "/cimkek/bizalom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1240,
+      "name": "blaxploitation",
+      "href": "/cimkek/blaxploitation",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "https://en.wikipedia.org/wiki/Blaxploitation"
+    },
+    {
+      "id": 565,
+      "name": "bohóc",
+      "href": "/cimkek/bohoc",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1164,
+      "name": "bohózat",
+      "href": "/cimkek/bohozat",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 365,
+      "name": "bolgár",
+      "href": "/cimkek/bolgar",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 941,
+      "name": "bolíviai",
+      "href": "/cimkek/boliviai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 776,
+      "name": "bomba",
+      "href": "/cimkek/bomba",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 261,
+      "name": "bosnyák",
+      "href": "/cimkek/bosnyak",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 161,
+      "name": "bosszú",
+      "href": "/cimkek/bosszu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 335,
+      "name": "boszorkány",
+      "href": "/cimkek/boszorkany",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1054,
+      "name": "botswanai",
+      "href": "/cimkek/botswanai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 437,
+      "name": "bowling",
+      "href": "/cimkek/bowling",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 129,
+      "name": "brazil",
+      "href": "/cimkek/brazil",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1168,
+      "name": "bromance",
+      "href": "/cimkek/bromance",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "„szoros, nem szexuális jellegű barátság férfiak között” https://hu.wikipedia.org/wiki/Brománc"
+    },
+    {
+      "id": 720,
+      "name": "buddhizmus",
+      "href": "/cimkek/buddhizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 715,
+      "name": "buli",
+      "href": "/cimkek/buli",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 592,
+      "name": "bullying",
+      "href": "/cimkek/bullying",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 63,
+      "name": "burleszk",
+      "href": "/cimkek/burleszk",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 354,
+      "name": "bábfilm",
+      "href": "/cimkek/babfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1131,
+      "name": "bántalmazás",
+      "href": "/cimkek/bantalmazas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1130,
+      "name": "bánya",
+      "href": "/cimkek/banya",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 498,
+      "name": "bébiszitter",
+      "href": "/cimkek/bebiszitter",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 134,
+      "name": "bérgyilkos",
+      "href": "/cimkek/bergyilkos",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 239,
+      "name": "bíróság",
+      "href": "/cimkek/birosag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 21,
+      "name": "börtön",
+      "href": "/cimkek/borton",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 981,
+      "name": "bürokrácia",
+      "href": "/cimkek/burokracia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 616,
+      "name": "bűnöző",
+      "href": "/cimkek/bunozo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 688,
+      "name": "bűvész",
+      "href": "/cimkek/buvesz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1153,
+      "name": "cetek",
+      "href": "/cimkek/cetek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 582,
+      "name": "cheerleading",
+      "href": "/cimkek/cheerleading",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1085,
+      "name": "chibi",
+      "href": "/cimkek/chibi",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Csak olyan animékre rakd rá, amelyekben a karakterábrázolás jellemzően chibi! Ha csak néha az, ne használd rá ezt a címkét!"
+    },
+    {
+      "id": 495,
+      "name": "chilei",
+      "href": "/cimkek/chilei",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 931,
+      "name": "cigány",
+      "href": "/cimkek/cigany",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 916,
+      "name": "ciprusi",
+      "href": "/cimkek/ciprusi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 401,
+      "name": "cirkusz",
+      "href": "/cimkek/cirkusz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 542,
+      "name": "cross-dressing",
+      "href": "/cimkek/cross-dressing",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, amelyekben a főszereplő egy másik nemnek öltözik."
+    },
+    {
+      "id": 1025,
+      "name": "crossover",
+      "href": "/cimkek/crossover",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 235,
+      "name": "család",
+      "href": "/cimkek/csalad",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1007,
+      "name": "családi",
+      "href": "/cimkek/csaladi",
+      "kinds": [
+        "genre"
+      ],
+      "note": "6-11 éveseknek is megfelelő filmek, melyeket az egész család együtt nézhet."
+    },
+    {
+      "id": 800,
+      "name": "családi titok",
+      "href": "/cimkek/csaladi-titok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 155,
+      "name": "családon belüli erőszak",
+      "href": "/cimkek/csaladon-beluli-eroszak",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 577,
+      "name": "csalás",
+      "href": "/cimkek/csalas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1271,
+      "name": "csebol",
+      "href": "/cimkek/csebol",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Családi alapítású dél-koreai óriásvállalatokról szóló filmek."
+    },
+    {
+      "id": 250,
+      "name": "cseh",
+      "href": "/cimkek/cseh",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 995,
+      "name": "csehek",
+      "href": "/cimkek/csehek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 378,
+      "name": "csehszlovák",
+      "href": "/cimkek/csehszlovak",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1187,
+      "name": "cselló",
+      "href": "/cimkek/csello",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 737,
+      "name": "cseléd",
+      "href": "/cimkek/cseled",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 216,
+      "name": "cserkészet",
+      "href": "/cimkek/cserkeszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 815,
+      "name": "csillagászat",
+      "href": "/cimkek/csillagaszat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1227,
+      "name": "csonkítás",
+      "href": "/cimkek/csonkitas",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 300,
+      "name": "csábítás",
+      "href": "/cimkek/csabitas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 770,
+      "name": "csádi",
+      "href": "/cimkek/csadi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 203,
+      "name": "cyberpunk",
+      "href": "/cimkek/cyberpunk",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 451,
+      "name": "cápa",
+      "href": "/cimkek/capa",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 605,
+      "name": "dadaizmus",
+      "href": "/cimkek/dadaizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1234,
+      "name": "dandere főszereplő",
+      "href": "/cimkek/dandere-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Szociális gátlásokkal és félénk attitűddel rendelkező, általában női karakter."
+    },
+    {
+      "id": 993,
+      "name": "death game",
+      "href": "/cimkek/death-game",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 566,
+      "name": "depresszió",
+      "href": "/cimkek/depresszio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1011,
+      "name": "deszkás",
+      "href": "/cimkek/deszkas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Gördeszkásokról vagy snowboardosokról (hódeszkásokról) szóló filmek."
+    },
+    {
+      "id": 1009,
+      "name": "dieselpunk",
+      "href": "/cimkek/dieselpunk",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 974,
+      "name": "diktatúra",
+      "href": "/cimkek/diktatura",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 975,
+      "name": "diktátor",
+      "href": "/cimkek/diktator",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 275,
+      "name": "dinoszaurusz",
+      "href": "/cimkek/dinoszaurusz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1239,
+      "name": "direct-to-video",
+      "href": "/cimkek/direct-to-video",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Csak adathordozón (pl. VHS, DVD) megjelent filmek. Az IMDb-n a címsor alatt „video” címkével ellátva szerepelnek az ilyen filmek."
+    },
+    {
+      "id": 514,
+      "name": "diszkrimináció",
+      "href": "/cimkek/diszkriminacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 327,
+      "name": "disztópia",
+      "href": "/cimkek/disztopia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A disztópia vagy antiutópia egy társadalom víziója, mely ellentétes az utópiával. Gyakran negatív jövőképet mutat. A disztopikus társadalmakban gyakran az életkörülmények nyomorúságosak, a szenvedés, a szegénység, az elnyomás, az erőszak, járványok és szennyeződések jellemzik"
+    },
+    {
+      "id": 402,
+      "name": "divat",
+      "href": "/cimkek/divat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 906,
+      "name": "diák",
+      "href": "/cimkek/diak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1215,
+      "name": "dohányzás",
+      "href": "/cimkek/dohanyzas",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 246,
+      "name": "dokumentumfilm",
+      "href": "/cimkek/dokumentumfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 884,
+      "name": "dominikai",
+      "href": "/cimkek/dominikai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1094,
+      "name": "donghua",
+      "href": "/cimkek/donghua",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Kínai animációs filmek."
+    },
+    {
+      "id": 1267,
+      "name": "doppelgänger",
+      "href": "/cimkek/doppelganger",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Csak akkor használd, ha nem spoileres a film tartalmára nézve!"
+    },
+    {
+      "id": 245,
+      "name": "dorama",
+      "href": "/cimkek/dorama",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 710,
+      "name": "dramedy",
+      "href": "/cimkek/dramedy",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 35,
+      "name": "drog",
+      "href": "/cimkek/drog",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 783,
+      "name": "drogdíler",
+      "href": "/cimkek/drogdiler",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1209,
+      "name": "droghasználat",
+      "href": "/cimkek/droghasznalat",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 725,
+      "name": "druida",
+      "href": "/cimkek/druida",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 56,
+      "name": "dráma",
+      "href": "/cimkek/drama",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1010,
+      "name": "dzsungel",
+      "href": "/cimkek/dzsungel",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 115,
+      "name": "dán",
+      "href": "/cimkek/dan",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 272,
+      "name": "dél-afrikai",
+      "href": "/cimkek/del-afrikai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 78,
+      "name": "dél-koreai",
+      "href": "/cimkek/del-koreai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": "Csak az 1945 utáni dél-koreai filmekhez használjátok ezt a címkét!"
+    },
+    {
+      "id": 618,
+      "name": "démon",
+      "href": "/cimkek/demon",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1275,
+      "name": "démoni megszállás",
+      "href": "/cimkek/demoni-megszallas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1093,
+      "name": "díjátadó",
+      "href": "/cimkek/dijatado",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1232,
+      "name": "eastern",
+      "href": "/cimkek/eastern",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "https://hu.wikipedia.org/wiki/Eastern"
+    },
+    {
+      "id": 692,
+      "name": "ecchi",
+      "href": "/cimkek/ecchi",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 945,
+      "name": "ecuadori",
+      "href": "/cimkek/ecuadori",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 901,
+      "name": "edzés",
+      "href": "/cimkek/edzes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 883,
+      "name": "efebofília",
+      "href": "/cimkek/efebofilia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 374,
+      "name": "egyedülálló szülő",
+      "href": "/cimkek/egyedulallo-szulo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 74,
+      "name": "egyesült királysági",
+      "href": "/cimkek/egyesult-kiralysagi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 49,
+      "name": "egyetem",
+      "href": "/cimkek/egyetem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 478,
+      "name": "egyiptomi",
+      "href": "/cimkek/egyiptomi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1284,
+      "name": "egysnittes",
+      "href": "/cimkek/egysnittes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, amelyeket úgy készítettek el, mintha egyben vették volna fel az egészet. Ha valóban egyben vették fel, használd a „valódi egysnittes” címkét."
+    },
+    {
+      "id": 895,
+      "name": "egyszarvú",
+      "href": "/cimkek/egyszarvu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1302,
+      "name": "egér",
+      "href": "/cimkek/eger",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 950,
+      "name": "egészséges életmód",
+      "href": "/cimkek/egeszseges-eletmod",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1154,
+      "name": "elefánt",
+      "href": "/cimkek/elefant",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1171,
+      "name": "elefántcsontparti",
+      "href": "/cimkek/elefantcsontparti",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1086,
+      "name": "elf",
+      "href": "/cimkek/elf",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Fantasy elfek, a karácsonyi elfes filmekre ne rakd rá!"
+    },
+    {
+      "id": 807,
+      "name": "eljegyzés",
+      "href": "/cimkek/eljegyzes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1098,
+      "name": "elkaszált sorozat",
+      "href": "/cimkek/elkaszalt-sorozat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan sorozat, amelyet még nem terveztek lezárni, de mivel nem rendelték be a következő évadát, befejezetlenül maradt."
+    },
+    {
+      "id": 22,
+      "name": "elmegyógyintézet",
+      "href": "/cimkek/elmegyogyintezet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 767,
+      "name": "elnök",
+      "href": "/cimkek/elnok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 2,
+      "name": "első világháború",
+      "href": "/cimkek/elso-vilaghaboru",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 654,
+      "name": "eltűnt személy",
+      "href": "/cimkek/eltunt-szemely",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1192,
+      "name": "előzményfilm",
+      "href": "/cimkek/elozmenyfilm",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan film, amely más, korábban megjelent film(ek)nek az előzménye cselekmény szerint."
+    },
+    {
+      "id": 971,
+      "name": "emberiség",
+      "href": "/cimkek/emberiseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 396,
+      "name": "emberrablás",
+      "href": "/cimkek/emberrablas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 171,
+      "name": "emlékek",
+      "href": "/cimkek/emlekek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 164,
+      "name": "erdő",
+      "href": "/cimkek/erdo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Ezt a címkét olyan filmekre tedd rá, amik a játékidő több mint felében erdőben játszódnak."
+    },
+    {
+      "id": 308,
+      "name": "erotikus",
+      "href": "/cimkek/erotikus",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 824,
+      "name": "erotikus munka",
+      "href": "/cimkek/erotikus-munka",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 132,
+      "name": "erőszak",
+      "href": "/cimkek/eroszak",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 111,
+      "name": "esküvő",
+      "href": "/cimkek/eskuvo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 821,
+      "name": "etióp",
+      "href": "/cimkek/etiop",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1294,
+      "name": "eurospy",
+      "href": "/cimkek/eurospy",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Az eurospy (vagy spaghetti spy) filmek a kémfilmek egy műfaja, melyeket leginkább Olaszországban, Franciaországban és Spanyolországban gyártottak, 1962-től (Dr. No megjelenése) a ’70-es évek közepéig. Cselekményükben, stílusukban vagy a James Bond-filmeket utánozták, vagy azokat parodizálták ki."
+    },
+    {
+      "id": 972,
+      "name": "evolúció",
+      "href": "/cimkek/evolucio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 991,
+      "name": "expedíció",
+      "href": "/cimkek/expedicio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 749,
+      "name": "exploitation",
+      "href": "/cimkek/exploitation",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1176,
+      "name": "extrém sport",
+      "href": "/cimkek/extrem-sport",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1052,
+      "name": "ezotéria",
+      "href": "/cimkek/ezoteria",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 65,
+      "name": "fantasy",
+      "href": "/cimkek/fantasy",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Csak olyan filmekre tedd rá, amelyek kidolgozott fantasy világban (is) játszódnak. Ne rakd rá mesékre, csak mert van bennük varázslat!"
+    },
+    {
+      "id": 762,
+      "name": "farkas",
+      "href": "/cimkek/farkas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 946,
+      "name": "fasizmus",
+      "href": "/cimkek/fasizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 782,
+      "name": "fegyver",
+      "href": "/cimkek/fegyver",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 984,
+      "name": "fehérorosz",
+      "href": "/cimkek/feherorosz",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1143,
+      "name": "fejvadász",
+      "href": "/cimkek/fejvadasz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 249,
+      "name": "fekete humor",
+      "href": "/cimkek/fekete-humor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 61,
+      "name": "fekete-fehér",
+      "href": "/cimkek/fekete-feher",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 733,
+      "name": "felnőtté válás",
+      "href": "/cimkek/felnotte-valas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 528,
+      "name": "festmény",
+      "href": "/cimkek/festmeny",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 500,
+      "name": "festészet",
+      "href": "/cimkek/festeszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1014,
+      "name": "fiatalkor",
+      "href": "/cimkek/fiatalkor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 87,
+      "name": "film noir",
+      "href": "/cimkek/film-noir",
+      "kinds": [
+        "genre"
+      ],
+      "note": "A film noir (franciául „fekete film”) filmstílus, amit elsősorban a hollywoodi bűnügyi drámák, krimik jellemzőjeként használnak, legfőképp amelyeknél kiemelt szerepet játszik az ambivalens erkölcs és a szexuális motiváció. Emellett gyakran hivatkoznak rá önálló, a bűnügyi filmnek alárendelt műfajként. A klasszikus film noir utolsó alkotásának Orson Welles A gonosz érintése (1958) című filmjét tartják."
+    },
+    {
+      "id": 1144,
+      "name": "filmesszé",
+      "href": "/cimkek/filmessze",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Újabb keletű filmműfaj, a cselekvő film egyik változata; voltaképpen vitafilm, amely izgalmas közéleti kérdéseket boncolgat. Forrás: kislexikon.hu"
+    },
+    {
+      "id": 1140,
+      "name": "filmetűd",
+      "href": "/cimkek/filmetud",
+      "kinds": [
+        "genre"
+      ],
+      "note": "A zenei etűdhöz hasonló nyelvezetű és felépítésű filmműfaj; intim, költői kisfilm, amely elsősorban az emberi bensőben lezajló folyamatok képi ábrázolására vállalkozik. Forrás: kislexikon.hu"
+    },
+    {
+      "id": 241,
+      "name": "filmipar",
+      "href": "/cimkek/filmipar",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 496,
+      "name": "filozófia",
+      "href": "/cimkek/filozofia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 268,
+      "name": "finn",
+      "href": "/cimkek/finn",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1259,
+      "name": "finnek",
+      "href": "/cimkek/finnek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1255,
+      "name": "flashback",
+      "href": "/cimkek/flashback",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 920,
+      "name": "foglalkoztató",
+      "href": "/cimkek/foglalkoztato",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan (főként) gyerekműsorok, amelyek „interaktívak”, azaz kiszólnak a gyerekekhez és feladatmegoldásra buzdítják őket."
+    },
+    {
+      "id": 160,
+      "name": "fogság",
+      "href": "/cimkek/fogsag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 562,
+      "name": "fogyatékkal élő",
+      "href": "/cimkek/fogyatekkal-elo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Bármilyen testi vagy értelmi fogyatékkal élő emberekről szóló filmek. https://hu.wikipedia.org/wiki/Fogyatékosság"
+    },
+    {
+      "id": 1228,
+      "name": "fojtogatás",
+      "href": "/cimkek/fojtogatas",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 802,
+      "name": "folklór",
+      "href": "/cimkek/folklor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 416,
+      "name": "footage",
+      "href": "/cimkek/footage",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 505,
+      "name": "forradalom",
+      "href": "/cimkek/forradalom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 71,
+      "name": "francia",
+      "href": "/cimkek/francia",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 723,
+      "name": "franciák",
+      "href": "/cimkek/franciak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben jellemzően franciák szerepelnek, vagy legalább az egyik főszereplő francia."
+    },
+    {
+      "id": 900,
+      "name": "futás",
+      "href": "/cimkek/futas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 943,
+      "name": "fényképészet",
+      "href": "/cimkek/fenykepeszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 518,
+      "name": "féreglyuk",
+      "href": "/cimkek/fereglyuk",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 679,
+      "name": "férfi főszereplő",
+      "href": "/cimkek/ferfi-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A főszereplő nemére vonatkozó címke, kortól függetlenül."
+    },
+    {
+      "id": 963,
+      "name": "fóbia",
+      "href": "/cimkek/fobia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1036,
+      "name": "fúvós hangszer",
+      "href": "/cimkek/fuvos-hangszer",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 557,
+      "name": "független film",
+      "href": "/cimkek/fuggetlen-film",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 400,
+      "name": "függőség",
+      "href": "/cimkek/fuggoseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1078,
+      "name": "ga-anime",
+      "href": "/cimkek/ga-anime",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Japán filmes kifejezés. A ga (festés) és nime (animáció) szavakból. Egy újfajta trend, amelyet a Toei Animation stúdió hozott létre 2006-ban. Csak rajzból, festményekből álló anime, amely szinkronhanggal és zenével társul. Az eredmény egy merengő és lassú, művészi animáció."
+    },
+    {
+      "id": 1306,
+      "name": "gaboni",
+      "href": "/cimkek/gaboni",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1077,
+      "name": "gaiden",
+      "href": "/cimkek/gaiden",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Japán filmes kifejezés. Jelentése: melléktörténet. Általában olyan kiadványokra utal, amik egy korábban megjelent alkotásnak hivatalosan sem a folytatása, sem az előzménye. Például néhány gaiden újra elmeséli az eredeti történetet egy másik karakter szemszögéből."
+    },
+    {
+      "id": 430,
+      "name": "gasztro-reality",
+      "href": "/cimkek/gasztro-reality",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 494,
+      "name": "gasztronómia",
+      "href": "/cimkek/gasztronomia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 529,
+      "name": "gazdagság",
+      "href": "/cimkek/gazdagsag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1088,
+      "name": "gazdasági válság",
+      "href": "/cimkek/gazdasagi-valsag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 704,
+      "name": "geek",
+      "href": "/cimkek/geek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 82,
+      "name": "gender",
+      "href": "/cimkek/gender",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben megkérdőjeleződik az adott társadalomban aktuálisan elterjedt nemi szerep (pl. hogy a férfi harcol és kenyeret keres, a nő gyereket nevel és varrogat)."
+    },
+    {
+      "id": 334,
+      "name": "gengszter",
+      "href": "/cimkek/gengszter",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1022,
+      "name": "ghánai",
+      "href": "/cimkek/ghanai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 413,
+      "name": "giallo",
+      "href": "/cimkek/giallo",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1035,
+      "name": "gitár",
+      "href": "/cimkek/gitar",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 148,
+      "name": "gladiátor",
+      "href": "/cimkek/gladiator",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1293,
+      "name": "golf",
+      "href": "/cimkek/golf",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 942,
+      "name": "grönlandi",
+      "href": "/cimkek/gronlandi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 423,
+      "name": "grúz",
+      "href": "/cimkek/gruz",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 419,
+      "name": "guatemalai",
+      "href": "/cimkek/guatemalai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 655,
+      "name": "guineai",
+      "href": "/cimkek/guineai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1307,
+      "name": "gyaku hāremu",
+      "href": "/cimkek/gyaku-haremu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "nő-orientált többszereplős szerelmi kapcsolat („fordított hárem”)"
+    },
+    {
+      "id": 350,
+      "name": "gyermek főszereplő",
+      "href": "/cimkek/gyermek-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Azokat a filmeket értjük alatta, amelyekben a főszereplő a 0-9 éves korosztályba tartozik."
+    },
+    {
+      "id": 1277,
+      "name": "gyermek holttest",
+      "href": "/cimkek/gyermek-holttest",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1313,
+      "name": "gyermekbántalmazás",
+      "href": "/cimkek/gyermekbantalmazas",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 898,
+      "name": "gyermekkor",
+      "href": "/cimkek/gyermekkor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 874,
+      "name": "gyermeknevelés",
+      "href": "/cimkek/gyermekneveles",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1064,
+      "name": "gyilkos teremtmény",
+      "href": "/cimkek/gyilkos-teremtmeny",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Gyilkos állatokról, szörnyekről, űrlényekről stb. szóló filmek."
+    },
+    {
+      "id": 163,
+      "name": "gyilkosság",
+      "href": "/cimkek/gyilkossag",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 575,
+      "name": "gyász",
+      "href": "/cimkek/gyasz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1200,
+      "name": "gyűlölet",
+      "href": "/cimkek/gyulolet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1092,
+      "name": "gálaműsor",
+      "href": "/cimkek/galamusor",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 274,
+      "name": "génmanipuláció",
+      "href": "/cimkek/genmanipulacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 664,
+      "name": "gótikus",
+      "href": "/cimkek/gotikus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 328,
+      "name": "görög",
+      "href": "/cimkek/gorog",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 595,
+      "name": "görögök",
+      "href": "/cimkek/gorogok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 702,
+      "name": "hacker",
+      "href": "/cimkek/hacker",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 450,
+      "name": "haditengerészet",
+      "href": "/cimkek/haditengereszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 145,
+      "name": "hadsereg",
+      "href": "/cimkek/hadsereg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 929,
+      "name": "hagyomány",
+      "href": "/cimkek/hagyomany",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 845,
+      "name": "haiti",
+      "href": "/cimkek/haiti",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 5,
+      "name": "hajléktalanság",
+      "href": "/cimkek/hajlektalansag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 516,
+      "name": "hajó",
+      "href": "/cimkek/hajo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 552,
+      "name": "halloween",
+      "href": "/cimkek/halloween",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 563,
+      "name": "hallássérült",
+      "href": "/cimkek/hallasserult",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 23,
+      "name": "haláleset",
+      "href": "/cimkek/halaleset",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1217,
+      "name": "halálos betegség",
+      "href": "/cimkek/halalos-betegseg",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1016,
+      "name": "hanti",
+      "href": "/cimkek/hanti",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 295,
+      "name": "harc",
+      "href": "/cimkek/harc",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 325,
+      "name": "harcművészet",
+      "href": "/cimkek/harcmuveszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 908,
+      "name": "hatalom",
+      "href": "/cimkek/hatalom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 299,
+      "name": "hazugság",
+      "href": "/cimkek/hazugsag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1033,
+      "name": "hegedű",
+      "href": "/cimkek/hegedu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 501,
+      "name": "hegy",
+      "href": "/cimkek/hegy",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1175,
+      "name": "hegymászás",
+      "href": "/cimkek/hegymaszas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1074,
+      "name": "hentai",
+      "href": "/cimkek/hentai",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1082,
+      "name": "hermafrodita főszereplő",
+      "href": "/cimkek/hermafrodita-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 265,
+      "name": "hidegháború",
+      "href": "/cimkek/hideghaboru",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 838,
+      "name": "hiphop",
+      "href": "/cimkek/hiphop",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 162,
+      "name": "hipnózis",
+      "href": "/cimkek/hipnozis",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 95,
+      "name": "holland",
+      "href": "/cimkek/holland",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 887,
+      "name": "holokauszt",
+      "href": "/cimkek/holokauszt",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1276,
+      "name": "holttest",
+      "href": "/cimkek/holttest",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 293,
+      "name": "homoszexualitás",
+      "href": "/cimkek/homoszexualitas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyeknek központi témája a homoszexualitás, vagy főszereplője homoszexuális."
+    },
+    {
+      "id": 141,
+      "name": "hongkongi",
+      "href": "/cimkek/hongkongi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 926,
+      "name": "horgászat",
+      "href": "/cimkek/horgaszat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 86,
+      "name": "horror",
+      "href": "/cimkek/horror",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 260,
+      "name": "horvát",
+      "href": "/cimkek/horvat",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 759,
+      "name": "hotel",
+      "href": "/cimkek/hotel",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 102,
+      "name": "háború",
+      "href": "/cimkek/haboru",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 64,
+      "name": "háborús",
+      "href": "/cimkek/haborus",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 736,
+      "name": "hárem",
+      "href": "/cimkek/harem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 452,
+      "name": "házasság",
+      "href": "/cimkek/hazassag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 537,
+      "name": "házastárs szülője",
+      "href": "/cimkek/hazastars-szuloje",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 44,
+      "name": "hírnév",
+      "href": "/cimkek/hirnev",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1062,
+      "name": "hüllő",
+      "href": "/cimkek/hullo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 288,
+      "name": "hűtlenség",
+      "href": "/cimkek/hutlenseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 509,
+      "name": "idegen bolygó",
+      "href": "/cimkek/idegen-bolygo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 511,
+      "name": "idegen életforma",
+      "href": "/cimkek/idegen-eletforma",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Földönkívüli vírusok, intelligens óceánok, és egyéb nem kifejezetten „lényszerű” űrbéli életformák. A hagyományos értelemben vett űrlényekre használd az „űrlény” címkét!"
+    },
+    {
+      "id": 928,
+      "name": "idol",
+      "href": "/cimkek/idol",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyekben a központi téma az idoljelenség (pl. egy imádott énekesről szól). Ne rakd rá olyan filmekre, amelyekben idolok játszanak."
+    },
+    {
+      "id": 1180,
+      "name": "időhurok",
+      "href": "/cimkek/idohurok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben egy adott időszakot újra és újra átélnek a szereplők (általában egy adott napot), azaz folytonosan visszaugranak az időben."
+    },
+    {
+      "id": 1152,
+      "name": "időparadoxon",
+      "href": "/cimkek/idoparadoxon",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 15,
+      "name": "időskor",
+      "href": "/cimkek/idoskor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 149,
+      "name": "időutazás",
+      "href": "/cimkek/idoutazas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 345,
+      "name": "ifjúsági",
+      "href": "/cimkek/ifjusagi",
+      "kinds": [
+        "genre"
+      ],
+      "note": "10-16 éveseknek szánt filmek."
+    },
+    {
+      "id": 267,
+      "name": "igaz történet alapján",
+      "href": "/cimkek/igaz-tortenet-alapjan",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1218,
+      "name": "ijesztő szereplő",
+      "href": "/cimkek/ijeszto-szereplo",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 332,
+      "name": "ikrek",
+      "href": "/cimkek/ikrek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyekben ikrek a főszereplők (vagy főgonoszak), vagy ez a központi témája a filmnek."
+    },
+    {
+      "id": 188,
+      "name": "indiai",
+      "href": "/cimkek/indiai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1065,
+      "name": "indiaiak",
+      "href": "/cimkek/indiaiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 459,
+      "name": "indiánok",
+      "href": "/cimkek/indianok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyekben a főszereplő indián, vagy a film fő témája az indiánokkal való kapcsolata a főhősnek, vagy a film maga az indiánokról szól. Ha van a filmben egy indián mellékszereplő, amiatt ne rakd rá."
+    },
+    {
+      "id": 254,
+      "name": "indonéz",
+      "href": "/cimkek/indonez",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 397,
+      "name": "informatika",
+      "href": "/cimkek/informatika",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1117,
+      "name": "interaktív",
+      "href": "/cimkek/interaktiv",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyek cselekményét a néző befolyásolhatja."
+    },
+    {
+      "id": 1127,
+      "name": "interjú",
+      "href": "/cimkek/interju",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan dokumentumfilmek, amelyekben interjú is van."
+    },
+    {
+      "id": 700,
+      "name": "internet",
+      "href": "/cimkek/internet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 722,
+      "name": "iraki",
+      "href": "/cimkek/iraki",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 181,
+      "name": "iráni",
+      "href": "/cimkek/irani",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1075,
+      "name": "isekai",
+      "href": "/cimkek/isekai",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Japán műfaj. Az ilyen művekben a főszereplő – aki általában egy földi, átlagember – egy párhuzamos, alternatív világba kerül, legtöbbször idézés, reinkarnáció, baleset/halál vagy isteni beavatkozás hatására."
+    },
+    {
+      "id": 48,
+      "name": "iskola",
+      "href": "/cimkek/iskola",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 294,
+      "name": "ismeretterjesztő",
+      "href": "/cimkek/ismeretterjeszto",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 896,
+      "name": "istenek",
+      "href": "/cimkek/istenek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 658,
+      "name": "iszlám",
+      "href": "/cimkek/iszlam",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1303,
+      "name": "iyashikei",
+      "href": "/cimkek/iyashikei",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Az Iyashikei (癒し系) a Slice of Life anime egyik alműfaja, amelynek célja, hogy „gyógyító”, megnyugtató hatást gyakoroljon a nézőre. Az ilyen típusú animékre általában epizodikus felépítés jellemző, kevés vagy egyáltalán nincs bennük konfliktus, és a szereplők békés mindennapjait mutatják be. Ezek a történetek gyakran a nyugodt vidéken játszódnak, de előfordulhatnak más helyszíneken is, például otthon, munkahelyen vagy iskolában. Jellegzetes elemeik közé tartozik a lágy hangulat, a megnyugtató zene, valamint a gyönyörűen kidolgozott háttérképek."
+    },
+    {
+      "id": 309,
+      "name": "izlandi",
+      "href": "/cimkek/izlandi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 709,
+      "name": "izoláció",
+      "href": "/cimkek/izolacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, ahol a főszereplő(k) pszichéjét jelentősen befolyásolja a fizikai elzártság, vagy a fizikai elzártság a lényege a filmnek."
+    },
+    {
+      "id": 304,
+      "name": "izraeli",
+      "href": "/cimkek/izraeli",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1138,
+      "name": "izraeliek",
+      "href": "/cimkek/izraeliek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 869,
+      "name": "jamaicai",
+      "href": "/cimkek/jamaicai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 72,
+      "name": "japán",
+      "href": "/cimkek/japan",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 597,
+      "name": "japánok",
+      "href": "/cimkek/japanok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben jellemzően japánok szerepelnek, vagy legalább az egyik főszereplő japán."
+    },
+    {
+      "id": 935,
+      "name": "jemeni",
+      "href": "/cimkek/jemeni",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1170,
+      "name": "jeti",
+      "href": "/cimkek/jeti",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 337,
+      "name": "jog",
+      "href": "/cimkek/jog",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 728,
+      "name": "jordán",
+      "href": "/cimkek/jordan",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 697,
+      "name": "josei",
+      "href": "/cimkek/josei",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 258,
+      "name": "jugoszláv",
+      "href": "/cimkek/jugoszlav",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1111,
+      "name": "juujin főszereplő",
+      "href": "/cimkek/juujin-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan karakter, aki bár ember, de vannak állati testrészei (fülek és/vagy farok). A kifejezés nem összekeverendő a furry és az antropomorf fogalmakkal, mert azokban az esetekben egyértelműen állatokról, nem emberi lényekről van szó, akiknek emberi tulajdonságaik és viselkedésük van."
+    },
+    {
+      "id": 201,
+      "name": "járvány",
+      "href": "/cimkek/jarvany",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 116,
+      "name": "játék",
+      "href": "/cimkek/jatek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyek egy játékról szólnak, legyen ez akár lego, gonosz baba, társasjáték stb. Ne rakd rá videójáték-adaptációkra, erre külön címke van. Vetélkedőkre szintén ne használd."
+    },
+    {
+      "id": 1090,
+      "name": "játékadaptáció",
+      "href": "/cimkek/jatekadaptacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Játékok alapján készített filmek (pl. Lego vagy társasjátékok). A videojátékok alapján készített filmekhez a videojátékadaptáció címkét használd!"
+    },
+    {
+      "id": 1246,
+      "name": "játékfejlesztés",
+      "href": "/cimkek/jatekfejlesztes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1159,
+      "name": "jégkorong",
+      "href": "/cimkek/jegkorong",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 544,
+      "name": "jóslat",
+      "href": "/cimkek/joslat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 11,
+      "name": "jövő",
+      "href": "/cimkek/jovo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 746,
+      "name": "kaiju",
+      "href": "/cimkek/kaiju",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 54,
+      "name": "kaland",
+      "href": "/cimkek/kaland",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 217,
+      "name": "kalóz",
+      "href": "/cimkek/kaloz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 810,
+      "name": "kamaradráma",
+      "href": "/cimkek/kamaradrama",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Egy helyszínen, kevés szereplővel játszódó film."
+    },
+    {
+      "id": 484,
+      "name": "kamasz főszereplő",
+      "href": "/cimkek/kamasz-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Azokat a filmeket értjük alatta, amelyekben a főszereplő a 10-18 éves korosztályba esik."
+    },
+    {
+      "id": 899,
+      "name": "kamaszkor",
+      "href": "/cimkek/kamaszkor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 590,
+      "name": "kambodzsai",
+      "href": "/cimkek/kambodzsai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 891,
+      "name": "kameruni",
+      "href": "/cimkek/kameruni",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 659,
+      "name": "kamion",
+      "href": "/cimkek/kamion",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 75,
+      "name": "kanadai",
+      "href": "/cimkek/kanadai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1029,
+      "name": "kanadaiak",
+      "href": "/cimkek/kanadaiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 555,
+      "name": "kannibalizmus",
+      "href": "/cimkek/kannibalizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 554,
+      "name": "kannibál",
+      "href": "/cimkek/kannibal",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 636,
+      "name": "kapunyitási pánik",
+      "href": "/cimkek/kapunyitasi-panik",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 576,
+      "name": "kapuzárási pánik",
+      "href": "/cimkek/kapuzarasi-panik",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1116,
+      "name": "karantén",
+      "href": "/cimkek/karanten",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 567,
+      "name": "karrier",
+      "href": "/cimkek/karrier",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 42,
+      "name": "karácsony",
+      "href": "/cimkek/karacsony",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 221,
+      "name": "kaszinó",
+      "href": "/cimkek/kaszino",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 433,
+      "name": "katalán",
+      "href": "/cimkek/katalan",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 727,
+      "name": "katari",
+      "href": "/cimkek/katari",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 922,
+      "name": "katasztrófa",
+      "href": "/cimkek/katasztrofa",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 290,
+      "name": "katasztrófafilm",
+      "href": "/cimkek/katasztrofafilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 614,
+      "name": "katona",
+      "href": "/cimkek/katona",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 213,
+      "name": "kazah",
+      "href": "/cimkek/kazah",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 462,
+      "name": "keletnémet",
+      "href": "/cimkek/keletnemet",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 724,
+      "name": "kelták",
+      "href": "/cimkek/keltak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 732,
+      "name": "kenyai",
+      "href": "/cimkek/kenyai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 214,
+      "name": "kereszténység",
+      "href": "/cimkek/keresztenyseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1099,
+      "name": "kertészkedés",
+      "href": "/cimkek/kerteszkedes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 297,
+      "name": "kerékpár",
+      "href": "/cimkek/kerekpar",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 703,
+      "name": "kiberbűnözés",
+      "href": "/cimkek/kiberbunozes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 729,
+      "name": "kiborg",
+      "href": "/cimkek/kiborg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "„A kiborg (angol: cyborg) szó a kibernetikus organizmus kifejezés rövidítése. Ez biológiai és gépi elemek együttműködését jelenti.” https://hu.wikipedia.org/wiki/Kiborg"
+    },
+    {
+      "id": 1158,
+      "name": "kiközösítés",
+      "href": "/cimkek/kikozosites",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 420,
+      "name": "kincsvadászat",
+      "href": "/cimkek/kincsvadaszat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 372,
+      "name": "kirgiz",
+      "href": "/cimkek/kirgiz",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 513,
+      "name": "kisváros",
+      "href": "/cimkek/kisvaros",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 967,
+      "name": "kiszeng",
+      "href": "/cimkek/kiszeng",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 468,
+      "name": "klímaváltozás",
+      "href": "/cimkek/klimavaltozas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 273,
+      "name": "klónozás",
+      "href": "/cimkek/klonozas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1266,
+      "name": "koala",
+      "href": "/cimkek/koala",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1304,
+      "name": "kodomo",
+      "href": "/cimkek/kodomo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "gyerekeknek szóló anime"
+    },
+    {
+      "id": 1310,
+      "name": "kollégium",
+      "href": "/cimkek/kollegium",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1198,
+      "name": "kolostor",
+      "href": "/cimkek/kolostor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 377,
+      "name": "kolumbiai",
+      "href": "/cimkek/kolumbiai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 601,
+      "name": "kolumbiaiak",
+      "href": "/cimkek/kolumbiaiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben jellemzően kolumbiaiak szerepelnek, vagy legalább az egyik főszereplő kolumbiai."
+    },
+    {
+      "id": 953,
+      "name": "kommunikáció",
+      "href": "/cimkek/kommunikacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 888,
+      "name": "kommunizmus",
+      "href": "/cimkek/kommunizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1186,
+      "name": "komolyzene",
+      "href": "/cimkek/komolyzene",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 333,
+      "name": "koncertfilm",
+      "href": "/cimkek/koncertfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1001,
+      "name": "kongói",
+      "href": "/cimkek/kongoi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 661,
+      "name": "korcsolya",
+      "href": "/cimkek/korcsolya",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 346,
+      "name": "koreai",
+      "href": "/cimkek/koreai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": "Csak az 1945 előtti koreai filmekhez használjátok ezt a címkét!"
+    },
+    {
+      "id": 1173,
+      "name": "koreaiak",
+      "href": "/cimkek/koreaiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 222,
+      "name": "korrupció",
+      "href": "/cimkek/korrupcio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 940,
+      "name": "koszovói",
+      "href": "/cimkek/koszovoi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 426,
+      "name": "kosztümös",
+      "href": "/cimkek/kosztumos",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyek régebbi korban játszódnak, és a korhű ruhák kiemelt szerepet kapnak a hangulat megteremtésében."
+    },
+    {
+      "id": 435,
+      "name": "kosárlabda",
+      "href": "/cimkek/kosarlabda",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 99,
+      "name": "krimi",
+      "href": "/cimkek/krimi",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 363,
+      "name": "kubai",
+      "href": "/cimkek/kubai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1045,
+      "name": "kubaiak",
+      "href": "/cimkek/kubaiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 606,
+      "name": "kubizmus",
+      "href": "/cimkek/kubizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 591,
+      "name": "kung-fu",
+      "href": "/cimkek/kung-fu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 621,
+      "name": "kutya",
+      "href": "/cimkek/kutya",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyeknek főszereplője kutya, vagy kutyákról szólnak. Ne rakjátok fel mindenre, amiben szerepel egy kutya! Eleve legyen gyanús, ha a film címében se a kutya szó, se a kutya neve nem szerepel!"
+    },
+    {
+      "id": 1233,
+      "name": "kuudere főszereplő",
+      "href": "/cimkek/kuudere-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Természetéből adódóan visszahúzódó, csendes, női karakter."
+    },
+    {
+      "id": 734,
+      "name": "kuvaiti",
+      "href": "/cimkek/kuvaiti",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 157,
+      "name": "kém",
+      "href": "/cimkek/kem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 964,
+      "name": "kényszerbetegség",
+      "href": "/cimkek/kenyszerbetegseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 384,
+      "name": "képregény-adaptáció",
+      "href": "/cimkek/kepregeny-adaptacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Képregényekből készült filmek."
+    },
+    {
+      "id": 1061,
+      "name": "kígyó",
+      "href": "/cimkek/kigyo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 266,
+      "name": "kínai",
+      "href": "/cimkek/kinai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 598,
+      "name": "kínaiak",
+      "href": "/cimkek/kinaiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben jellemzően kínaiak szerepelnek, vagy legalább az egyik főszereplő kínai."
+    },
+    {
+      "id": 1221,
+      "name": "kínzás",
+      "href": "/cimkek/kinzas",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 415,
+      "name": "kísérlet",
+      "href": "/cimkek/kiserlet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 390,
+      "name": "kísérleti film",
+      "href": "/cimkek/kiserleti-film",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1100,
+      "name": "kísértetház",
+      "href": "/cimkek/kisertethaz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 480,
+      "name": "kóma",
+      "href": "/cimkek/koma",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 341,
+      "name": "kórház",
+      "href": "/cimkek/korhaz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 580,
+      "name": "kórus",
+      "href": "/cimkek/korus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 805,
+      "name": "költözés",
+      "href": "/cimkek/koltozes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 252,
+      "name": "könyvadaptáció",
+      "href": "/cimkek/konyvadaptacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Könyvekből készült filmek."
+    },
+    {
+      "id": 1280,
+      "name": "könyvkiadás",
+      "href": "/cimkek/konyvkiadas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 868,
+      "name": "környezetvédelem",
+      "href": "/cimkek/kornyezetvedelem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 150,
+      "name": "középiskola",
+      "href": "/cimkek/kozepiskola",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 521,
+      "name": "középkor",
+      "href": "/cimkek/kozepkor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 798,
+      "name": "közösségi média",
+      "href": "/cimkek/kozossegi-media",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 871,
+      "name": "küzdősport",
+      "href": "/cimkek/kuzdosport",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 581,
+      "name": "labdarúgás",
+      "href": "/cimkek/labdarugas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 527,
+      "name": "labirintus",
+      "href": "/cimkek/labirintus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1184,
+      "name": "lakberendezés",
+      "href": "/cimkek/lakberendezes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 464,
+      "name": "laoszi",
+      "href": "/cimkek/laoszi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1177,
+      "name": "legénybúcsú",
+      "href": "/cimkek/legenybucsu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyeknek fő cselekményszála egy legénybúcsúra épül."
+    },
+    {
+      "id": 139,
+      "name": "lengyel",
+      "href": "/cimkek/lengyel",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1238,
+      "name": "lesothói",
+      "href": "/cimkek/lesothoi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 794,
+      "name": "leszbikus",
+      "href": "/cimkek/leszbikus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A homoszexualitás nők között megnyilvánuló formája."
+    },
+    {
+      "id": 979,
+      "name": "lett",
+      "href": "/cimkek/lett",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1311,
+      "name": "levágott/letépett testrész",
+      "href": "/cimkek/levagott-letepett-testresz",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 651,
+      "name": "libanoni",
+      "href": "/cimkek/libanoni",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1042,
+      "name": "libériai",
+      "href": "/cimkek/liberiai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 992,
+      "name": "liechtensteini",
+      "href": "/cimkek/liechtensteini",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 422,
+      "name": "litván",
+      "href": "/cimkek/litvan",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 548,
+      "name": "lopás",
+      "href": "/cimkek/lopas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 523,
+      "name": "lovag",
+      "href": "/cimkek/lovag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 251,
+      "name": "luxemburgi",
+      "href": "/cimkek/luxemburgi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1157,
+      "name": "látássérült",
+      "href": "/cimkek/latasserult",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 764,
+      "name": "lázadás",
+      "href": "/cimkek/lazadas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 449,
+      "name": "légierő",
+      "href": "/cimkek/legiero",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1096,
+      "name": "lélektani",
+      "href": "/cimkek/lelektani",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben a szereplők részletesen kidolgozott gondolatvilága, érzelmi és tudati élete, vagy éppen tudatalattija hangsúlyosabb szerepet tölt be, mint a mű cselekménye."
+    },
+    {
+      "id": 686,
+      "name": "ló",
+      "href": "/cimkek/lo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1216,
+      "name": "lőfegyverhasználat",
+      "href": "/cimkek/lofegyverhasznalat",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 280,
+      "name": "macedón",
+      "href": "/cimkek/macedon",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 417,
+      "name": "macska",
+      "href": "/cimkek/macska",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 897,
+      "name": "madarak",
+      "href": "/cimkek/madarak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 119,
+      "name": "maffia",
+      "href": "/cimkek/maffia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 631,
+      "name": "magazinműsor",
+      "href": "/cimkek/magazinmusor",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1305,
+      "name": "magical girl",
+      "href": "/cimkek/magical-girl",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan anime, amiben a főhős egy természetfeletti képességekkel rendelkező fiatal lány, aki jóra használja képességeit."
+    },
+    {
+      "id": 76,
+      "name": "magyar",
+      "href": "/cimkek/magyar",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1013,
+      "name": "magyarok",
+      "href": "/cimkek/magyarok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1179,
+      "name": "magánnyomozó",
+      "href": "/cimkek/magannyomozo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyekben a főszereplő magánnyomozó, vagy a magánnyomozói munkáról szóló dokumentumfilmek."
+    },
+    {
+      "id": 676,
+      "name": "magány",
+      "href": "/cimkek/magany",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 790,
+      "name": "mahou shoujo",
+      "href": "/cimkek/mahou-shoujo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Varázserejű lányok."
+    },
+    {
+      "id": 666,
+      "name": "majom",
+      "href": "/cimkek/majom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 769,
+      "name": "mali",
+      "href": "/cimkek/mali",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 212,
+      "name": "maláj",
+      "href": "/cimkek/malaj",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1260,
+      "name": "mangaadaptáció",
+      "href": "/cimkek/mangaadaptacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1279,
+      "name": "marketing",
+      "href": "/cimkek/marketing",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 458,
+      "name": "marokkói",
+      "href": "/cimkek/marokkoi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1249,
+      "name": "martinique-i",
+      "href": "/cimkek/martinique-i",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 650,
+      "name": "matematika",
+      "href": "/cimkek/matematika",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 380,
+      "name": "mauritániai",
+      "href": "/cimkek/mauritaniai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 475,
+      "name": "mecha",
+      "href": "/cimkek/mecha",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1043,
+      "name": "medve",
+      "href": "/cimkek/medve",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 795,
+      "name": "melegek",
+      "href": "/cimkek/melegek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A homoszexualitás férfiak között megnyilvánuló formájáról szóló filmek."
+    },
+    {
+      "id": 355,
+      "name": "melodráma",
+      "href": "/cimkek/melodrama",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 977,
+      "name": "menekült",
+      "href": "/cimkek/menekult",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 961,
+      "name": "mentális betegség",
+      "href": "/cimkek/mentalis-betegseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1219,
+      "name": "mentális betegség",
+      "href": "/cimkek/mentalis-betegseg-2",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 643,
+      "name": "merénylet",
+      "href": "/cimkek/merenylet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 174,
+      "name": "mesterséges intelligencia",
+      "href": "/cimkek/mesterseges-intelligencia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 986,
+      "name": "metró",
+      "href": "/cimkek/metro",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 198,
+      "name": "mexikói",
+      "href": "/cimkek/mexikoi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 600,
+      "name": "mexikóiak",
+      "href": "/cimkek/mexikoiak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben jellemzően mexikóiak szerepelnek, vagy legalább az egyik főszereplő mexikói."
+    },
+    {
+      "id": 1208,
+      "name": "meztelen nemiszerv",
+      "href": "/cimkek/meztelen-nemiszerv",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 952,
+      "name": "meztelenség",
+      "href": "/cimkek/meztelenseg",
+      "kinds": [
+        "warning"
+      ],
+      "note": "Minden, amit nőknél a bikini, férfiaknál az alsó egyébként takarna."
+    },
+    {
+      "id": 1201,
+      "name": "mianmari",
+      "href": "/cimkek/mianmari",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 976,
+      "name": "migráció",
+      "href": "/cimkek/migracio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 305,
+      "name": "minisorozat",
+      "href": "/cimkek/minisorozat",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 356,
+      "name": "misztikus",
+      "href": "/cimkek/misztikus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Rejtélyes, természetfeletti erőkre utaló eseményeket egymásba szövő alkotás."
+    },
+    {
+      "id": 474,
+      "name": "mitológia",
+      "href": "/cimkek/mitologia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 682,
+      "name": "moldáv",
+      "href": "/cimkek/moldav",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 867,
+      "name": "molesztálás",
+      "href": "/cimkek/molesztalas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1236,
+      "name": "monacói",
+      "href": "/cimkek/monacoi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 811,
+      "name": "mondo film",
+      "href": "/cimkek/mondo-film",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "https://en.wikipedia.org/wiki/Mondo_film"
+    },
+    {
+      "id": 1147,
+      "name": "mongol",
+      "href": "/cimkek/mongol",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 771,
+      "name": "mongolok",
+      "href": "/cimkek/mongolok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 583,
+      "name": "montenegrói",
+      "href": "/cimkek/montenegroi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 296,
+      "name": "morbid",
+      "href": "/cimkek/morbid",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1213,
+      "name": "morbid humor",
+      "href": "/cimkek/morbid-humor",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 785,
+      "name": "motion capture",
+      "href": "/cimkek/motion-capture",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Például Gollam. https://hu.wikipedia.org/wiki/Motion_capture"
+    },
+    {
+      "id": 829,
+      "name": "motor",
+      "href": "/cimkek/motor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1148,
+      "name": "mozgássérült",
+      "href": "/cimkek/mozgasserult",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 506,
+      "name": "munka",
+      "href": "/cimkek/munka",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 568,
+      "name": "munkanélküliség",
+      "href": "/cimkek/munkanelkuliseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 80,
+      "name": "musical",
+      "href": "/cimkek/musical",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Olyan filmek, amelyekben valószerűtlen helyzetekben fakadnak dalra és perdülnek táncra a szereplők. Rajzfilmekre ne használd."
+    },
+    {
+      "id": 410,
+      "name": "mutáció",
+      "href": "/cimkek/mutacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 738,
+      "name": "mágia",
+      "href": "/cimkek/magia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, ahol a mágia, mint tudomány komoly szerepet kap. A tündérmesésen varázslatos filmekre a varázslat címkét használjátok!"
+    },
+    {
+      "id": 665,
+      "name": "mágikus realizmus",
+      "href": "/cimkek/magikus-realizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 303,
+      "name": "máltai",
+      "href": "/cimkek/maltai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 3,
+      "name": "második világháború",
+      "href": "/cimkek/masodik-vilaghaboru",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 711,
+      "name": "múmia",
+      "href": "/cimkek/mumia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 970,
+      "name": "múzeum",
+      "href": "/cimkek/muzeum",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 532,
+      "name": "művészet",
+      "href": "/cimkek/muveszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1040,
+      "name": "művészettörténet",
+      "href": "/cimkek/muveszettortenet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 391,
+      "name": "művészfilm",
+      "href": "/cimkek/muveszfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 958,
+      "name": "nagy korkülönbség",
+      "href": "/cimkek/nagy-korkulonbseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan párkapcsolatokról szóló filmek, ahol jelentős, legalább 15 évnyi korkülönbség van a felek között, és ez meghatározó a film szempontjából."
+    },
+    {
+      "id": 1296,
+      "name": "nagymacska",
+      "href": "/cimkek/nagymacska",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Az oroszlánnak és a tigrisnek van külön címkéje, oroszlán vagy tigris esetén ne ezt használd!"
+    },
+    {
+      "id": 878,
+      "name": "namíbiai",
+      "href": "/cimkek/namibiai-2",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1155,
+      "name": "negyedik fal áttörés",
+      "href": "/cimkek/negyedik-fal-attores",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "„Egy színész a színpadon akkor „töri át” a negyedik falat, mikor játékában, mint a darab szereplője, valamilyen formában a nézőközönség tudtára adja, hogy tisztában van vele, hogy azok figyelik őt.” https://hu.wikipedia.org/wiki/Negyedik_fal"
+    },
+    {
+      "id": 1243,
+      "name": "nekrofília",
+      "href": "/cimkek/nekrofilia",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 508,
+      "name": "nem lineáris",
+      "href": "/cimkek/nem-linearis",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1119,
+      "name": "nem szinkronizált",
+      "href": "/cimkek/nem-szinkronizalt",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Ezt a címkét azért hoztuk létre, hogy lehessen jelölni ha egy film vélhetően már nem kap magyar szinkront. Éppen ezért csak 5 évnél régebbi filmekre tedd rá, vagy olyan 5 éven belülire, amit biztosan tudod, hogy nem fognak leszinkronizálni magyar nyelven. Amennyiben olyan filmmel találkozol, amire rákerült ez a címke, de te tudod, hogy van magyar szinkronja, akkor kérlek küldj be róla hibajelzést!"
+    },
+    {
+      "id": 573,
+      "name": "nemi erőszak",
+      "href": "/cimkek/nemi-eroszak",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 190,
+      "name": "neo noir",
+      "href": "/cimkek/neo-noir",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 432,
+      "name": "neorealizmus",
+      "href": "/cimkek/neorealizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1019,
+      "name": "nepáli",
+      "href": "/cimkek/nepali",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1169,
+      "name": "nevelőszülő",
+      "href": "/cimkek/neveloszulo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 982,
+      "name": "nicaraguai",
+      "href": "/cimkek/nicaraguai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 944,
+      "name": "nigériai",
+      "href": "/cimkek/nigeriai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1125,
+      "name": "nindzsa",
+      "href": "/cimkek/nindzsa",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 248,
+      "name": "norvég",
+      "href": "/cimkek/norveg",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1163,
+      "name": "nyelvfüggetlen",
+      "href": "/cimkek/nyelvfuggetlen",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmekre használd, amelyekben nem hangzik el olyan szó, nincs olyan felirat, amit érteni kellene."
+    },
+    {
+      "id": 338,
+      "name": "nyomozás",
+      "href": "/cimkek/nyomozas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 89,
+      "name": "nyugatnémet",
+      "href": "/cimkek/nyugatnemet",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 678,
+      "name": "nyár",
+      "href": "/cimkek/nyar",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 131,
+      "name": "náci",
+      "href": "/cimkek/naci",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 62,
+      "name": "némafilm",
+      "href": "/cimkek/nemafilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 90,
+      "name": "német",
+      "href": "/cimkek/nemet",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1030,
+      "name": "németek",
+      "href": "/cimkek/nemetek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1000,
+      "name": "népirtás",
+      "href": "/cimkek/nepirtas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1027,
+      "name": "népmese-adaptáció",
+      "href": "/cimkek/nepmese-adaptacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1015,
+      "name": "néprajz",
+      "href": "/cimkek/neprajz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1101,
+      "name": "női egyenjogúság",
+      "href": "/cimkek/noi-egyenjogusag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 623,
+      "name": "női főszereplő",
+      "href": "/cimkek/noi-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A főszereplő nemére vonatkozó címke, kortól függetlenül."
+    },
+    {
+      "id": 492,
+      "name": "női sors",
+      "href": "/cimkek/noi-sors",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 905,
+      "name": "oktatás",
+      "href": "/cimkek/oktatas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 103,
+      "name": "olasz",
+      "href": "/cimkek/olasz",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 596,
+      "name": "olaszok",
+      "href": "/cimkek/olaszok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben jellemzően olaszok szerepelnek, vagy legalább az egyik főszereplő olasz."
+    },
+    {
+      "id": 1113,
+      "name": "olvasás",
+      "href": "/cimkek/olvasas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 620,
+      "name": "operafilm",
+      "href": "/cimkek/operafilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1055,
+      "name": "operettfilm",
+      "href": "/cimkek/operettfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 79,
+      "name": "orosz",
+      "href": "/cimkek/orosz",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1253,
+      "name": "oroszlán",
+      "href": "/cimkek/oroszlan",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 599,
+      "name": "oroszok",
+      "href": "/cimkek/oroszok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben jellemzően oroszok szerepelnek, vagy legalább az egyik főszereplő orosz."
+    },
+    {
+      "id": 342,
+      "name": "orvoslás",
+      "href": "/cimkek/orvoslas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 186,
+      "name": "osztrák",
+      "href": "/cimkek/osztrak",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1115,
+      "name": "osztrákok",
+      "href": "/cimkek/osztrakok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 772,
+      "name": "pakisztáni",
+      "href": "/cimkek/pakisztani",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 938,
+      "name": "pakisztániak",
+      "href": "/cimkek/pakisztaniak",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 319,
+      "name": "palesztin",
+      "href": "/cimkek/palesztin",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1263,
+      "name": "palesztinok",
+      "href": "/cimkek/palesztinok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 923,
+      "name": "panamai",
+      "href": "/cimkek/panamai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1104,
+      "name": "papnő",
+      "href": "/cimkek/papno",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyeknek központi témái a papnők, vagy főszereplője papnő."
+    },
+    {
+      "id": 978,
+      "name": "papság",
+      "href": "/cimkek/papsag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 761,
+      "name": "paraguayi",
+      "href": "/cimkek/paraguayi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 264,
+      "name": "paródia",
+      "href": "/cimkek/parodia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 645,
+      "name": "pedofília",
+      "href": "/cimkek/pedofilia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1226,
+      "name": "pedofília",
+      "href": "/cimkek/pedofilia-2",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 281,
+      "name": "perui",
+      "href": "/cimkek/perui",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1231,
+      "name": "picture drama",
+      "href": "/cimkek/picture-drama",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Általában rövid játékidővel rendelkező anime műfaj, amit egy franchise spin-offjaként készítenek el alacsony költségvetésből. Egyszerű hátterek, bagatell szituációk és statikus animációk jellemzik."
+    },
+    {
+      "id": 1068,
+      "name": "pingvin",
+      "href": "/cimkek/pingvin",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1018,
+      "name": "piszkos háború",
+      "href": "/cimkek/piszkos-haboru",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "1974-től 1983-ig tartó diktatúra időszaka Argentínában. https://en.wikipedia.org/wiki/Dirty_War"
+    },
+    {
+      "id": 545,
+      "name": "plasztikai műtét",
+      "href": "/cimkek/plasztikai-mutet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 617,
+      "name": "pokol",
+      "href": "/cimkek/pokol",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 284,
+      "name": "politika",
+      "href": "/cimkek/politika",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 642,
+      "name": "politikus",
+      "href": "/cimkek/politikus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1037,
+      "name": "portréfilm",
+      "href": "/cimkek/portrefilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 389,
+      "name": "portugál",
+      "href": "/cimkek/portugal",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1121,
+      "name": "portugálok",
+      "href": "/cimkek/portugalok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 156,
+      "name": "posztapokaliptikus",
+      "href": "/cimkek/posztapokaliptikus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 730,
+      "name": "propagandafilm",
+      "href": "/cimkek/propagandafilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 490,
+      "name": "prostituált",
+      "href": "/cimkek/prostitualt",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1133,
+      "name": "prostitúció",
+      "href": "/cimkek/prostitucio",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 315,
+      "name": "pszichiátria",
+      "href": "/cimkek/pszichiatria",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 314,
+      "name": "pszichológia",
+      "href": "/cimkek/pszichologia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 404,
+      "name": "pszichológiai terror",
+      "href": "/cimkek/pszichologiai-terror",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1005,
+      "name": "punk",
+      "href": "/cimkek/punk",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1032,
+      "name": "pápua új-guineai",
+      "href": "/cimkek/papua-uj-guineai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 635,
+      "name": "párhuzamos világok",
+      "href": "/cimkek/parhuzamos-vilagok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 774,
+      "name": "párkapcsolat",
+      "href": "/cimkek/parkapcsolat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A párkapcsolatok mibenlétét boncolgató filmek. Ne rakd rá minden romantikus filmre."
+    },
+    {
+      "id": 902,
+      "name": "pénz",
+      "href": "/cimkek/penz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 652,
+      "name": "pénzvilág",
+      "href": "/cimkek/penzvilag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1063,
+      "name": "pók",
+      "href": "/cimkek/pok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 439,
+      "name": "póker",
+      "href": "/cimkek/poker",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 168,
+      "name": "rablás",
+      "href": "/cimkek/rablas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 147,
+      "name": "rabszolgaság",
+      "href": "/cimkek/rabszolgasag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 936,
+      "name": "rajongói film",
+      "href": "/cimkek/rajongoi-film",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "https://en.wikipedia.org/wiki/Fan_film"
+    },
+    {
+      "id": 130,
+      "name": "rasszizmus",
+      "href": "/cimkek/rasszizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 476,
+      "name": "reality",
+      "href": "/cimkek/reality",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Valóság-show-k."
+    },
+    {
+      "id": 712,
+      "name": "reboot",
+      "href": "/cimkek/reboot",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "„A rebootnál (…) arra törekednek, hogy nagy változtatásokat hajtsanak végre a régebbi produkcióhoz képest, mind karakterek, mind cselekmény terén.” http://filmdroid.hu/2014/03/mi-kulonbseg-remake-es-rebo… (ugyanez: https://snitt.hu/karcok/31504 )"
+    },
+    {
+      "id": 716,
+      "name": "reinkarnáció",
+      "href": "/cimkek/reinkarnacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 120,
+      "name": "rejtély",
+      "href": "/cimkek/rejtely",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 406,
+      "name": "remake",
+      "href": "/cimkek/remake",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "„A remake lényegében azt jelenti, hogy valamelyik régebbi filmből készítenek egy újabb verziót, amelynek a története és cselekménye felettébb hasonló.” http://filmdroid.hu/2014/03/mi-kulonbseg-remake-es-rebo…"
+    },
+    {
+      "id": 615,
+      "name": "rendőr",
+      "href": "/cimkek/rendor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 40,
+      "name": "rendőrség",
+      "href": "/cimkek/rendorseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 486,
+      "name": "repülő",
+      "href": "/cimkek/repulo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 515,
+      "name": "repülőtér",
+      "href": "/cimkek/repuloter",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 747,
+      "name": "revü",
+      "href": "/cimkek/revu",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 886,
+      "name": "riportfilm",
+      "href": "/cimkek/riportfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 444,
+      "name": "rivalizálás",
+      "href": "/cimkek/rivalizalas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 429,
+      "name": "road movie",
+      "href": "/cimkek/road-movie",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 889,
+      "name": "roast",
+      "href": "/cimkek/roast",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A celebek égetése, cikizése, kikarikírozása."
+    },
+    {
+      "id": 137,
+      "name": "robot",
+      "href": "/cimkek/robot",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 57,
+      "name": "romantikus",
+      "href": "/cimkek/romantikus",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 283,
+      "name": "román",
+      "href": "/cimkek/roman",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1126,
+      "name": "ronin",
+      "href": "/cimkek/ronin",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 257,
+      "name": "rovar",
+      "href": "/cimkek/rovar",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 541,
+      "name": "ruandai",
+      "href": "/cimkek/ruandai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 969,
+      "name": "rádiózás",
+      "href": "/cimkek/radiozas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 569,
+      "name": "rákbetegség",
+      "href": "/cimkek/rakbetegseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1102,
+      "name": "régészet",
+      "href": "/cimkek/regeszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1210,
+      "name": "részegség",
+      "href": "/cimkek/reszegseg",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 763,
+      "name": "róka",
+      "href": "/cimkek/roka",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1105,
+      "name": "rögbi",
+      "href": "/cimkek/rogbi",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 579,
+      "name": "rögeszme",
+      "href": "/cimkek/rogeszme",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 933,
+      "name": "röplabda",
+      "href": "/cimkek/roplabda",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 60,
+      "name": "rövidfilm",
+      "href": "/cimkek/rovidfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1160,
+      "name": "sakk",
+      "href": "/cimkek/sakk",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1204,
+      "name": "salvadori",
+      "href": "/cimkek/salvadori",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 52,
+      "name": "sci-fi",
+      "href": "/cimkek/sci-fi",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1229,
+      "name": "screenlife",
+      "href": "/cimkek/screenlife",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Képernyőn (pl. számítógép, okostelefon) játszódó filmek."
+    },
+    {
+      "id": 695,
+      "name": "seinen",
+      "href": "/cimkek/seinen",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 660,
+      "name": "sellő",
+      "href": "/cimkek/sello",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1269,
+      "name": "serial film",
+      "href": "/cimkek/serial-film",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1097,
+      "name": "shinigami",
+      "href": "/cimkek/shinigami",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "halálisten"
+    },
+    {
+      "id": 1270,
+      "name": "short length series",
+      "href": "/cimkek/short-length-series",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 696,
+      "name": "shoujo",
+      "href": "/cimkek/shoujo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1066,
+      "name": "shoujo ai",
+      "href": "/cimkek/shoujo-ai",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan animék, amelyekben a leszbikus kapcsolatoké a főszerep. A szexuális tartalmú, leszbikus kapcsolatokról szóló animékre a yuri címkét használd!"
+    },
+    {
+      "id": 694,
+      "name": "shounen",
+      "href": "/cimkek/shounen",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1073,
+      "name": "shounen ai",
+      "href": "/cimkek/shounen-ai",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan animék, amelyekben a homoszexuális férfi kapcsolatoké a főszerep. A szexuális tartalmú, homoszexuális férfi kapcsolatokról szóló animékre a yaoi címkét használd!"
+    },
+    {
+      "id": 1191,
+      "name": "sismance",
+      "href": "/cimkek/sismance",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Szoros, nem szexuális jellegű barátság nők között."
+    },
+    {
+      "id": 358,
+      "name": "sitcom",
+      "href": "/cimkek/sitcom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A helyzetkomédia vagy szituációs komédia (angol rövidítéssel: sitcom) a televíziós vígjátékok egy alfaja, melyben a szereplők és helyszínek mindig ugyanazok, a komikum forrása ezeknek az ismert szereplőknek és helyszíneknek szokatlan, érdekes helyzetekbe való helyezése."
+    },
+    {
+      "id": 166,
+      "name": "sivatag",
+      "href": "/cimkek/sivatag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 919,
+      "name": "skinhead",
+      "href": "/cimkek/skinhead",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 313,
+      "name": "skizofrénia",
+      "href": "/cimkek/skizofrenia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 306,
+      "name": "skót",
+      "href": "/cimkek/skot",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 414,
+      "name": "slasher",
+      "href": "/cimkek/slasher",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 693,
+      "name": "slice of life",
+      "href": "/cimkek/slice-of-life",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 383,
+      "name": "snowboard",
+      "href": "/cimkek/snowboard",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 67,
+      "name": "sorozat",
+      "href": "/cimkek/sorozat",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 367,
+      "name": "sorozatgyilkos",
+      "href": "/cimkek/sorozatgyilkos",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 560,
+      "name": "spagettiwestern",
+      "href": "/cimkek/spagettiwestern",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 105,
+      "name": "spanyol",
+      "href": "/cimkek/spanyol",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 626,
+      "name": "spanyol polgárháború",
+      "href": "/cimkek/spanyol-polgarhaboru",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 766,
+      "name": "spanyolok",
+      "href": "/cimkek/spanyolok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 684,
+      "name": "special",
+      "href": "/cimkek/special",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Egy adott műhöz készült kiegészítő anyag animék esetében. Ez lehet egy vagy több részes, az egypercestől a rendes rész hosszúságúig, és TV-ben nem vetítik."
+    },
+    {
+      "id": 407,
+      "name": "spinoff",
+      "href": "/cimkek/spinoff",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1053,
+      "name": "spiritualitás",
+      "href": "/cimkek/spiritualitas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 653,
+      "name": "splatter",
+      "href": "/cimkek/splatter",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 83,
+      "name": "sportfilm",
+      "href": "/cimkek/sportfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Olyan filmek, amelyeknek fő témája egy vagy több sportág."
+    },
+    {
+      "id": 533,
+      "name": "srí lankai",
+      "href": "/cimkek/sri-lankai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 559,
+      "name": "stand-up",
+      "href": "/cimkek/stand-up",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 353,
+      "name": "steampunk",
+      "href": "/cimkek/steampunk",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 531,
+      "name": "stop motion",
+      "href": "/cimkek/stop-motion",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1091,
+      "name": "stáblistajelenet",
+      "href": "/cimkek/stablistajelenet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 263,
+      "name": "svájci",
+      "href": "/cimkek/svajci",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 106,
+      "name": "svéd",
+      "href": "/cimkek/sved",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 564,
+      "name": "szabadság",
+      "href": "/cimkek/szabadsag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 170,
+      "name": "szabadságharc",
+      "href": "/cimkek/szabadsagharc",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 937,
+      "name": "szamoai",
+      "href": "/cimkek/szamoai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 127,
+      "name": "szamuráj",
+      "href": "/cimkek/szamuraj",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 357,
+      "name": "szappanopera",
+      "href": "/cimkek/szappanopera",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 286,
+      "name": "szatíra",
+      "href": "/cimkek/szatira",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 726,
+      "name": "szaúdi",
+      "href": "/cimkek/szaudi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 534,
+      "name": "szegénység",
+      "href": "/cimkek/szegenyseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 233,
+      "name": "szellem",
+      "href": "/cimkek/szellem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 689,
+      "name": "szenegáli",
+      "href": "/cimkek/szenegali",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 259,
+      "name": "szerb",
+      "href": "/cimkek/szerb",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 371,
+      "name": "szerelem",
+      "href": "/cimkek/szerelem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A szerelem mibenlétét boncolgató filmek. Ne használd a romantikus műfajcímke helyett!"
+    },
+    {
+      "id": 1151,
+      "name": "szerelmi bánat",
+      "href": "/cimkek/szerelmi-banat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 503,
+      "name": "szerelmi sokszög",
+      "href": "/cimkek/szerelmi-sokszog",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 34,
+      "name": "szerencsejáték",
+      "href": "/cimkek/szerencsejatek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 446,
+      "name": "szerepcsere",
+      "href": "/cimkek/szerepcsere",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 718,
+      "name": "szerzetes",
+      "href": "/cimkek/szerzetes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 206,
+      "name": "szex",
+      "href": "/cimkek/szex",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A szexről szóló filmek. Ha szexjelenetet szeretnél jelezni, használd a „szexjelenet” figyelmeztető címkét."
+    },
+    {
+      "id": 1206,
+      "name": "szexjelenet",
+      "href": "/cimkek/szexjelenet",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1312,
+      "name": "szexuális zaklatás",
+      "href": "/cimkek/szexualis-zaklatas",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 472,
+      "name": "sziget",
+      "href": "/cimkek/sziget",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1146,
+      "name": "szilveszter",
+      "href": "/cimkek/szilveszter",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 211,
+      "name": "szingapúri",
+      "href": "/cimkek/szingapuri",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 4,
+      "name": "szinkronizált",
+      "href": "/cimkek/szinkronizalt",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 461,
+      "name": "szkeccsfilm",
+      "href": "/cimkek/szkeccsfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Vagy filmantológia."
+    },
+    {
+      "id": 302,
+      "name": "szlovák",
+      "href": "/cimkek/szlovak",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 322,
+      "name": "szlovén",
+      "href": "/cimkek/szloven",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1039,
+      "name": "szobrászat",
+      "href": "/cimkek/szobraszat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1274,
+      "name": "szociális szorongás",
+      "href": "/cimkek/szocialis-szorongas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek olyan emberekről, akik képtelenek (tágabb) szociális kapcsolatokra, akár fóbia, szorongás vagy szelektív mutizmus miatt."
+    },
+    {
+      "id": 487,
+      "name": "szomszéd",
+      "href": "/cimkek/szomszed",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 911,
+      "name": "szomáliai",
+      "href": "/cimkek/szomaliai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 962,
+      "name": "szorongás",
+      "href": "/cimkek/szorongas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 114,
+      "name": "szovjet",
+      "href": "/cimkek/szovjet",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 910,
+      "name": "szudáni",
+      "href": "/cimkek/szudani",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 326,
+      "name": "szupererő",
+      "href": "/cimkek/szuperero",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 31,
+      "name": "szuperhős",
+      "href": "/cimkek/szuperhos",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 701,
+      "name": "számítógép",
+      "href": "/cimkek/szamitogep",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1023,
+      "name": "székelyek",
+      "href": "/cimkek/szekelyek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 628,
+      "name": "színdarab-adaptáció",
+      "href": "/cimkek/szindarab-adaptacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Színdarabokból készült filmek."
+    },
+    {
+      "id": 379,
+      "name": "színház",
+      "href": "/cimkek/szinhaz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 748,
+      "name": "színházi felvétel",
+      "href": "/cimkek/szinhazi-felvetel",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1070,
+      "name": "színész",
+      "href": "/cimkek/szinesz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben a főszereplő szakmája szerint színész."
+    },
+    {
+      "id": 927,
+      "name": "szír",
+      "href": "/cimkek/szir",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 226,
+      "name": "szökés",
+      "href": "/cimkek/szokes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 781,
+      "name": "szörf",
+      "href": "/cimkek/szorf",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 360,
+      "name": "szörny",
+      "href": "/cimkek/szorny",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 913,
+      "name": "szövetség",
+      "href": "/cimkek/szovetseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Emberek szövetsége egy adott cél érdekében."
+    },
+    {
+      "id": 373,
+      "name": "szülő-gyermek kapcsolat",
+      "href": "/cimkek/szulo-gyermek-kapcsolat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1156,
+      "name": "szülővé válás",
+      "href": "/cimkek/szulove-valas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 47,
+      "name": "szürrealizmus",
+      "href": "/cimkek/szurrealizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1021,
+      "name": "sámánizmus",
+      "href": "/cimkek/samanizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 14,
+      "name": "sárkány",
+      "href": "/cimkek/sarkany",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1268,
+      "name": "sátánizmus",
+      "href": "/cimkek/satanizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 382,
+      "name": "síelés",
+      "href": "/cimkek/sieles",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 307,
+      "name": "tajvani",
+      "href": "/cimkek/tajvani",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 892,
+      "name": "talk show",
+      "href": "/cimkek/talk-show",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 639,
+      "name": "tanzán",
+      "href": "/cimkek/tanzan",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 904,
+      "name": "tanár",
+      "href": "/cimkek/tanar",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 392,
+      "name": "tanúvédelem",
+      "href": "/cimkek/tanuvedelem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1049,
+      "name": "tavasz",
+      "href": "/cimkek/tavasz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Csak olyan filmekre tedd rá ezt a címkét, amik kimondottan tavasszal játszódnak! Ha csak érintőlegesen van tavasz a filmben, akkor ne tedd rá!"
+    },
+    {
+      "id": 1287,
+      "name": "taxi",
+      "href": "/cimkek/taxi",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyek végig taxiban játszódnak, vagy melyekben a főszereplő taxis, és ez fontos része a cselekmények."
+    },
+    {
+      "id": 819,
+      "name": "technicolor",
+      "href": "/cimkek/technicolor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 477,
+      "name": "tehetségkutató",
+      "href": "/cimkek/tehetsegkutato",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 787,
+      "name": "teleregény",
+      "href": "/cimkek/teleregeny",
+      "kinds": [
+        "genre"
+      ],
+      "note": "https://hu.wikipedia.org/wiki/Teleregény"
+    },
+    {
+      "id": 301,
+      "name": "televízió",
+      "href": "/cimkek/televizio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, amelyekben a tévézésnek, tévéknek nagy szerepe van (pl. a főszereplő tévénél dolgozik, beszippantja egy tévé, stb.)."
+    },
+    {
+      "id": 779,
+      "name": "tenger",
+      "href": "/cimkek/tenger",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1264,
+      "name": "tengeralattjáró",
+      "href": "/cimkek/tengeralattjaro",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 558,
+      "name": "tengerpart",
+      "href": "/cimkek/tengerpart",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 873,
+      "name": "tenisz",
+      "href": "/cimkek/tenisz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 253,
+      "name": "terhesség",
+      "href": "/cimkek/terhesseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyeknek fő témája a terhesség, vagy valakinek a terhessége."
+    },
+    {
+      "id": 228,
+      "name": "természet",
+      "href": "/cimkek/termeszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 232,
+      "name": "természetfeletti",
+      "href": "/cimkek/termeszetfeletti",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 368,
+      "name": "természetfilm",
+      "href": "/cimkek/termeszetfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 470,
+      "name": "természetvédelem",
+      "href": "/cimkek/termeszetvedelem",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 520,
+      "name": "terrorista",
+      "href": "/cimkek/terrorista",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 551,
+      "name": "terrorizmus",
+      "href": "/cimkek/terrorizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 646,
+      "name": "testcsere",
+      "href": "/cimkek/testcsere",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1291,
+      "name": "testhorror",
+      "href": "/cimkek/testhorror",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 431,
+      "name": "testvérek",
+      "href": "/cimkek/testverek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1250,
+      "name": "testőr",
+      "href": "/cimkek/testor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 359,
+      "name": "thaiföldi",
+      "href": "/cimkek/thaifoldi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1245,
+      "name": "thaiföldiek",
+      "href": "/cimkek/thaifoldiek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 84,
+      "name": "thriller",
+      "href": "/cimkek/thriller",
+      "kinds": [
+        "genre"
+      ],
+      "note": "A thriller olyan filmes műfaj, ami az angol „thrill\" szóból származik, és borzongást jelent. Többnyire igaz a műfaj szereplőire, hogy megéreznek egy bizonyos bajt, ami fenyegeti őket, de sokáig nem szembesülnek azzal – ahogy a néző sem –, ezzel jön létre a kívánt feszültség, izgalom a nézőben."
+    },
+    {
+      "id": 1297,
+      "name": "tigris",
+      "href": "/cimkek/tigris",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyek a tigriseket mutatják be, vagy melyben egy tigris a főszereplő. Ne használd mellékszereplőkre!"
+    },
+    {
+      "id": 1167,
+      "name": "tinihorror",
+      "href": "/cimkek/tinihorror",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1165,
+      "name": "tinirománc",
+      "href": "/cimkek/tiniromanc",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1166,
+      "name": "tinivígjáték",
+      "href": "/cimkek/tinivigjatek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 100,
+      "name": "titkos társaság",
+      "href": "/cimkek/titkos-tarsasag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 907,
+      "name": "titkos ügynök",
+      "href": "/cimkek/titkos-ugynok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 799,
+      "name": "titok",
+      "href": "/cimkek/titok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1251,
+      "name": "tokusatsu",
+      "href": "/cimkek/tokusatsu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1283,
+      "name": "tollaslabda",
+      "href": "/cimkek/tollaslabda",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 797,
+      "name": "transznemű",
+      "href": "/cimkek/transznemu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Az egyik legelfogadottabb meghatározás szerint „transzneműek azok az emberek, akiket valamilyen neműnek soroltak be – legtöbbször születéskor és a nemi szerveik alapján –, de akik ezt magukra nézve téves vagy hiányos megjelölésnek találják”."
+    },
+    {
+      "id": 1006,
+      "name": "transzvesztita",
+      "href": "/cimkek/transzvesztita",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1308,
+      "name": "true crime",
+      "href": "/cimkek/true-crime",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1211,
+      "name": "trágár beszéd",
+      "href": "/cimkek/tragar-beszed",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1080,
+      "name": "tsundere főszereplő",
+      "href": "/cimkek/tsundere-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A tsundere szó a japán tsutsun (mogorva, pimasz) és a deredere (szerelmetes) szavakból tevődik össze. Ezek a karakterek verekedősek, durvák, agresszívek, ridegek, de legbelül dúl bennük a szerelem."
+    },
+    {
+      "id": 808,
+      "name": "tudomány",
+      "href": "/cimkek/tudomany",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 411,
+      "name": "tudós",
+      "href": "/cimkek/tudos",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 403,
+      "name": "tunéziai",
+      "href": "/cimkek/tuneziai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 175,
+      "name": "turing teszt",
+      "href": "/cimkek/turing-teszt",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 909,
+      "name": "turizmus",
+      "href": "/cimkek/turizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1273,
+      "name": "turksploitation",
+      "href": "/cimkek/turksploitation",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "https://en.wikipedia.org/wiki/Turksploitation"
+    },
+    {
+      "id": 743,
+      "name": "táborozás",
+      "href": "/cimkek/taborozas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1004,
+      "name": "tádzsikisztáni",
+      "href": "/cimkek/tadzsikisztani",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 244,
+      "name": "tánc",
+      "href": "/cimkek/tanc",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Ne tedd rá egy filmre, csak mert táncolnak benne (pl. mert musical)! Olyan filmekre tedd rá, amik a táncról szólnak, amelyekben a tánc központi szerepet játszik."
+    },
+    {
+      "id": 1252,
+      "name": "társadalomkritika",
+      "href": "/cimkek/tarsadalomkritika",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 818,
+      "name": "távkapcsolat",
+      "href": "/cimkek/tavkapcsolat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 925,
+      "name": "tél",
+      "href": "/cimkek/tel",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 381,
+      "name": "téli sport",
+      "href": "/cimkek/teli-sport",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 989,
+      "name": "tévéfilm",
+      "href": "/cimkek/tevefilm-2",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 504,
+      "name": "több idősík",
+      "href": "/cimkek/tobb-idosik",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 758,
+      "name": "több nyelvű",
+      "href": "/cimkek/tobb-nyelvu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1292,
+      "name": "több szemszög",
+      "href": "/cimkek/tobb-szemszog",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "A filmet több szereplő szemszögéből látjuk, és attól függően, hogy épp melyik szereplő a mesélő/főhős, máshogy néz ki ugyanaz a történés. Jellemző filmek: A vihar kapujában, Nyolc tanú."
+    },
+    {
+      "id": 1262,
+      "name": "több szinkron",
+      "href": "/cimkek/tobb-szinkron",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1112,
+      "name": "többszörös személyiség",
+      "href": "/cimkek/tobbszoros-szemelyiseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 68,
+      "name": "történelmi",
+      "href": "/cimkek/tortenelmi",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 277,
+      "name": "török",
+      "href": "/cimkek/torok",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1024,
+      "name": "túlvilág",
+      "href": "/cimkek/tulvilag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 473,
+      "name": "túlélés",
+      "href": "/cimkek/tuleles",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1182,
+      "name": "túrázás",
+      "href": "/cimkek/turazas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 721,
+      "name": "túsz",
+      "href": "/cimkek/tusz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 218,
+      "name": "tündér",
+      "href": "/cimkek/tunder",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 224,
+      "name": "tőzsde",
+      "href": "/cimkek/tozsde",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 339,
+      "name": "tűzoltóság",
+      "href": "/cimkek/tuzoltosag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 846,
+      "name": "ugandai",
+      "href": "/cimkek/ugandai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 269,
+      "name": "ukrán",
+      "href": "/cimkek/ukran",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 499,
+      "name": "uralkodó",
+      "href": "/cimkek/uralkodo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 627,
+      "name": "uruguayi",
+      "href": "/cimkek/uruguayi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 229,
+      "name": "utazás",
+      "href": "/cimkek/utazas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 225,
+      "name": "utcai banda",
+      "href": "/cimkek/utcai-banda",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 285,
+      "name": "utópia",
+      "href": "/cimkek/utopia",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 193,
+      "name": "vadászat",
+      "href": "/cimkek/vadaszat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 497,
+      "name": "vakáció",
+      "href": "/cimkek/vakacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 481,
+      "name": "vallás",
+      "href": "/cimkek/vallas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 482,
+      "name": "vallási fanatizmus",
+      "href": "/cimkek/vallasi-fanatizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1285,
+      "name": "valódi egysnittes",
+      "href": "/cimkek/valodi-egysnittes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, amelyeket egyben vettek fel, vágás nélkül. Ha csak utólag rakták össze úgy a filmet, mintha egyben vették volna fel, használd az „egysnittes” címkét."
+    },
+    {
+      "id": 687,
+      "name": "varázslat",
+      "href": "/cimkek/varazslat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Ez a címke a mesés, népmesés, tündérmesés varázslatos dolgokra lett kitalálva (pl. Hamupipőke), ahol a varázslat csak úgy van, és nem tanulják, nem magyarázzák stb. Arra, és a fantasy filmekre általában a mágia címkét használjátok."
+    },
+    {
+      "id": 336,
+      "name": "varázsló",
+      "href": "/cimkek/varazslo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 202,
+      "name": "vasút",
+      "href": "/cimkek/vasut",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 948,
+      "name": "veganizmus",
+      "href": "/cimkek/veganizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 949,
+      "name": "vegetarianizmus",
+      "href": "/cimkek/vegetarianizmus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 536,
+      "name": "venezuelai",
+      "href": "/cimkek/venezuelai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1222,
+      "name": "verbális erőszak",
+      "href": "/cimkek/verbalis-eroszak",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 231,
+      "name": "verseny",
+      "href": "/cimkek/verseny",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 352,
+      "name": "vetélkedő",
+      "href": "/cimkek/vetelkedo",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 629,
+      "name": "videojáték-adaptáció",
+      "href": "/cimkek/videojatek-adaptacio",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Videojátékokból készült filmek."
+    },
+    {
+      "id": 801,
+      "name": "vidék",
+      "href": "/cimkek/videk",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 370,
+      "name": "vietnami",
+      "href": "/cimkek/vietnami",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 144,
+      "name": "vietnami háború",
+      "href": "/cimkek/vietnami-haboru",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 227,
+      "name": "vikingek",
+      "href": "/cimkek/vikingek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 493,
+      "name": "viktoriánus",
+      "href": "/cimkek/viktorianus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1295,
+      "name": "villogó képsor",
+      "href": "/cimkek/villogo-kepsor",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 424,
+      "name": "világűr",
+      "href": "/cimkek/vilagur",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 291,
+      "name": "virtuális valóság",
+      "href": "/cimkek/virtualis-valosag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 574,
+      "name": "visszaemlékezés",
+      "href": "/cimkek/visszaemlekezes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 376,
+      "name": "viszony",
+      "href": "/cimkek/viszony",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 588,
+      "name": "vizsgafilm",
+      "href": "/cimkek/vizsgafilm",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1060,
+      "name": "vonós hangszer",
+      "href": "/cimkek/vonos-hangszer",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 524,
+      "name": "vulkán",
+      "href": "/cimkek/vulkan",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 399,
+      "name": "vállalatirányítás",
+      "href": "/cimkek/vallalatiranyitas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 375,
+      "name": "válás",
+      "href": "/cimkek/valas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 13,
+      "name": "vámpír",
+      "href": "/cimkek/vampir",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1044,
+      "name": "városi legenda",
+      "href": "/cimkek/varosi-legenda",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Városi legendá(ka)t feldolgozó filmek."
+    },
+    {
+      "id": 1122,
+      "name": "városi élet",
+      "href": "/cimkek/varosi-elet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 638,
+      "name": "vérfarkas",
+      "href": "/cimkek/verfarkas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 58,
+      "name": "vígjáték",
+      "href": "/cimkek/vigjatek",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 276,
+      "name": "vírus",
+      "href": "/cimkek/virus",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 517,
+      "name": "vízi jármű",
+      "href": "/cimkek/vizi-jarmu",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 959,
+      "name": "vízi sport",
+      "href": "/cimkek/vizi-sport",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1079,
+      "name": "walesi",
+      "href": "/cimkek/walesi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 445,
+      "name": "webcast",
+      "href": "/cimkek/webcast",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 756,
+      "name": "websorozat",
+      "href": "/cimkek/websorozat",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 870,
+      "name": "werkfilm",
+      "href": "/cimkek/werkfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 85,
+      "name": "western",
+      "href": "/cimkek/western",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Kb. 1849 és 1890 között, Észak-Amerikában játszódó, vagy ezt a korszakot megidéző filmek. Bővebben: https://en.wikipedia.org/wiki/Western_(genre)"
+    },
+    {
+      "id": 1069,
+      "name": "whodunit",
+      "href": "/cimkek/whodunit",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "https://en.wikipedia.org/wiki/Whodunit Olyan detektívtörténetek, melyekben a fókusz arra irányul, hogy „ki tette”."
+    },
+    {
+      "id": 973,
+      "name": "wuxia",
+      "href": "/cimkek/wuxia",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1076,
+      "name": "yandere",
+      "href": "/cimkek/yandere",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Japán filmekben olyan karakter, aki kezdetben aranyos, kedves, jó kislány, majd hirtelen harciassá, agresszívvá, durvává, pszichopatává válik. Nem humoros műfaj."
+    },
+    {
+      "id": 1072,
+      "name": "yaoi",
+      "href": "/cimkek/yaoi",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan szexuális tartalmú animék, amelyekben a homoszexuális férfi kapcsolatoké a főszerep."
+    },
+    {
+      "id": 1071,
+      "name": "yuri",
+      "href": "/cimkek/yuri",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan szexuális tartalmú animék, amelyekben a leszbikus kapcsolatoké a főszerep."
+    },
+    {
+      "id": 405,
+      "name": "zaklatás",
+      "href": "/cimkek/zaklatas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1299,
+      "name": "zambiai",
+      "href": "/cimkek/zambiai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 793,
+      "name": "zenei",
+      "href": "/cimkek/zenei",
+      "kinds": [
+        "genre"
+      ],
+      "note": "Filmek, melyeknek fő témája a zene."
+    },
+    {
+      "id": 717,
+      "name": "zeneszerző",
+      "href": "/cimkek/zeneszerzo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 394,
+      "name": "zenész",
+      "href": "/cimkek/zenesz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 879,
+      "name": "zimbabwei",
+      "href": "/cimkek/zimbabwei",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 27,
+      "name": "zombi",
+      "href": "/cimkek/zombi",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1034,
+      "name": "zongora",
+      "href": "/cimkek/zongora",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 169,
+      "name": "zsarnokság",
+      "href": "/cimkek/zsarnoksag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 578,
+      "name": "zsarolás",
+      "href": "/cimkek/zsarolas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 196,
+      "name": "zseni",
+      "href": "/cimkek/zseni",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 36,
+      "name": "zsidóság",
+      "href": "/cimkek/zsidosag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 512,
+      "name": "zárt közösség",
+      "href": "/cimkek/zart-kozosseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 547,
+      "name": "Észak-Korea",
+      "href": "/cimkek/eszak-korea",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 947,
+      "name": "Észak-Írország",
+      "href": "/cimkek/eszak-irorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 830,
+      "name": "Északi-sark",
+      "href": "/cimkek/eszaki-sark",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1202,
+      "name": "Észtország",
+      "href": "/cimkek/esztorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 489,
+      "name": "Írország",
+      "href": "/cimkek/irorszag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 619,
+      "name": "áldokumentumfilm",
+      "href": "/cimkek/aldokumentumfilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 587,
+      "name": "állat főszereplő",
+      "href": "/cimkek/allat-foszereplo",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 777,
+      "name": "állatkert",
+      "href": "/cimkek/allatkert",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1220,
+      "name": "állatkínzás",
+      "href": "/cimkek/allatkinzas",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 151,
+      "name": "állatok",
+      "href": "/cimkek/allatok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1050,
+      "name": "állattá változás",
+      "href": "/cimkek/allatta-valtozas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 46,
+      "name": "álom",
+      "href": "/cimkek/alom",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Olyan filmek, melyekben jelentős szerepet kapnak az álmok (az alvás közben látott álmok, nem a vágyálmok)."
+    },
+    {
+      "id": 755,
+      "name": "áltudomány",
+      "href": "/cimkek/altudomany",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 447,
+      "name": "álöltözet",
+      "href": "/cimkek/aloltozet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 571,
+      "name": "árulás",
+      "href": "/cimkek/arulas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 178,
+      "name": "árvaság",
+      "href": "/cimkek/arvasag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Árvaságról szóló filmek, illetve olyan filmek, amelyekben árva a főszereplő, és ez fontos eleme a filmnek (tehát pl. nem egy felnőtt emberről beszélünk, aki amúgy is egyedül él és épp teljesen más foglalkoztat)."
+    },
+    {
+      "id": 165,
+      "name": "átok",
+      "href": "/cimkek/atok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 530,
+      "name": "átverés",
+      "href": "/cimkek/atveres",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 465,
+      "name": "éjszaka",
+      "href": "/cimkek/ejszaka",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 393,
+      "name": "életmentés",
+      "href": "/cimkek/eletmentes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 70,
+      "name": "életrajzi",
+      "href": "/cimkek/eletrajzi",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1188,
+      "name": "énekes",
+      "href": "/cimkek/enekes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1041,
+      "name": "építészet",
+      "href": "/cimkek/epiteszet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1150,
+      "name": "értelmi fogyatékosság",
+      "href": "/cimkek/ertelmi-fogyatekossag",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 735,
+      "name": "észak-koreai",
+      "href": "/cimkek/eszak-koreai",
+      "kinds": [
+        "nationality"
+      ],
+      "note": "Csak az 1945 utáni észak-koreai filmekhez használjátok ezt a címkét!"
+    },
+    {
+      "id": 1235,
+      "name": "észak-ír",
+      "href": "/cimkek/eszak-ir",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 282,
+      "name": "észt",
+      "href": "/cimkek/eszt",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1203,
+      "name": "észtek",
+      "href": "/cimkek/esztek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 220,
+      "name": "ír",
+      "href": "/cimkek/ir",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1067,
+      "name": "írek",
+      "href": "/cimkek/irek",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 50,
+      "name": "írás",
+      "href": "/cimkek/iras",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 780,
+      "name": "óceán",
+      "href": "/cimkek/ocean",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 460,
+      "name": "ókor",
+      "href": "/cimkek/okor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1012,
+      "name": "óriáspók",
+      "href": "/cimkek/oriaspok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1181,
+      "name": "ökölvívás",
+      "href": "/cimkek/okolvivas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 572,
+      "name": "önfeláldozás",
+      "href": "/cimkek/onfelaldozas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 289,
+      "name": "öngyilkosság",
+      "href": "/cimkek/ongyilkossag",
+      "kinds": [
+        "warning"
+      ],
+      "note": ""
+    },
+    {
+      "id": 502,
+      "name": "ördög",
+      "href": "/cimkek/ordog",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 893,
+      "name": "örmény",
+      "href": "/cimkek/ormeny",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 804,
+      "name": "örökbefogadás",
+      "href": "/cimkek/orokbefogadas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1282,
+      "name": "örökség",
+      "href": "/cimkek/orokseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 586,
+      "name": "összeesküvés-elmélet",
+      "href": "/cimkek/osszeeskuves-elmelet",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 195,
+      "name": "özvegység",
+      "href": "/cimkek/ozvegyseg",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 124,
+      "name": "új-zélandi",
+      "href": "/cimkek/uj-zelandi",
+      "kinds": [
+        "nationality"
+      ],
+      "note": ""
+    },
+    {
+      "id": 230,
+      "name": "újrakezdés",
+      "href": "/cimkek/ujrakezdes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 32,
+      "name": "újságírás",
+      "href": "/cimkek/ujsagiras",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 957,
+      "name": "úszás",
+      "href": "/cimkek/uszas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 608,
+      "name": "útifilm",
+      "href": "/cimkek/utifilm",
+      "kinds": [
+        "genre"
+      ],
+      "note": ""
+    },
+    {
+      "id": 773,
+      "name": "ügyvéd",
+      "href": "/cimkek/ugyved",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 543,
+      "name": "üldözés",
+      "href": "/cimkek/uldozes",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 154,
+      "name": "őrült",
+      "href": "/cimkek/orult",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1084,
+      "name": "ősember",
+      "href": "/cimkek/osember",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 236,
+      "name": "őskor",
+      "href": "/cimkek/oskor",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 980,
+      "name": "őslakosok",
+      "href": "/cimkek/oslakosok",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Filmek, melyek őslakosokról szólnak és ez lényeges része a filmnek (pl. az ő törzsükről szól, az ő kultúrájukat mutatja be a film). Ha indiánokról van szó, használd az indián címkét. Ne használd csak azért, mert a főhős találkozik benne őslakosokkal is."
+    },
+    {
+      "id": 1047,
+      "name": "ősz",
+      "href": "/cimkek/osz",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 817,
+      "name": "űrkutatás",
+      "href": "/cimkek/urkutatas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 18,
+      "name": "űrlény",
+      "href": "/cimkek/urleny",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": "Földönkívüli, „lényszerű” entitás. A vírusok és intelligens óceánok címkézéséhez használd az „idegen életforma” címkét!"
+    },
+    {
+      "id": 343,
+      "name": "űropera",
+      "href": "/cimkek/uropera",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    },
+    {
+      "id": 1,
+      "name": "űrutazás",
+      "href": "/cimkek/urutazas",
+      "kinds": [
+        "open_tag"
+      ],
+      "note": ""
+    }
+  ]
+}

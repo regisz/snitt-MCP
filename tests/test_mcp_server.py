@@ -300,13 +300,36 @@ def test_session_not_accepted_as_tool_argument() -> None:
     assert "SNITT_COOKIE" not in props
 
 
+def test_tag_catalog_rule_is_in_initialize_and_tool_descriptions() -> None:
+    """Another chat must see that tag lookup reads the saved catalog, including warning tags."""
+    from snitt_client.mcp_server import SHEET_RULE_TAGS
+
+    mcp = create_mcp(client_factory=_fixture_factory)
+    assert SHEET_RULE_TAGS in (mcp.instructions or "")
+    tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
+    for name in ("snitt_resolve_tag", "snitt_list_tags", "snitt_plan_add_tag", "snitt_apply_tag", "snitt_plan_add_warning", "snitt_apply_warning"):
+        description = tools[name].description or ""
+        assert SHEET_RULE_TAGS in description
+        assert "https://snitt.hu/cimkek/osszes" in description
+        assert "https://snitt.hu/cimkek/figyelmezteto" in description
+        assert "snitt_apply_warning" in description
+
+
 def test_list_tags_and_genres_via_mcp_tools() -> None:
     mcp = create_mcp(client_factory=_fixture_factory)
     tags = _call(mcp, "snitt_list_tags", {"q": "harc"})
     assert tags["ok"] is True
-    assert tags["count"] == 2
-    assert {item["name"] for item in tags["tags"]} == {"harc", "harcművészet"}
-    assert tags["tags"][0]["tag_id"] == 295
+    names = {item["name"] for item in tags["tags"]}
+    assert "harc" in names
+    assert "harcművészet" in names
+    three_d = _call(mcp, "snitt_resolve_tag", {"name": "3D"})
+    assert three_d["ok"] is True
+    assert three_d["tag"]["name"] == "3D"
+    assert three_d["tag"]["note"]
+    warning = _call(mcp, "snitt_resolve_tag", {"name": "meztelenség"})
+    assert warning["ok"] is True
+    assert warning["tag"]["name"] == "meztelenség"
+    assert "warning" in warning["tag"]["kinds"]
 
     genres = _call(mcp, "snitt_list_genres", {"q": "a"})
     assert genres["ok"] is True
