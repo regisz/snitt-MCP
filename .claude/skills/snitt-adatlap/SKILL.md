@@ -71,6 +71,15 @@ fel linkként: a MAL nem mondja meg, hogy a mű Magyarországon elérhető-e, é
 
 Ha a mű egy szolgáltatónál Magyarországon is nézhető, azt nem linkkel, hanem a Snitt streamingjelölésével add meg (`snitt_plan_add_streaming`).
 
+## Trailerek
+
+- `snitt_list_trailers` (mi van már fent), `snitt_plan_add_trailer`, `snitt_apply_trailer`. Csak YouTube-link vehető fel.
+- A hang és a felirat nyelvét magyarul, kisbetűvel írd (`japán`, `angol`). Feliratot csak akkor adj meg, ha a videón tényleg van.
+- A videót és a nyelveket ne találd ki. Ha nem tudod ellenőrizni, kérdezd meg Balázst.
+- Törlés: `snitt_plan_delete_trailer`, `snitt_apply_delete_trailer`. Csak a saját feltöltés törölhető, és nem vonható vissza. Más hibás trailerénél
+  hibajelzés kell.
+- Az MCP trailert módosítani nem tud. Hibás nyelvnél töröld, és vedd fel újra.
+
 ## Amit csak a Snitt adminjai tudnak
 
 Zárolt mező javítása, az évadok összekötése („Folytatások”) és a szereplők sorrendje. Ezekhez hibajelzés kell az adatlapról, forrással. Írd meg a szövegét,

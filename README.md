@@ -79,6 +79,9 @@ snitt list-streaming --slug nyarido-szamitas
 snitt plan-streaming --slug nyarido-szamitas --service-name Netflix
 snitt list-links --slug nyarido-szamitas
 snitt plan-link --slug nyarido-szamitas --url "https://example.com/lawful"
+snitt list-trailers --slug nyarido-szamitas
+snitt plan-trailer --slug nyarido-szamitas --url "https://www.youtube.com/watch?v=8Eg-BaDX85s" --voice japán --subtitle angol
+snitt plan-delete-trailer --slug nyarido-szamitas --trailer-id 38705
 
 # crew / cast / artist reads (GET only; no POST)
 snitt list-crew --slug nyarido-szamitas
@@ -131,7 +134,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "55"
+        "SNITT_MCP_CATALOG_REV": "56"
       }
     },
     "snitt-sheets": {
@@ -163,7 +166,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `55` because repair no longer adds streaming links other than Crunchyroll) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `56` because trailers can be listed, added and deleted) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## Agent files
 
@@ -221,6 +224,11 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_list_streaming` | szerkesztés Streaming catalog + sheet |
 | `snitt_plan_add_link` | dry-run POST `…/linkek/add` |
 | `snitt_apply_link` | gated POST; Mentés title = user/host default (not scrape) |
+| `snitt_list_trailers` | trailers of a sheet: YouTube id, voice and subtitle language |
+| `snitt_plan_add_trailer` | dry-run trailer add from a YouTube URL, with Hungarian language names |
+| `snitt_apply_trailer` | gated POST (`allow_save=true`); verified on the trailer list |
+| `snitt_plan_delete_trailer` | dry-run trailer delete; refused when Snitt shows no Törlés (own trailers only) |
+| `snitt_apply_delete_trailer` | gated delete (`allow_save=true`); verified on the trailer list |
 | `snitt_plan_update_link` | dry-run PATCH `/linkek/<id>` (own links only) |
 | `snitt_apply_update_link` | gated PATCH title/url (`allow_save=true`) |
 | `snitt_list_episodes` | GET `/filmek/<slug>/epizodok` list, including Írta/Rendezte when those cells are present |
@@ -237,9 +245,9 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_plan_add_cast` | dry-run GET single new-cast form; known fields; no POST |
 | `snitt_apply_add_cast` | POST sampled cast Hozzáadás when `allow_save=true`, then re-fetch cast |
 | `snitt_plan_edit_cast` | dry-run GET of the cast-row Menü gear Mentés form; a missing field is not editable |
-| `snitt_apply_edit_cast` | refuses until a sanitized cast Mentés sample exists |
+| `snitt_apply_edit_cast` | POST sampled cast Mentés for a role change when `allow_save=true`, then re-fetch cast |
 | `snitt_plan_delete_cast` | dry-run GET of the same gear form; reports Törlés when that control is present |
-| `snitt_apply_delete_cast` | refuses until a sanitized cast Törlés sample exists |
+| `snitt_apply_delete_cast` | POST sampled cast Törlés when `allow_save=true`, then re-fetch cast |
 | `snitt_apply_add_cast_mass` | refuses while mass `#fields` row names are unknown |
 | `snitt_plan_set_cast_voices` | dry-run GET voices form; token encoding unknown; no PATCH |
 | `snitt_apply_set_cast_voices` | refuses until a sanitized Mentés sample exists |

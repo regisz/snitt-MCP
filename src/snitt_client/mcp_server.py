@@ -62,6 +62,11 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_apply_set_cast_episodes",
     "snitt_plan_add_link",
     "snitt_apply_link",
+    "snitt_list_trailers",
+    "snitt_plan_add_trailer",
+    "snitt_apply_trailer",
+    "snitt_plan_delete_trailer",
+    "snitt_apply_delete_trailer",
     "snitt_plan_update_link",
     "snitt_apply_update_link",
     "snitt_plan_update_episode",
@@ -180,6 +185,10 @@ SHEET_RULE_CREW_DELETE = (
     "Crew delete uses the sampled Törlés control: POST /kozremukodesek/<id> with body _method=delete, XHR headers, and "
     "X-CSRF-Token from the page. The browser confirm text is Biztosan törlöd? Refuse without allow_save. With allow_save, "
     "delete only that contribution id, then re-fetch the sheet crew list. Do not store or log cookies or the token."
+)
+TRAILER_RULE = (
+    "Only a YouTube URL works. Give voice (spoken language) and subtitle (only when the video has subtitles) as Hungarian language "
+    "names, such as japán or angol. Do not guess the video or its languages."
 )
 SHEET_RULE_TAGS = (
     "Tag lookup reads the saved catalog, including warning tags. The catalog comes from https://snitt.hu/cimkek/osszes and "
@@ -523,6 +532,91 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
             with factory() as client:
                 plan = client.plan_add_link(slug, url, title=title)
                 result = client.save_link(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_list_trailers",
+        description="List the trailers of a sheet with YouTube id, voice and subtitle language (GET /filmek/<slug>/trailerek). Read-only.",
+        annotations=_READ_ONLY,
+    )
+    def snitt_list_trailers(slug: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                trailers = client.list_trailers(client.fetch_sheet(slug).slug)
+                return {"ok": True, "slug": slug, "count": len(trailers), "trailers": [entry.to_dict() for entry in trailers]}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_add_trailer",
+        description="Dry-run plan to add a trailer (POST /filmek/<slug>/trailerek; no POST until apply). " + TRAILER_RULE,
+    )
+    def snitt_plan_add_trailer(slug: str, url: str, voice: str, subtitle: str | None = None) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_add_trailer(slug, url, voice, subtitle=subtitle)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_trailer",
+        description=(
+            "POST a trailer only when allow_save=true, then verify on the trailer list. Default refuses writes. " + TRAILER_RULE
+        ),
+    )
+    def snitt_apply_trailer(
+        slug: str, url: str, voice: str, subtitle: str | None = None, allow_save: bool = False
+    ) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_add_trailer first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_add_trailer(slug, url, voice, subtitle=subtitle)
+                result = client.save_trailer(plan, allow_save=True)
+                return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_plan_delete_trailer",
+        description=(
+            "Dry-run plan to delete a trailer by the trailer_id from snitt_list_trailers (no POST). Snitt offers Törlés only for the "
+            "user's own trailer; for any other the plan is refused."
+        ),
+    )
+    def snitt_plan_delete_trailer(slug: str, trailer_id: int) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                plan = client.plan_delete_trailer(slug, trailer_id)
+                return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_apply_delete_trailer",
+        description=(
+            "Delete the user's own trailer only when allow_save=true, then verify on the trailer list. Cannot be undone. "
+            "Default refuses writes."
+        ),
+    )
+    def snitt_apply_delete_trailer(slug: str, trailer_id: int, allow_save: bool = False) -> dict[str, Any]:
+        if not allow_save:
+            return {
+                "ok": False,
+                "error": "Refusing write without allow_save=true",
+                "dry_run_hint": "Use snitt_plan_delete_trailer first",
+            }
+        try:
+            with factory() as client:
+                plan = client.plan_delete_trailer(slug, trailer_id)
+                result = client.save_delete_trailer(plan, allow_save=True)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)

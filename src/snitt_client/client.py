@@ -50,6 +50,8 @@ from snitt_client.models import (
     StreamingRef,
     TaggingPlan,
     TagRef,
+    TrailerEntry,
+    TrailerPlan,
     WatchingEvent,
     WatchingFormSnapshot,
     WatchingPlan,
@@ -79,8 +81,12 @@ from snitt_client.parse import (
     parse_main_cast_form_html,
     parse_sheet_html,
     parse_streaming_edit_html,
+    parse_trailer_form_html,
+    parse_trailers_html,
     parse_warnings_html,
     parse_watching_form_html,
+    trailer_delete_path,
+    youtube_video_id,
 )
 from snitt_client.session import cookie_header_to_httpx_cookies, load_cookie_header
 from snitt_client.tag_catalog import (
@@ -100,6 +106,7 @@ JSON_ACCEPT = "application/json, text/javascript, */*; q=0.01"
 DEFAULT_USERNAME = "balage"
 LINK_TITLE_FIX_WAIT = 1.1
 CREW_HOZZAADAS_OK = "modalbox.reloadParent()"
+TRAILER_POST_FIELDS = ("utf8", "trailer[youtube_id]", "trailer[voice]", "trailer[subtitle]", "commit")
 CREW_POST_FIELDS = ("utf8", "contribution[is_crew]", "contribution[name]", "contribution[job]", "commit")
 CAST_HOZZAADAS_OK = "modalbox.reloadParent()"
 CAST_POST_FIELDS = ("utf8", "contribution[is_crew]", "contribution[name]", "contribution[role]", "commit")
@@ -646,6 +653,151 @@ class SnittClient:
             already_present=already,
             title_explicit=explicit,
             notes=tuple(notes),
+        )
+
+    def list_trailers(self, slug: str) -> list[TrailerEntry]:
+        """GET ``/filmek/<slug>/trailerek`` and parse the trailers.
+
+        :param str slug: Film slug.
+        :rtype: list[TrailerEntry]
+        """
+        response = self._client.get(f"/filmek/{slug}/trailerek")
+        response.raise_for_status()
+        self.require_sheet_resource(slug, response)
+        trailers = parse_trailers_html(response.text)
+        if trailers is None:
+            raise SnittClientError(f"/filmek/{slug}/trailerek did not return the trailer list.")
+        return trailers
+
+    def plan_add_trailer(self, slug: str, url: str, voice: str, *, subtitle: str | None = None) -> TrailerPlan:
+        """GET the new-trailer form and build a dry-run Mentés plan. Does not POST.
+
+        Verified form (2026-12-28): ``/filmek/<slug>/trailerek/uj`` posts ``trailer[youtube_id]`` (label YouTube-URL),
+        ``trailer[voice]``, and ``trailer[subtitle]`` as plain text to ``/filmek/<slug>/trailerek``.
+
+        :param str slug: Film slug.
+        :param str url: YouTube URL of the trailer.
+        :param str voice: Hungarian name of the spoken language, such as ``japán``.
+        :param str | None subtitle: Hungarian name of the subtitle language, when the video has subtitles.
+        :rtype: TrailerPlan
+        """
+        video_id = youtube_video_id(url)
+        if video_id is None:
+            raise SnittClientError(f"Not a YouTube video URL: {url!r}")
+        if not voice.strip():
+            raise SnittClientError("Trailer voice language is empty. Give the Hungarian name, such as japán or angol.")
+        slug = self.fetch_sheet(slug).slug
+        path = f"/filmek/{slug}/trailerek"
+        form = parse_trailer_form_html(self._xhr_get(f"{path}/uj").text)
+        if form is None:
+            raise SnittClientError(f"{path}/uj did not return the new-trailer form.")
+        action, fields = form
+        if action != path or tuple(fields) != TRAILER_POST_FIELDS:
+            raise SnittClientError(f"The new-trailer form changed: action {action!r}, fields {tuple(fields)!r}.")
+        fields["trailer[youtube_id]"] = f"https://www.youtube.com/watch?v={video_id}"
+        fields["trailer[voice]"] = voice.strip()
+        fields["trailer[subtitle]"] = (subtitle or "").strip()
+        existing = self.list_trailers(slug)
+        already = any(entry.youtube_id == video_id for entry in existing)
+        notes = ["The MCP cannot edit a trailer. Check the video and the languages before saving."]
+        if already:
+            notes.append("This video is already on the trailer list; save would be refused.")
+        return TrailerPlan(
+            kind="trailer", slug=slug, method="POST", path=path, fields=fields, youtube_id=video_id, already_present=already,
+            existing=tuple(existing), notes=tuple(notes),
+        )
+
+    def save_trailer(self, plan: TrailerPlan, *, allow_save: bool) -> SaveResult:
+        """POST a trailer plan only when allow_save is True, then verify on the trailer list.
+
+        :param TrailerPlan plan: Dry-run trailer plan.
+        :param bool allow_save: Explicit write gate.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing save: pass allow_save=True only with explicit permission.")
+        if plan.already_present:
+            raise SnittClientError(f"Refusing save: trailer {plan.youtube_id!r} already present.")
+        snapshot = self.fetch_sheet(plan.slug)
+        if not snapshot.csrf_token:
+            raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        response = self._client.post(plan.path, data=plan.fields, headers=self._write_headers(snapshot.csrf_token))
+        verified = None
+        details: dict[str, Any] = {}
+        if response.status_code == 200:
+            matches = [entry for entry in self.list_trailers(plan.slug) if entry.youtube_id == plan.youtube_id]
+            wanted = (plan.fields["trailer[voice]"], plan.fields["trailer[subtitle]"])
+            languages_match = any((entry.voice or "", entry.subtitle or "") == wanted for entry in matches)
+            verified = bool(matches)
+            details = {"matching": [entry.to_dict() for entry in matches], "languages_match": languages_match}
+        return SaveResult(
+            ok=bool(verified),
+            status_code=response.status_code,
+            response_content_type=response.headers.get("content-type"),
+            response_body=response.text[:4000],
+            verified=verified,
+            verify_details=details,
+        )
+
+    def plan_delete_trailer(self, slug: str, trailer_id: int) -> DeletePlan:
+        """GET the trailer edit popup and build a dry-run Törlés plan. Does not POST.
+
+        Verified popup (2026-12-28): GET ``/trailerek/<id>/szerkesztes`` shows ``a.delete_inplace`` with href ``/trailerek/<id>`` for an
+        own trailer. The crew Törlés uses the same control, and its captured request is a POST with body ``_method=delete``.
+
+        :param str slug: Film slug whose trailer list must contain the trailer.
+        :param int trailer_id: Trailer id from ``list_trailers``.
+        :rtype: DeletePlan
+        """
+        slug = self.fetch_sheet(slug).slug
+        match = next((entry for entry in self.list_trailers(slug) if entry.trailer_id == trailer_id), None)
+        if match is None:
+            raise SnittClientError(f"Trailer {trailer_id} is not on the trailer list of {slug}.")
+        path = f"/trailerek/{trailer_id}"
+        if trailer_delete_path(self._xhr_get(f"{path}/szerkesztes").text) != path:
+            raise SnittClientError(f"Snitt shows no Törlés button for trailer {trailer_id} (uploader: {match.username}).")
+        languages = f"voice {match.voice or '-'}, subtitle {match.subtitle or '-'}"
+        return DeletePlan(
+            kind="delete_trailer", resource_id=trailer_id, method="POST", path=path, fields={"_method": "delete"}, slug=slug, notes=(
+                f"Trailer to delete: https://www.youtube.com/watch?v={match.youtube_id}, {languages}, uploader {match.username}.",
+                "Deleting cannot be undone. The trailer can only be added again.",
+            ),
+        )
+
+    def save_delete_trailer(self, plan: DeletePlan, *, allow_save: bool) -> SaveResult:
+        """POST a trailer Törlés only when allow_save is True, then verify on the trailer list.
+
+        :param DeletePlan plan: Dry-run plan from ``plan_delete_trailer``.
+        :param bool allow_save: Explicit write gate.
+        :rtype: SaveResult
+        """
+        if not allow_save:
+            raise SnittClientError("Refusing delete: pass allow_save=True only with explicit permission.")
+        if plan.kind != "delete_trailer" or plan.path != f"/trailerek/{plan.resource_id}" or plan.fields != {"_method": "delete"}:
+            raise SnittClientError("save_delete_trailer requires a plan from plan_delete_trailer.")
+        before = {entry.trailer_id for entry in self.list_trailers(plan.slug)}
+        snapshot = self.fetch_sheet(plan.slug)
+        if not snapshot.csrf_token:
+            raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        response = self._client.post(plan.path, data=plan.fields, headers=self._write_headers(snapshot.csrf_token))
+        verified = None
+        details: dict[str, Any] = {}
+        if response.status_code == 200:
+            after = self.list_trailers(plan.slug)
+            after_ids = {entry.trailer_id for entry in after}
+            others_kept = before - {plan.resource_id} <= after_ids
+            verified = plan.resource_id not in after_ids and others_kept
+            details = {
+                "still_present": plan.resource_id in after_ids, "other_trailers_kept": others_kept,
+                "trailers": [entry.to_dict() for entry in after],
+            }
+        return SaveResult(
+            ok=bool(verified),
+            status_code=response.status_code,
+            response_content_type=response.headers.get("content-type"),
+            response_body=response.text[:4000],
+            verified=verified,
+            verify_details=details,
         )
 
     def plan_add_streaming(

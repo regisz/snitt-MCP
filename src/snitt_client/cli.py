@@ -115,6 +115,25 @@ def build_parser() -> argparse.ArgumentParser:
     apply_link.add_argument("--title", help="Mentés-step display title (preferred over Snitt scrape)")
     apply_link.add_argument("--allow-save", action="store_true")
 
+    list_trailers = sub.add_parser("list-trailers", help="List the trailers of a sheet")
+    list_trailers.add_argument("--slug", required=True)
+
+    plan_trailer = sub.add_parser("plan-trailer", help="Dry-run plan for trailer add")
+    apply_trailer = sub.add_parser("apply-trailer", help="Save trailer (requires --allow-save)")
+    for trailer_parser in (plan_trailer, apply_trailer):
+        trailer_parser.add_argument("--slug", required=True)
+        trailer_parser.add_argument("--url", required=True, help="YouTube URL")
+        trailer_parser.add_argument("--voice", required=True, help="Spoken language in Hungarian, such as japán")
+        trailer_parser.add_argument("--subtitle", help="Subtitle language in Hungarian, when the video has subtitles")
+    apply_trailer.add_argument("--allow-save", action="store_true")
+
+    plan_del_trailer = sub.add_parser("plan-delete-trailer", help="Dry-run plan to delete an own trailer")
+    apply_del_trailer = sub.add_parser("apply-delete-trailer", help="Delete an own trailer (requires --allow-save)")
+    for trailer_parser in (plan_del_trailer, apply_del_trailer):
+        trailer_parser.add_argument("--slug", required=True)
+        trailer_parser.add_argument("--trailer-id", type=int, required=True, help="Id from list-trailers")
+    apply_del_trailer.add_argument("--allow-save", action="store_true")
+
     plan_update_link = sub.add_parser("plan-update-link", help="Dry-run plan to PATCH own link title")
     plan_update_link.add_argument("--link-id", type=int, required=True)
     plan_update_link.add_argument("--title", required=True)
@@ -522,6 +541,27 @@ def main(argv: list[str] | None = None) -> int:
                     return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
                 plan = client.plan_add_link(args.slug, args.url, title=args.title)
                 result = client.save_link(plan, allow_save=True)
+                return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
+            if args.command == "list-trailers":
+                trailers = client.list_trailers(client.fetch_sheet(args.slug).slug)
+                return _print_json({"ok": True, "count": len(trailers), "trailers": [entry.to_dict() for entry in trailers]})
+            if args.command == "plan-trailer":
+                plan = client.plan_add_trailer(args.slug, args.url, args.voice, subtitle=args.subtitle)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-trailer":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_add_trailer(args.slug, args.url, args.voice, subtitle=args.subtitle)
+                result = client.save_trailer(plan, allow_save=True)
+                return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
+            if args.command == "plan-delete-trailer":
+                plan = client.plan_delete_trailer(args.slug, args.trailer_id)
+                return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
+            if args.command == "apply-delete-trailer":
+                if not args.allow_save:
+                    return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
+                plan = client.plan_delete_trailer(args.slug, args.trailer_id)
+                result = client.save_delete_trailer(plan, allow_save=True)
                 return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
             if args.command == "plan-update-link":
                 plan = client.plan_update_link(args.link_id, args.title, url=args.url)

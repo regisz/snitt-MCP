@@ -59,6 +59,24 @@ class LinkEntry:
 
 
 @dataclass(frozen=True)
+class TrailerEntry:
+    """One trailer from GET /filmek/<slug>/trailerek."""
+
+    trailer_id: int
+    youtube_id: str | None
+    voice: str | None = None
+    subtitle: str | None = None
+    username: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class DescriptionEntry:
     """One description from GET /filmek/<slug>/leirasok."""
 
@@ -467,6 +485,38 @@ class LinkPlan:
             "url": self.url,
             "already_present": self.already_present,
             "title_explicit": self.title_explicit,
+            "notes": list(self.notes),
+        }
+
+
+@dataclass(frozen=True)
+class TrailerPlan:
+    """Dry-run plan for POST /filmek/<slug>/trailerek."""
+
+    kind: str
+    slug: str
+    method: str
+    path: str
+    fields: dict[str, str]
+    youtube_id: str
+    already_present: bool
+    existing: tuple[TrailerEntry, ...] = ()
+    notes: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return {
+            "kind": self.kind,
+            "slug": self.slug,
+            "method": self.method,
+            "path": self.path,
+            "fields": dict(self.fields),
+            "youtube_id": self.youtube_id,
+            "already_present": self.already_present,
+            "existing": [entry.to_dict() for entry in self.existing],
             "notes": list(self.notes),
         }
 

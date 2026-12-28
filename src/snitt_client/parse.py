@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -24,6 +24,7 @@ from snitt_client.models import (
     SheetSnapshot,
     StreamingRef,
     TagRef,
+    TrailerEntry,
     WatchingFormSnapshot,
 )
 
@@ -56,6 +57,10 @@ _FAVORITE_ID_RE = re.compile(r"^/kedvenc-filmek/(\d+)$")
 _STREAMING_FILTER_RE = re.compile(r"/filmek/streaming\?streaming=(\d+)")
 _STREAMING_SERVICE_RE = re.compile(r"/filmek/[^/]+/streaming\?service=(\d+)")
 _LINK_ID_RE = re.compile(r"^link_(\d+)$")
+_TRAILER_ID_RE = re.compile(r"^trailer_(\d+)$")
+_TRAILER_EMBED_RE = re.compile(r"youtube\.com/embed/([\w-]+)")
+_YOUTUBE_ID_RE = re.compile(r"^[\w-]{11}$", re.ASCII)
+_YOUTUBE_HOSTS = frozenset({"youtube.com", "www.youtube.com", "m.youtube.com"})
 _DESCRIPTION_ID_RE = re.compile(r"^description_(\d+)$")
 _CONTRIBUTION_CLASS_RE = re.compile(r"^contribution_(\d+)$")
 _AUTHOR_CLASS_RE = re.compile(r"^author_(\d+)$")
@@ -360,6 +365,89 @@ def parse_linkek_list_html(html: str) -> list[LinkEntry]:
             )
         )
     return entries
+
+
+def parse_trailers_html(html: str) -> list[TrailerEntry] | None:
+    """Parse GET ``/filmek/<slug>/trailerek`` (``div.item.trailer``).
+
+    ``.trailerinfo`` shows the voice language after a microphone icon and the subtitle language after a file icon.
+
+    :param str html: Trailer list HTML.
+    :returns: Trailers, or None when this is not the trailer list.
+    :rtype: list[TrailerEntry] | None
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    if not any(heading.get_text(" ", strip=True) == "Trailerek" for heading in soup.find_all("h1")):
+        return None
+    entries: list[TrailerEntry] = []
+    for item in soup.select("div.item.trailer"):
+        id_match = _TRAILER_ID_RE.match(item.get("id") or "")
+        if not id_match:
+            continue
+        box = item.select_one("a[rel~=trailerbox]")
+        embed = _TRAILER_EMBED_RE.search(str(box.get("data-id") or "")) if box else None
+        user = item.select_one("a.user_selector")
+        languages: dict[str, str] = {}
+        for key, icon_class in (("voice", "fa-microphone"), ("subtitle", "fa-file-alt")):
+            icon = item.select_one(f".trailerinfo i.{icon_class}")
+            text = str(icon.next_sibling or "").strip() if icon else ""
+            if text:
+                languages[key] = text
+        entries.append(
+            TrailerEntry(
+                trailer_id=int(id_match.group(1)),
+                youtube_id=embed.group(1) if embed else None,
+                username=user.get_text(" ", strip=True) if user else None,
+                **languages,
+            )
+        )
+    return entries
+
+
+def parse_trailer_form_html(html: str) -> tuple[str, dict[str, str]] | None:
+    """Parse the new-trailer form GET ``/filmek/<slug>/trailerek/uj``.
+
+    :param str html: Popup HTML.
+    :returns: Form action and its fields with their current values, or None when the form is missing.
+    :rtype: tuple[str, dict[str, str]] | None
+    """
+    form = BeautifulSoup(html, "html.parser").select_one("form#new_trailer")
+    if form is None:
+        return None
+    return form.get("action") or "", {tag["name"]: tag.get("value") or "" for tag in form.select("[name]")}
+
+
+def trailer_delete_path(html: str) -> str | None:
+    """Return the href of the Törlés button in GET ``/trailerek/<id>/szerkesztes``.
+
+    Snitt shows the button only for the viewer's own trailer. Another user's trailer gives a popup with only the heading.
+
+    :param str html: Popup HTML.
+    :rtype: str | None
+    """
+    button = BeautifulSoup(html, "html.parser").select_one("a.delete_inplace[href]")
+    return str(button["href"]) if button and button.get_text(strip=True) == "Törlés" else None
+
+
+def youtube_video_id(url: str) -> str | None:
+    """Return the video id of a YouTube watch, youtu.be, embed, shorts, or live URL.
+
+    :param str url: Absolute YouTube URL.
+    :rtype: str | None
+    """
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in {"http", "https"}:
+        return None
+    host = (parsed.hostname or "").lower()
+    parts = [part for part in parsed.path.split("/") if part]
+    candidate = ""
+    if host in {"youtu.be", "www.youtu.be"} and len(parts) == 1:
+        candidate = parts[0]
+    elif host in _YOUTUBE_HOSTS and parts == ["watch"]:
+        candidate = parse_qs(parsed.query).get("v", [""])[0]
+    elif host in _YOUTUBE_HOSTS and len(parts) == 2 and parts[0] in {"embed", "shorts", "live"}:
+        candidate = parts[1]
+    return candidate if _YOUTUBE_ID_RE.match(candidate) else None
 
 
 def default_link_title(url: str) -> str:
