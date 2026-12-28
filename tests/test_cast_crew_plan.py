@@ -457,3 +457,98 @@ def test_apply_delete_cast_posts_sampled_method_and_returns_cast() -> None:
     assert 1063350 not in ids
     assert result.verify_details["still_present"] is False
     assert result.verify_details["other_cast_ids_kept"] is True
+
+
+def test_cast_row_without_role_is_listed_and_not_added_again() -> None:
+    """Row markup from the live subversion-2027 sheet, 2026-12-28."""
+    rows = "".join(
+        f'<div class="small_contribution contribution_{row_id}"><div class="contribution_name"><a href="/muveszek/{path}">{name}</a></div>'
+        f'<div class="contribution_role">{role}</div><div class="contribution_buttons"></div></div>'
+        for row_id, path, name, role in (
+            (1893564, "teresa-palmer", "Teresa Palmer", ""),
+            (1893576, "benedict-wall", "Benedict Wall", '<a href="/kozremukodesek/1893576">P.J. Wilson</a>'),
+        )
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        if request.url.path == "/filmek/nyarido-szamitas":
+            sheet = (FIXTURES / "sheet_nyarido_fragment.html").read_text(encoding="utf-8")
+            return httpx.Response(200, text=f'<div class="mainbox"><h2>Szereplők</h2>{rows}</div>{sheet}')
+        return _handler(request)
+
+    with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler)) as client:
+        assert [(row.actor_name, row.role, row.contribution_id) for row in client.list_cast("nyarido-szamitas")] == [
+            ("Teresa Palmer", "", 1893564), ("Benedict Wall", "P.J. Wilson", 1893576),
+        ]
+        duplicate = client.plan_add_cast("nyarido-szamitas", "Teresa Palmer", "Example")
+        assert duplicate.already_present is True
+        assert any("1893564" in note for note in duplicate.notes)
+        with pytest.raises(SnittClientError, match="without a role"):
+            client.apply_add_cast(duplicate, allow_save=True)
+        second = client.plan_add_cast("nyarido-szamitas", "Benedict Wall", "Example")
+        assert second.already_present is False
+        assert any("another role" in note for note in second.notes)
+
+
+def _role_popup(*, role_field: bool = True, voice: str = "[]") -> str:
+    """Edit-voices popup of another user's row, as shown live on 2026-12-28."""
+    role = '<input type="text" value="" name="contribution[role]" />' if role_field else ""
+    return (
+        '<h1>Közreműködés szerkesztése</h1><form class="edit_contribution" id="edit_contribution_5" '
+        'action="/kozremukodesek/5/update_voices" method="post"><input name="utf8" type="hidden" value="&#x2713;" />'
+        f'<input type="hidden" name="_method" value="patch" />{role}<input type="text" name="contribution[voice_author_tokens]" />'
+        f'<input type="submit" name="commit" value="Mentés" /></form><script>x({{ prePopulate: {voice} }})</script>'
+    )
+
+
+def _role_client(posted: list[tuple[str, dict[str, str]]], popup: str, *, saved: bool = True) -> SnittClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "POST":
+            posted.append((path, dict(httpx.QueryParams(request.content.decode("utf-8")))))
+            return httpx.Response(200, text="ok")
+        if path == "/filmek/nyarido-szamitas":
+            role = posted[-1][1]["contribution[role]"] if posted and saved else ""
+            row = (
+                '<div class="small_contribution contribution_5"><div class="contribution_name"><a href="/muveszek/lily-james">Lily James</a>'
+                f'</div><div class="contribution_role">{role}</div><div class="contribution_buttons">'
+                '<a href="/kozremukodesek/5/edit_voices" title="Menü"></a></div></div>'
+            )
+            sheet = (FIXTURES / "sheet_nyarido_fragment.html").read_text(encoding="utf-8")
+            return httpx.Response(200, text=f'<div class="mainbox"><h2>Szereplők</h2>{row}</div>{sheet}')
+        if path == "/kozremukodesek/5/edit_voices":
+            return httpx.Response(200, text=popup)
+        return httpx.Response(404, text="missing")
+
+    return SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler))
+
+
+@pytest.mark.parametrize("saved", [True, False])
+def test_missing_role_is_filled_in_on_a_foreign_row(saved: bool) -> None:
+    posted: list[tuple[str, dict[str, str]]] = []
+    with _role_client(posted, _role_popup(), saved=saved) as client:
+        plan = client.plan_edit_cast("nyarido-szamitas", 5, role="Page Gamble")
+        assert plan.editable_fields == ("role",)
+        assert any("locks the role" in note for note in plan.notes)
+        with pytest.raises(SnittClientError, match="allow_save"):
+            client.apply_edit_cast(plan, allow_save=False)
+        assert posted == []
+        result = client.apply_edit_cast(plan, allow_save=True)
+    assert posted == [("/kozremukodesek/5/update_voices", {
+        "utf8": "✓", "_method": "patch", "contribution[role]": "Page Gamble", "contribution[voice_author_tokens]": "", "commit": "Mentés",
+    })]
+    assert result.ok is saved
+
+
+@pytest.mark.parametrize(("popup", "message"), [
+    (_role_popup(role_field=False), "not on the gear form"),
+    (_role_popup(voice='[{"id":1,"name":"X"}]'), "Hungarian voice"),
+])
+def test_missing_role_refusals_do_not_post(popup: str, message: str) -> None:
+    posted: list[tuple[str, dict[str, str]]] = []
+    with _role_client(posted, popup) as client:
+        plan = client.plan_edit_cast("nyarido-szamitas", 5, role="Page Gamble")
+        with pytest.raises(SnittClientError, match=message):
+            client.apply_edit_cast(plan, allow_save=True)
+    assert posted == []

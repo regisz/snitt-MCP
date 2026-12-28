@@ -134,7 +134,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "56"
+        "SNITT_MCP_CATALOG_REV": "57"
       }
     },
     "snitt-sheets": {
@@ -166,7 +166,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `56` because trailers can be listed, added and deleted) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `57` because the cast list now includes actors without a role, and that role can be filled in) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## Agent files
 
@@ -191,7 +191,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 - A series gets the sorozat genre.
 - Follow https://snitt.hu/sugo/filmadatlap, https://snitt.hu/sugo/cimkek, https://snitt.hu/sugo/alapok, and https://snitt.hu/sugo/hibak-az-oldalon.
 - Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek: read tools list crew and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, and only for order.
-- Cast commands are query, create, edit while a field is still on the live form, and delete. Anime cast data comes from MAL. Before adding a person, read how Snitt already stores that name. Stored Snitt order wins. A new artist is family name first, with no comma. A requested edit field missing from the live form is not editable, not a command error. Edit and delete read the cast-row Menü gear form. Delete is planned only when that form shows Törlés. Apply-add-cast POSTs the sampled Hozzáadás only when allow_save is true, and only the sampled fields. Apply refuses without allow_save. Apply-edit-cast POSTs only a role change, apply-delete-cast POSTs the sampled Törlés, and both need allow_save. Do not submit hibajavitas.
+- Cast commands are query, create, edit while a field is still on the live form, and delete. Anime cast data comes from MAL. Before adding a person, read how Snitt already stores that name. Stored Snitt order wins. A new artist is family name first, with no comma. A requested edit field missing from the live form is not editable, not a command error. Edit and delete read the cast-row Menü gear form. Delete is planned only when that form shows Törlés. Apply-add-cast POSTs the sampled Hozzáadás only when allow_save is true, and only the sampled fields. Apply refuses without allow_save. Apply-edit-cast POSTs only a role change (on another user's row only an empty role can be filled in), apply-delete-cast POSTs the sampled Törlés, and both need allow_save. Do not submit hibajavitas.
 - Crew job must be one of these form values: alkotó, rendező, forgatókönyvíró, író, operatőr, zeneszerző, executive producer, producer, gyártásvezető, vágó, hangmérnök, hang, karaktertervező, főanimátor, animátor, díszlettervező, jelmeztervező, látványtervező, speciális effektusok, vizuális effektusok, művészeti rendező, sminkes, fodrász, kaszkadőr, szerkesztő, koreográfus, feliratozó (némafilm), casting.
 - Unambiguous MAL mappings: Director → rendező; Original Creator → alkotó; Music → zeneszerző; Character Design → karaktertervező; Producer → producer; Editing → vágó; Director of Photography → operatőr; Special Effects → speciális effektusok; Key Animation → animátor; In-Between Animation → animátor; Animation Director → főanimátor; Chief Animation Director → főanimátor.
 - 2nd Key Animation → animátor only when treated as animation drawing; if unsure, skip.
@@ -233,7 +233,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_apply_update_link` | gated PATCH title/url (`allow_save=true`) |
 | `snitt_list_episodes` | GET `/filmek/<slug>/epizodok` list, including Írta/Rendezte when those cells are present |
 | `snitt_list_crew` | GET `/filmek/<slug>` coverbox crew (role, name, artist path, contribution id) |
-| `snitt_list_cast` | GET `/filmek/<slug>` Szereplők (actor, role, contribution id, Hungarian voice if present) |
+| `snitt_list_cast` | GET `/filmek/<slug>` Szereplők (actor, role, contribution id, Hungarian voice if present); an empty role means the row has none |
 | `snitt_fetch_episode` | GET `/epizodok/<id>/szerkesztes` modal fields |
 | `snitt_fetch_contribution` | GET `/kozremukodesek/<id>` role, artist, and film |
 | `snitt_fetch_artist` | GET `/muveszek/<slug>` name, nationality, author_data rows |
@@ -245,7 +245,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_plan_add_cast` | dry-run GET single new-cast form; known fields; no POST |
 | `snitt_apply_add_cast` | POST sampled cast Hozzáadás when `allow_save=true`, then re-fetch cast |
 | `snitt_plan_edit_cast` | dry-run GET of the cast-row Menü gear Mentés form; a missing field is not editable |
-| `snitt_apply_edit_cast` | POST sampled cast Mentés for a role change when `allow_save=true`, then re-fetch cast |
+| `snitt_apply_edit_cast` | POST cast Mentés for a role change on an own row, or to fill in an empty role on another user's row, when `allow_save=true`; then re-fetch cast |
 | `snitt_plan_delete_cast` | dry-run GET of the same gear form; reports Törlés when that control is present |
 | `snitt_apply_delete_cast` | POST sampled cast Törlés when `allow_save=true`, then re-fetch cast |
 | `snitt_apply_add_cast_mass` | refuses while mass `#fields` row names are unknown |

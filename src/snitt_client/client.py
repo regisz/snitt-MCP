@@ -79,6 +79,7 @@ from snitt_client.parse import (
     parse_link_edit_form,
     parse_linkek_list_html,
     parse_main_cast_form_html,
+    parse_missing_role_form_fields,
     parse_sheet_html,
     parse_streaming_edit_html,
     parse_trailer_form_html,
@@ -114,6 +115,9 @@ CAST_EDIT_OK = "modalbox.reloadParent()"
 CAST_EDIT_POST_FIELDS = (
     "utf8", "_method", "contribution[author_id]", "contribution[role]", "contribution[voice_author_tokens]", "contribution[is_main]",
     "contribution[note]", "contribution[episodes_pattern]", "commit",
+)
+CAST_MISSING_ROLE_POST_FIELDS = (
+    "utf8", "_method", "contribution[role]", "contribution[voice_author_tokens]", "commit",
 )
 CAST_DELETE_CONFIRM = "Biztosan törlöd?"
 CREW_DELETE_CONFIRM = "Biztosan törlöd?"
@@ -1546,14 +1550,22 @@ class SnittClient:
         fields["contribution[name]"] = stripped_name
         fields["contribution[role]"] = stripped_role
         existing = self.list_cast(slug)
-        already = any(
-            row.actor_name.casefold() == stripped_name.casefold() and row.role.casefold() == stripped_role.casefold() for row in existing
-        )
+        own_rows = [row for row in existing if row.actor_name.casefold() == stripped_name.casefold()]
+        without_role = [row for row in own_rows if not row.role]
+        already = bool(without_role) or any(row.role.casefold() == stripped_role.casefold() for row in own_rows)
         notes = list(parsed.notes)
         notes.extend(self._cast_name_notes(stripped_name))
+        if without_role:
+            notes.append(
+                f"{stripped_name} is already on the sheet without a role (contribution {without_role[0].contribution_id}). A new row would "
+                "be a duplicate. Fill in the role on that row instead (snitt_plan_edit_cast with role)."
+            )
+        elif own_rows and not already:
+            shown = ", ".join(f"{row.role!r} ({row.contribution_id})" for row in own_rows)
+            notes.append(f"{stripped_name} already has another role on the sheet: {shown}. Add this one only when both roles are real.")
         if "(hang)" not in stripped_role.casefold():
             notes.append("Help: a voice-only anime role is written with (hang) after the role. The plan keeps the role text given.")
-        if already:
+        if already and not without_role:
             notes.append("Matching cast name and role already on the sheet; do not add a duplicate blindly.")
         fields.pop("authenticity_token", None)
         return CastCrewWritePlan(
@@ -1678,6 +1690,8 @@ class SnittClient:
             html = ""
         if html and "commit" in html and "Mentés" in html:
             notes.append("The gear form has commit=Mentés.")
+        if (gear_path or "").endswith("/edit_voices") and "role" in requested and not row.role:
+            notes.append("This fills in the empty role of another user's row. Snitt locks the role after that, so check the spelling first.")
         field_for = {
             "name": "contribution[author_id]",
             "role": "contribution[role]",
@@ -1717,7 +1731,8 @@ class SnittClient:
         Verified sample: POST ``/kozremukodesek/<id>`` sends ``utf8``, ``_method=patch``, ``contribution[author_id]``, and the current
         ``contribution[role]``, empty ``contribution[voice_author_tokens]``, ``contribution[is_main]=0``, empty ``contribution[note]``,
         empty ``contribution[episodes_pattern]``, and ``commit=Mentés``. Success body is ``modalbox.reloadParent()``. A requested name,
-        voice, or episodes change is refused because that Mentés was not sampled. The episode form is not posted.
+        voice, or episodes change is refused because that Mentés was not sampled. The episode form is not posted. When the gear opens
+        ``edit_voices``, only an empty role can be filled in.
 
         :param CastEditPlan plan: Dry-run plan.
         :param bool allow_save: Explicit write gate; False refuses the POST.
@@ -1736,6 +1751,8 @@ class SnittClient:
         gear_path, html = self._cast_gear_form(plan.slug, plan.contribution_id)
         if gear_path is None or not html:
             raise SnittClientError("Cast row has no Menü gear form to Mentés.")
+        if gear_path == f"/kozremukodesek/{plan.contribution_id}/edit_voices":
+            return self._save_missing_role(plan, row, html)
         try:
             fields = parse_cast_edit_form_fields(html, contribution_id=plan.contribution_id)
         except ValueError as exc:
@@ -1777,6 +1794,45 @@ class SnittClient:
                 "cast": [item.to_dict() for item in cast_after], "role": after_fields.get("contribution[role]"),
                 "contribution_id": plan.contribution_id,
             },
+        )
+
+    def _save_missing_role(self, plan: CastEditPlan, row: CastEntry, html: str) -> SaveResult:
+        """POST the edit-voices popup with a role for a cast row that has none, then verify on the cast list.
+
+        The form was read live on 2026-12-28: it posts to ``/kozremukodesek/<id>/update_voices`` with ``_method=patch``.
+
+        :param CastEditPlan plan: Role plan already checked by ``apply_edit_cast``.
+        :param CastEntry row: Current cast row.
+        :param str html: Edit-voices popup HTML.
+        :rtype: SaveResult
+        """
+        if row.role:
+            raise SnittClientError(f"Contribution {plan.contribution_id} already has the role {row.role!r}.")
+        try:
+            fields = parse_missing_role_form_fields(html, contribution_id=plan.contribution_id)
+        except ValueError as exc:
+            raise SnittClientError(str(exc)) from exc
+        if tuple(fields) != CAST_MISSING_ROLE_POST_FIELDS or fields["_method"] != "patch":
+            raise SnittClientError(f"The Szerep form changed: fields {tuple(fields)!r}.")
+        fields["contribution[role]"] = plan.requested["role"]
+        snapshot = self.fetch_sheet(plan.slug)
+        if not snapshot.csrf_token:
+            raise SnittClientError("Missing csrf-token meta on sheet; cannot POST.")
+        path = f"/kozremukodesek/{plan.contribution_id}/update_voices"
+        response = self._client.post(path, data=fields, headers=self._write_headers(snapshot.csrf_token))
+        verified = None
+        details: dict[str, Any] = {"contribution_id": plan.contribution_id}
+        if response.status_code == 200:
+            after = next((item for item in self.list_cast(plan.slug) if item.contribution_id == plan.contribution_id), None)
+            verified = after is not None and after.role == plan.requested["role"] and after.actor_name == row.actor_name
+            details["row_after"] = after.to_dict() if after else None
+        return SaveResult(
+            ok=bool(verified),
+            status_code=response.status_code,
+            response_content_type=response.headers.get("content-type"),
+            response_body=response.text[:4000],
+            verified=verified,
+            verify_details=details,
         )
 
     def plan_delete_cast(self, slug: str, contribution_id: int) -> CastDeletePlan:
@@ -1882,7 +1938,7 @@ class SnittClient:
         if plan.kind != "add_cast" or plan.method != "post" or not plan.slug:
             raise SnittClientError("apply-add-cast requires an add_cast POST plan.")
         if plan.already_present:
-            raise SnittClientError("Refusing save: matching cast name and role already on the sheet.")
+            raise SnittClientError("Refusing save: the actor is already on the sheet with this role or without a role.")
         expected_path = f"/filmek/{plan.slug}/kozremukodesek"
         if plan.path != expected_path:
             raise SnittClientError(f"Cast POST path {plan.path!r} differs from sampled path {expected_path!r}.")

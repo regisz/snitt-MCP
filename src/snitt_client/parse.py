@@ -805,7 +805,8 @@ def parse_cast_html(html: str) -> list[CastEntry]:
 
     Verified: ``div.mainbox`` ``h2`` Szereplők, then ``div.small_contribution.contribution_<id>``. Actor link is ``.contribution_name a``,
     role link is ``.contribution_role a`` to ``/kozremukodesek/<id>``. Extra rows sit in ``#more_actors``. A Hungarian voice, when present,
-    is ``i.fa-microphone`` with title ``Magyar hangja: <name>`` and parent ``/muveszek/`` href.
+    is ``i.fa-microphone`` with title ``Magyar hangja: <name>`` and parent ``/muveszek/`` href. A row whose role is not filled in has
+    an empty ``.contribution_role`` with no link (seen 2026-12-28); it is returned with an empty ``role``.
 
     :param str html: Film sheet HTML.
     :rtype: list[CastEntry]
@@ -817,13 +818,14 @@ def parse_cast_html(html: str) -> list[CastEntry]:
     for block in main.select("div.small_contribution"):
         name_anchor = block.select_one(".contribution_name a[href]")
         role_anchor = block.select_one(".contribution_role a[href]")
-        if name_anchor is None or role_anchor is None:
+        if name_anchor is None:
             continue
         actor_path = (name_anchor.get("href") or "").strip()
-        role_href = (role_anchor.get("href") or "").strip()
+        role_href = (role_anchor.get("href") or "").strip() if role_anchor is not None else ""
         actor_name = name_anchor.get_text(" ", strip=True)
-        role = role_anchor.get_text(" ", strip=True)
-        if not actor_name or not role or _MUVESZ_PATH_RE.match(actor_path) is None:
+        role_cell = block.select_one(".contribution_role")
+        role = role_cell.get_text(" ", strip=True) if role_cell is not None else ""
+        if not actor_name or _MUVESZ_PATH_RE.match(actor_path) is None:
             continue
         contribution_id = _contribution_id_from_classes(block.get("class") or [])
         href_match = _KOZREMUKODES_PATH_RE.match(role_href)
@@ -1175,6 +1177,27 @@ def parse_cast_edit_form_fields(html: str, *, contribution_id: int) -> dict[str,
     submit = form.find("input", attrs={"name": "commit", "type": "submit"})
     if submit is not None:
         fields["commit"] = (submit.get("value") or "").strip()
+    return fields
+
+
+def parse_missing_role_form_fields(html: str, *, contribution_id: int) -> dict[str, str]:
+    """Return the Mentés fields of GET ``/kozremukodesek/<id>/edit_voices`` when it offers the empty Szerep field.
+
+    Seen 2026-12-28 on another user's cast rows: the popup has ``contribution[role]`` only while the row has no role. It also has the
+    Hungarian voice token field, so a row with a stored voice is refused; posting the empty token field could clear that voice.
+
+    :param str html: Edit-voices popup HTML.
+    :param int contribution_id: Cast contribution id.
+    :rtype: dict[str, str]
+    """
+    form = BeautifulSoup(html, "html.parser").select_one(f"form#edit_contribution_{contribution_id}")
+    if form is None or form.get("action") != f"/kozremukodesek/{contribution_id}/update_voices":
+        raise ValueError(f"No Szerep form for contribution {contribution_id}.")
+    fields = {tag["name"]: tag.get("value") or "" for tag in form.select("[name]")}
+    if fields.get("contribution[role]") != "":
+        raise ValueError(f"The popup of contribution {contribution_id} has no empty Szerep field.")
+    if fields.get("contribution[voice_author_tokens]") or re.search(r"prePopulate:\s*\[\s*\]", html) is None:
+        raise ValueError(f"Contribution {contribution_id} may already have a Hungarian voice; saving the popup could clear it.")
     return fields
 
 

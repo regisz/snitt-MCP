@@ -157,7 +157,8 @@ SHEET_RULE_CAST = (
     "Before adding a person, read how Snitt already stores that name. Stored Snitt order wins. A new artist is family name first, "
     "with no comma. A voice-only anime role is written with (hang). Plan first. Apply-add-cast POSTs the sampled Hozzáadás only "
     "when allow_save is true, and only the sampled fields utf8, contribution[is_crew]=0, contribution[name], contribution[role], "
-    "and commit=Hozzáadás. Apply refuses without allow_save. Apply-edit-cast POSTs the sampled gear Mentés only for a role change. "
+    "and commit=Hozzáadás. Apply refuses without allow_save. Apply-edit-cast POSTs the sampled gear Mentés only for a role change, "
+    "and on another user's row it can only fill in an empty role. "
     "A name, voice, or episodes change was not in that sample. Apply-delete-cast POSTs the sampled Törlés, body _method=delete. "
     "A requested edit field missing from the live form is not editable, not a command error. Do not submit hibajavitas. Edit and "
     "delete read the cast-row Menü gear and the form that gear opens. Delete is planned only when that form shows Törlés. Do not "
@@ -657,7 +658,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
         name="snitt_list_cast",
         description=(
             "List Szereplők rows from GET /filmek/<slug>: actor, role, contribution id, and Hungarian voice when the "
-            "microphone title is present. Read-only. " + SHEET_RULE_CAST
+            "microphone title is present. An empty role means the actor is on the sheet but the role is not filled in; do not add that "
+            "actor again. Read-only. " + SHEET_RULE_CAST
         ),
         annotations=_READ_ONLY,
     )
@@ -843,8 +845,8 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
     @mcp.tool(
         name="snitt_apply_edit_cast",
         description=(
-            "POST the sampled cast gear Mentés for a role change only when allow_save=true, then re-read the role. Default refuses "
-            "writes. A name, voice, or episodes change is refused. " + SHEET_RULE_CAST
+            "POST the sampled cast gear Mentés for a role change only when allow_save=true, then re-read the role. On another "
+            "user's row it can fill in an empty role, but not change one. Default refuses writes. A name, voice, or episodes change is refused. " + SHEET_RULE_CAST
         ),
     )
     def snitt_apply_edit_cast(

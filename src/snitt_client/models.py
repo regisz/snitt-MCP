@@ -114,7 +114,7 @@ class CrewEntry:
 
 @dataclass(frozen=True)
 class CastEntry:
-    """One cast row from the film sheet Szereplők block."""
+    """One cast row from the film sheet Szereplők block. ``role`` is empty when the sheet has none for that row."""
 
     actor_name: str
     actor_path: str
