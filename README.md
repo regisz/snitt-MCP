@@ -169,6 +169,16 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `58` because posters can be listed and the fetched sheet has basic data) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
+## MCP over HTTP (home server)
+
+`snitt-remote-mcp` serves the tools on 127.0.0.1 in one of two modes. Setup and access control: `docs/remote-mcp.md`.
+
+- Local, for an unattended agent on the same machine: every save waits until Balázs approves the exact request in a separate Telegram bot.
+- Public, for cloud chats through a tunnel: OAuth, read and plan tools only, no saves.
+
+A read tool that opens a new Snitt page needs that page in `SNITT_PATH_RE` (`remote_server.py`). A new save needs its address in `WRITE_PATHS`
+(`save_approval.py`).
+
 ## Agent files
 
 `AGENTS.md` holds the general rules for every agent (Grok, Cursor, Claude Code). `CLAUDE.md` only imports it, so edit `AGENTS.md`.

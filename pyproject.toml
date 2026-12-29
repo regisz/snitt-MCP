@@ -35,6 +35,7 @@ dev = [
 [project.scripts]
 snitt = "snitt_client.cli:main"
 snitt-mcp = "snitt_client.mcp_server:main"
+snitt-remote-mcp = "snitt_client.remote_server:main"
 snitt-sheets-mcp = "snitt_google_sheets.mcp_server:main"
 snitt-sheets-auth = "snitt_google_sheets.session:main_auth"
 snitt-anidb-mcp = "snitt_anidb.mcp_server:main"
