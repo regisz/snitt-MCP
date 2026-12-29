@@ -29,6 +29,10 @@ Ha két leírás ellentmond egymásnak, szólj, és ne válassz csendben.
 - Adatlapszabály változásakor a skillt, a `README.md`-t és az `mcp_server.py` szabályait együtt módosítsd.
 - A címkék egyetlen forrása a `src/snitt_client/data/snitt-tag-catalog.json`.
 - A futó MCP-szerver csak újraindítás után használja az új kódot.
+- A `snitt-agent-mcp` (Simeon a home-serveren) csak a felsorolt Snitt-címeket engedi át. Új olvasott oldalt az `agent_server.py` `SNITT_PATH_RE` mintájába,
+  új mentést a `save_approval.py` `WRITE_PATHS` listájába vegyél fel. Ha az `uv.lock` változik, a `requirements-agent.txt` is; lásd `docs/agent-mcp.md`.
+- Az útmutatók (`docs/*.md`) két nyelven vannak: `X.md` angol, `X.hu.md` magyar. A kettőt együtt módosítsd. A `tests/test_docs.py` a parancsokat, a fejezeteket
+  és a kódneveket veti össze, a magyarázó szöveget nem.
 
 ## Git
 

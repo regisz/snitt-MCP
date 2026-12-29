@@ -1,5 +1,7 @@
 # snitt-client
 
+[Magyarul, röviden](README.hu.md)
+
 Shared Python library + thin CLI + local stdio MCP for verified Snitt.hu sheet fetch / dry-run / gated save.
 
 Endpoints and field names come from Project mapping captures only (no invented APIs).
@@ -18,7 +20,7 @@ pip install -e ".[sheets]"
 
 Packages under `src/`:
 
-- `snitt_client` — Snitt HTTP/CLI/MCP
+- `snitt_client` — Snitt HTTP/CLI/MCP, and `snitt-agent-mcp` for an unattended agent (see `docs/agent-mcp.md`)
 - `snitt_google_sheets` — thin `gspread` wrapper (optional extra)
 - `snitt_anidb` — AniDB UDP client + `snitt-anidb-mcp` (stdlib; see `docs/anidb-mcp.md`)
 - `snitt_crunchyroll` — unofficial Crunchyroll client + `snitt-crunchyroll-mcp` (token file; see `docs/crunchyroll-mcp.md`)
@@ -315,6 +317,7 @@ Typical check: Sheets `sheets_read_records` + Snitt `snitt_list_watchings` / `sn
 | `anidb_set_password` | store website password in MCP process memory (`ok`/`ready` only) |
 | `anidb_clear_credentials` | clear memory password + session |
 | `anidb_lookup_anime` | `ANIME` by aid or exact name |
+| `anidb_lookup_episode` | episode of an anime by `aid` and `epno`, or by `eid` |
 | `anidb_mylist_get` | bounded `MYLIST` |
 | `anidb_mylist_stats` | `MYLISTSTATS` |
 | `anidb_plan_mark_watched` | dry-run `MYLISTADD` preview |
@@ -374,15 +377,18 @@ Direct Sheets API reads (no CSV). Sync Snitt → sheet not wired yet. Full OAuth
 
 ## Layout
 
-- `src/snitt_client/` — library, CLI, MCP
+- `src/snitt_client/` — library, CLI, MCP; `agent_server.py`, `agent_keys.py`, and `save_approval.py` are the agent server
 - `src/snitt_google_sheets/` — gspread + OAuth/SA auth + `snitt-sheets-mcp`
 - `src/snitt_anidb/` — paced AniDB UDP client + `snitt-anidb-mcp`
 - `src/snitt_crunchyroll/` — unofficial Crunchyroll client + `snitt-crunchyroll-mcp`
 - `tests/fixtures/` — sanitized HTML/JSON samples
 - `.claude/skills/snitt-adatlap/` — agent skill for Snitt sheets, shared by Claude Code and Cursor
+- `docs/agent-mcp.md` — home server setup of the agent server; with `docs/snitt-agent-mcp.service.example` (systemd) and `docs/snitt-agent.md.example` (subagent)
+- `requirements-agent.txt` — pinned packages of the agent server, exported from `uv.lock`
 - `docs/google-sheets-oauth.md` — first-run browser OAuth
 - `docs/anidb-mcp.md` — AniDB credentials, registration, flood/ban, license choice
 - `docs/crunchyroll-mcp.md` — Crunchyroll token file, watchlist/playhead, ToS note
+- `README.hu.md` and `docs/*.hu.md` — Hungarian versions; `tests/test_docs.py` checks that each guide has the same headings, commands, and code names in both languages
 - `docs/cursor-mcp.json.example` — Cursor mcp.json (snitt + sheets + anidb + crunchyroll + anilist + mal; space-free symlink)
 - `docs/cursor-mcp-bash-wrapper.json.example` — bash `-lc` alternative
 - Project store: `docs/anilist-mal-mcp-setup.md` — AniList/MAL OAuth + MCP setup (HU+EN)

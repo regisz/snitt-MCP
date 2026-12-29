@@ -1,6 +1,8 @@
 # AniDB thin MCP + UDP client
 
-HU / EN — setup and license choice for `snitt_anidb` / `snitt-anidb-mcp`.
+[Magyarul](anidb-mcp.hu.md)
+
+Setup and license choice for `snitt_anidb` / `snitt-anidb-mcp`.
 
 ## License / library choice
 

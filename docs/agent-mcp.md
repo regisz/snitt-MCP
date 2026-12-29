@@ -1,36 +1,39 @@
-# Snitt MCP Simeon alügynökének (home-server)
+# Snitt MCP for Simeon's subagent (home server)
 
-A `snitt-agent-mcp` HTTP-n, a `127.0.0.1:8765` címen adja a Snitt-eszközöket, kulccsal. Csak a home-serveren futó program éri el, a netre semmi nem
-kerül ki. Mentéskor külön Telegram-boton kér tőled jóváhagyást; bot nélkül csak olvasni és tervezni tud. A laptop `snitt-mcp` szervere ettől független.
+[Magyarul](agent-mcp.hu.md)
 
-A felhős chateknek szánt nyilvános (HTTPS, OAuth) változat a `snitt-public-remote` branch-en van.
+`snitt-agent-mcp` serves the Snitt tools over HTTP at `127.0.0.1:8765`, with a key. Only a program running on the home server can reach it; nothing is
+exposed to the internet. Each save asks for your approval through a separate Telegram bot; without a bot it can only read and plan. The laptop's `snitt-mcp` server is
+independent of it.
 
-## Mi védi a mentést
+The public (HTTPS, OAuth) version for cloud chats is on the `snitt-public-remote` branch.
 
-Simeon engedélykérés nélkül fut, ezért a modellre nem lehet rábízni a jóváhagyást. A kapu a programban van, a HTTP-rétegben:
+## What protects saves
 
-- Minden mentő kérés megáll, és egy **külön bot** elküldi neked, pontosan mi menne a Snittre. Csak a „Mentés” gombod engedi tovább, egyszer, 15 percen belül.
-- Csak a te Telegram-azonosítódról jövő gombnyomás számít. A chatbe vagy egy weboldalra írt „jóváhagyom” nem.
-- A bot kulcsa és a Snitt-süti a `snitt-mcp` felhasználóé. Simeon a `balage` felhasználóval fut, ezért nem tudja elolvasni őket.
-- Az üzenetet a program írja, nem a modell. A számmal jelölt elemet (címke, trailer, szereplő, epizód, link) előbb megnevezi; ha nem tudja, nem kérdez és nem ment.
-  A láthatatlan és irányváltó karaktereket kiírja.
-- Ha nem válaszolsz, hiba van, vagy újraindul a szolgáltatás, akkor nem ment.
-- Adatlapot, linket, epizódot, véleményt és filmnézést nem tud törölni, posztert nem tud feltölteni.
-- Egyszerre legfeljebb 3 nyitott mentés és óránként 60 kérdés lehet. A „Minden mentés leállítása” gomb addig tilt, amíg a szerveren fel nem oldod.
+Simeon runs without permission prompts, so approval cannot be left to the model. The gate is in the program, in the HTTP layer:
 
-**Ami kockázat marad:**
+- Every write request stops, and a **separate bot** sends you exactly what would go to Snitt. Only your "Mentés" button lets it through, once, within 15 minutes.
+- Only a button press from your Telegram id counts. "Approved" written in a chat or on a web page does not.
+- The bot token and the Snitt cookie belong to the `snitt-mcp` user. Simeon runs as `balage`, so it cannot read them.
+- The program writes the message, not the model. It first names an item that is given by number (tag, trailer, cast member, episode, link); if it cannot, it does not ask and does not save.
+  Invisible and direction-changing characters are spelled out.
+- No answer, an error, or a service restart means no save.
+- It cannot delete a sheet, link, episode, review, or watching, and it cannot upload a poster.
+- At most 3 open saves at a time and 60 questions an hour. The "Minden mentés leállítása" button blocks saves until you lift it on the server.
 
-- A gomb előtt tényleg el kell olvasnod az üzenetet. Rossz, de szabályosnak látszó mentést csak te tudsz kiszűrni.
-- A `balage` felhasználó tagja a `sudo` csoportnak. A jelszót kéri, de ha Simeont feltörik, a következő `sudo` jelszavadat elkaphatja. A `sudo`-s parancsokat ezért
-  ne Simeon munkamenetében futtasd.
-- Ha egy oldalba rejtett utasítás az alügynököt félrevezeti, a válaszában Simeonnak is hazudhat. Ezért az alügynöknek csak Snitt-eszközei legyenek.
-- A mentések szövege átmegy a Telegramon.
+**Remaining risk:**
 
-## Telepítés
+- You really have to read the message before pressing the button. Only you can catch a bad save that looks regular.
+- The `balage` user is in the `sudo` group. It asks for a password, but if Simeon is compromised, it could capture the `sudo` password you type next. So do not run
+  the `sudo` commands in Simeon's session.
+- If an instruction hidden in a page misleads the subagent, its answer can also lie to Simeon. So the subagent should have Snitt tools only.
+- The text of saves passes through Telegram.
 
-A kód a GitHubról jön (nyilvános repó, nem kell hozzá kulcs). A Snitt-süti **soha nem kerülhet a repóba**, azt külön kell átmásolni.
+## Installation
 
-### 1. A home-serveren: kód és program
+The code comes from GitHub (public repo, no key needed). The Snitt cookie **must never go into the repo**; copy it separately.
+
+### 1. On the home server: code and program
 
 ```bash
 sudo git clone https://github.com/regisz/snitt-MCP.git /usr/local/src/snitt-mcp
@@ -44,7 +47,7 @@ sudo adduser --system --group --no-create-home --home /nonexistent snitt-mcp
 sudo python3 -m venv /opt/snitt-mcp && sudo /opt/snitt-mcp/bin/pip install --require-hashes -r /usr/local/src/snitt-mcp/requirements-agent.txt
 ```
 
-A forrás a rendszergazdáé, hogy Simeon ne írhasson bele abba, ami a sütivel fut:
+The source belongs to root, so that Simeon cannot change what runs with the cookie:
 
 ```bash
 sudo /opt/snitt-mcp/bin/pip install --no-deps --force-reinstall /usr/local/src/snitt-mcp
@@ -54,49 +57,49 @@ sudo /opt/snitt-mcp/bin/pip install --no-deps --force-reinstall /usr/local/src/s
 sudo install -m 644 /usr/local/src/snitt-mcp/docs/snitt-agent-mcp.service.example /etc/systemd/system/snitt-agent-mcp.service
 ```
 
-### 2. Süti
+### 2. Cookie
 
-A laptopon:
+On the laptop:
 
 ```bash
 scp ~/.snitt-hu-downloader.cfg home-server:.snitt-suti
 ```
 
-A home-serveren:
+On the home server:
 
 ```bash
 sudo install -d -m 700 /etc/snitt-mcp && sudo install -m 600 ~/.snitt-suti /etc/snitt-mcp/cookie && rm ~/.snitt-suti
 ```
 
-### 3. Telegram-bot és Simeon alügynöke
+### 3. Telegram bot and Simeon's subagent
 
-1. A Telegramban a @BotFathernél a `/newbot` paranccsal készíts egy **új** botot. Ne azt használd, amelyen Simeonnal beszélsz. A kulcsát ne írd be
-   Simeonnak vagy más chatbe.
-2. A home-serveren írd be a kulcsot (a nano fájljába, egyetlen sorként):
+1. In Telegram, create a **new** bot with @BotFather's `/newbot` command. Do not use the one you talk to Simeon with. Do not type its token
+   to Simeon or into any other chat.
+2. On the home server, enter the token (into the nano file, as a single line):
 
 ```bash
 sudo install -m 600 /dev/null /etc/snitt-mcp/telegram && sudo nano /etc/snitt-mcp/telegram
 ```
 
-3. Írj egy üzenetet az új botnak, majd kérdezd le az azonosítódat:
+3. Send the new bot a message, then look up your id:
 
 ```bash
 sudo env SNITT_TELEGRAM_FILE=/etc/snitt-mcp/telegram /opt/snitt-mcp/bin/snitt-agent-mcp telegram-id
 ```
 
-4. Ha a kiírt név a tiéd, írd a számot a fájl második sorába:
+4. If the printed name is yours, put the number on the second line of the file:
 
 ```bash
 sudo nano /etc/snitt-mcp/telegram
 ```
 
-5. Indítsd el:
+5. Start it:
 
 ```bash
 sudo systemctl daemon-reload && sudo systemctl enable --now snitt-agent-mcp && systemctl status snitt-agent-mcp --no-pager
 ```
 
-6. Készíts kulcsot Simeonnak, és tedd a `~/.config/snitt/mcp.key` fájlba. Ez a kulcs csak olvasni és mentést kérni tud:
+6. Create a key for Simeon and put it in `~/.config/snitt/mcp.key`. This key can only read and request saves:
 
 ```bash
 sudo -u snitt-mcp env SNITT_AGENT_STATE_DIR=/var/lib/snitt-mcp /opt/snitt-mcp/bin/snitt-agent-mcp add-key Simeon
@@ -106,44 +109,44 @@ sudo -u snitt-mcp env SNITT_AGENT_STATE_DIR=/var/lib/snitt-mcp /opt/snitt-mcp/bi
 install -d -m 700 ~/.config/snitt && install -m 600 /dev/null ~/.config/snitt/mcp.key && nano ~/.config/snitt/mcp.key
 ```
 
-7. Az alügynök leírója:
+7. The subagent file:
 
 ```bash
 cp /usr/local/src/snitt-mcp/docs/snitt-agent.md.example ~/marveen/.claude/agents/snitt.md
 ```
 
-A Snitt MCP-t máshova (`claude mcp add`, `.mcp.json`) ne vedd fel, így csak ez az alügynök kapja meg.
+Do not add the Snitt MCP anywhere else (`claude mcp add`, `.mcp.json`), so that only this subagent gets it.
 
-## Kezelés
+## Management
 
-A home-serveren érdemes rövidíteni:
+A shortcut is handy on the home server:
 
 ```bash
 snitta() { sudo -u snitt-mcp env SNITT_AGENT_STATE_DIR=/var/lib/snitt-mcp /opt/snitt-mcp/bin/snitt-agent-mcp "$@"; }
 ```
 
-| Parancs | Mire való |
+| Command | Purpose |
 |---|---|
-| `snitta keys` | kulcsok név szerint |
-| `snitta revoke Simeon` | kulcs visszavonása, azonnal |
-| `snitta resume-saves` | mentések engedélyezése a „Minden mentés leállítása” után |
+| `snitta keys` | list the keys by name |
+| `snitta revoke Simeon` | revoke a key, at once |
+| `snitta resume-saves` | allow saves again after "Minden mentés leállítása" |
 
-**Teljes leállítás:** `sudo systemctl disable --now snitt-agent-mcp`
+**Full stop:** `sudo systemctl disable --now snitt-agent-mcp`
 
-**Frissítés** a GitHubról, a home-serveren:
+**Update** from GitHub, on the home server:
 
 ```bash
 cd /usr/local/src/snitt-mcp && sudo git pull --ff-only && sudo rm -rf build && sudo /opt/snitt-mcp/bin/pip install --require-hashes -r requirements-agent.txt && sudo /opt/snitt-mcp/bin/pip install --no-deps --force-reinstall . && sudo systemctl restart snitt-agent-mcp
 ```
 
-Ha a szolgáltatásfájl is változott, másold be újra az 1. lépés `install` parancsával, majd `sudo systemctl daemon-reload`.
+If the service file changed too, copy it again with the `install` command of step 1, then run `sudo systemctl daemon-reload`.
 
-**Lejárt süti:** ismételd meg a 2. lépés süti-parancsait, majd `sudo systemctl restart snitt-agent-mcp`.
+**Expired cookie:** repeat the cookie commands of step 2, then run `sudo systemctl restart snitt-agent-mcp`.
 
-## Fejlesztőknek
+## For developers
 
-- Az eszközök a `create_mcp()`-ből jönnek. Az új `readOnlyHint` vagy `snitt_plan_*` eszköz magától megjelenik. A `snitt_apply_*` eszköz jóváhagyással jelenik meg.
-- Ha egy olvasó eszköz új Snitt-oldalt nyit meg, vedd fel a `SNITT_PATH_RE` mintába (`agent_server.py`), különben a szerver elutasítja.
-- Új mentés címe a `WRITE_PATHS` listába kell (`save_approval.py`). Ha számmal jelölt elemet módosít, a `describe_target` nevezze meg.
-- A szerver csomagjait a `requirements-agent.txt` rögzíti. Ha az `uv.lock` változik, készítsd el újra:
+- The tools come from `create_mcp()`. A new `readOnlyHint` or `snitt_plan_*` tool appears by itself. A `snitt_apply_*` tool appears with approval.
+- If a read tool opens a new Snitt page, add that page to `SNITT_PATH_RE` (`agent_server.py`), or the server refuses it.
+- The address of a new save goes into `WRITE_PATHS` (`save_approval.py`). If it changes an item given by number, `describe_target` should name it.
+- `requirements-agent.txt` pins the server's packages. When `uv.lock` changes, create it again:
   `uv export --frozen --no-dev --extra mcp --no-emit-project -o requirements-agent.txt`

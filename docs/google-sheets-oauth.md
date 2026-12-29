@@ -1,5 +1,7 @@
 # Google Sheets browser OAuth (snitt-sheets)
 
+[Magyarul](google-sheets-oauth.hu.md)
+
 Direct Sheets API via `gspread` — **no CSV export**. Refresh token stays on disk; never paste secrets into chat.
 
 **Snitt.hu auth is separate:** cookie / `SNITT_COOKIE` / `~/.snitt-hu-downloader.cfg` — **not** browser OAuth.
