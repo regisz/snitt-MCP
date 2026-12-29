@@ -79,6 +79,7 @@ snitt list-streaming --slug nyarido-szamitas
 snitt plan-streaming --slug nyarido-szamitas --service-name Netflix
 snitt list-links --slug nyarido-szamitas
 snitt plan-link --slug nyarido-szamitas --url "https://example.com/lawful"
+snitt list-posters --slug nyarido-szamitas
 snitt list-trailers --slug nyarido-szamitas
 snitt plan-trailer --slug nyarido-szamitas --url "https://www.youtube.com/watch?v=8Eg-BaDX85s" --voice japán --subtitle angol
 snitt plan-delete-trailer --slug nyarido-szamitas --trailer-id 38705
@@ -134,7 +135,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "57"
+        "SNITT_MCP_CATALOG_REV": "58"
       }
     },
     "snitt-sheets": {
@@ -166,7 +167,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `57` because the cast list now includes actors without a role, and that role can be filled in) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `58` because posters can be listed and the fetched sheet has basic data) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## Agent files
 
@@ -205,7 +206,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 
 | Tool | Role |
 |------|------|
-| `snitt_fetch_sheet` | GET + parse sheet |
+| `snitt_fetch_sheet` | GET + parse sheet, with `basic_data`: titles, years, premieres, length, age rating, producers (Gyártó), IMDb id |
 | `snitt_resolve_tag` | saved catalog tag, including warning tag and usage note |
 | `snitt_resolve_genre` | műfaj id from API |
 | `snitt_list_tags` | saved catalog tags matching `q`, including warning tags |
@@ -224,6 +225,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_list_streaming` | szerkesztés Streaming catalog + sheet |
 | `snitt_plan_add_link` | dry-run POST `…/linkek/add` |
 | `snitt_apply_link` | gated POST; Mentés title = user/host default (not scrape) |
+| `snitt_list_posters` | posters of a sheet: id, full-size image URL, uploader, date, and which one the sheet shows |
 | `snitt_list_trailers` | trailers of a sheet: YouTube id, voice and subtitle language |
 | `snitt_plan_add_trailer` | dry-run trailer add from a YouTube URL, with Hungarian language names |
 | `snitt_apply_trailer` | gated POST (`allow_save=true`); verified on the trailer list |

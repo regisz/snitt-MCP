@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 from urllib.parse import parse_qs, urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -21,6 +22,7 @@ from snitt_client.models import (
     EpisodeFormSnapshot,
     EpisodeOption,
     LinkEntry,
+    PosterEntry,
     SheetSnapshot,
     StreamingRef,
     TagRef,
@@ -57,6 +59,10 @@ _FAVORITE_ID_RE = re.compile(r"^/kedvenc-filmek/(\d+)$")
 _STREAMING_FILTER_RE = re.compile(r"/filmek/streaming\?streaming=(\d+)")
 _STREAMING_SERVICE_RE = re.compile(r"/filmek/[^/]+/streaming\?service=(\d+)")
 _LINK_ID_RE = re.compile(r"^link_(\d+)$")
+_COVER_ID_RE = re.compile(r"^cover_(\d+)$")
+_COVER_IMAGE_ID_RE = re.compile(r"/system/covers/\w+/covers_(\d+)\.")
+_YEARS_RE = re.compile(r"\((\d{4})(?:\s*(–)\s*(\d{4})?)?\)")
+_IMDB_TITLE_RE = re.compile(r"imdb\.com/title/(tt\d+)")
 _TRAILER_ID_RE = re.compile(r"^trailer_(\d+)$")
 _TRAILER_EMBED_RE = re.compile(r"youtube\.com/embed/([\w-]+)")
 _YOUTUBE_ID_RE = re.compile(r"^[\w-]{11}$", re.ASCII)
@@ -155,7 +161,67 @@ def parse_sheet_html(html: str, slug: str, base_url: str = BASE_URL) -> SheetSna
         set_rating_path=set_rating_path,
         has_mark_watched_link=f"/filmek/{slug}/filmnezesek/uj" in html,
         has_add_review_link=f"/filmek/{slug}/ertekelesek/uj" in html,
+        basic_data=_parse_basic_data(soup),
     )
+
+
+def _parse_basic_data(soup: BeautifulSoup) -> dict[str, Any]:
+    """Read the basic data that the sheet page shows: titles, years, premieres, length, age rating, producers, and IMDb id.
+
+    Markup seen 2026-12-29. The line under the heading has the other titles in ``em``, English before original. The page does not say
+    which one a single title is, so they stay an unlabelled list. The IMDb button shows the sheet's own field: a sheet with only an
+    IMDb link in its link list has no button.
+
+    :param BeautifulSoup soup: Parsed sheet.
+    :returns: Basic data, or an empty dict when the heading is missing.
+    :rtype: dict[str, Any]
+    """
+    heading = soup.select_one("h1.book")
+    name = heading.select_one(".item") if heading else None
+    if heading is None or name is None:
+        return {}
+    year_tag = heading.select_one(".year")
+    years = _YEARS_RE.search(year_tag.get_text()) if year_tag else None
+    premieres = []
+    for part in str(year_tag.get("title") or "").split("·") if year_tag else ():
+        label, _, value = part.partition(":")
+        if value.strip():
+            shown = " ".join(value.split())
+            parsed = parse_snitt_air_date_text(shown)
+            premieres.append({"label": label.strip(), "date": parsed.isoformat() if parsed else shown})
+    other_titles: list[str] = []
+    length = age = seasons = None
+    details = heading.find_next_sibling("div")
+    if details is not None:
+        titles = details.find("em")
+        if titles is not None:
+            other_titles = [text for node in titles.find_all(string=True) if (text := node.strip()) and text != "·"]
+        for node in details.find_all(string=True, recursive=False):
+            minutes = re.match(r"\s*(\d+)'", node)
+            if minutes:
+                length = int(minutes.group(1))
+        age_tag = details.select_one("a.age")
+        age = age_tag.get_text(strip=True) if age_tag else None
+        seasons_tag = details.select_one("a[href$='/epizodok']")
+        seasons = " ".join(seasons_tag.get_text(" ", strip=True).split()) if seasons_tag else None
+    imdb_id = None
+    for anchor in soup.select("p > a.external.button[href]"):
+        match = _IMDB_TITLE_RE.search(anchor["href"])
+        if match and anchor.get_text(strip=True) == "IMDb":
+            imdb_id = match.group(1)
+    return {
+        "title": str(name.find(string=True) or "").strip(),
+        "other_titles": other_titles,
+        "year": int(years.group(1)) if years else None,
+        "end_year": int(years.group(3)) if years and years.group(3) else None,
+        "ongoing": bool(years and years.group(2) and not years.group(3)),
+        "premieres": premieres,
+        "length_minutes": length,
+        "age_rating": age,
+        "seasons_and_episodes": seasons,
+        "producers": [anchor.get_text(" ", strip=True) for anchor in soup.select("div.coverbox a[href^='/gyartok/']")],
+        "imdb_id": imdb_id,
+    }
 
 
 def _parse_rating_and_book_id(soup: BeautifulSoup, html: str) -> tuple[int | None, float | None, str | None]:
@@ -362,6 +428,50 @@ def parse_linkek_list_html(html: str) -> list[LinkEntry]:
                 url=external["href"],
                 title=external.get_text(" ", strip=True) or None,
                 username=user.get_text(" ", strip=True) if user else None,
+            )
+        )
+    return entries
+
+
+def next_page_path(html: str) -> str | None:
+    """Return the href of the ``Következő »`` pager link. Snitt lists show 10 items a page.
+
+    :param str html: List page HTML.
+    :rtype: str | None
+    """
+    anchor = BeautifulSoup(html, "html.parser").select_one("a.next_page[href]")
+    return str(anchor["href"]) if anchor else None
+
+
+def parse_posters_html(html: str, *, sheet_html: str = "") -> list[PosterEntry]:
+    """Parse GET ``/filmek/<slug>/plakatok`` (``div.item.cover``).
+
+    :param str html: Poster list HTML.
+    :param str sheet_html: Sheet page HTML, used to mark the poster shown there.
+    :rtype: list[PosterEntry]
+    """
+    shown = {
+        match.group(1)
+        for img in BeautifulSoup(sheet_html, "html.parser").select("div.coverbox img[src]")
+        if (match := _COVER_IMAGE_ID_RE.search(img["src"]))
+    }
+    entries: list[PosterEntry] = []
+    for item in BeautifulSoup(html, "html.parser").select("div.item.cover"):
+        id_match = _COVER_ID_RE.match(item.get("id") or "")
+        big = item.select_one(".atom a[href*='/system/covers/']")
+        image = item.select_one(".atom img[src*='/system/covers/']")
+        url = big["href"] if big else image["src"] if image else None
+        if not id_match or not url:
+            continue
+        user = item.select_one("a.user_selector")
+        time_tag = item.select_one("time.date")
+        entries.append(
+            PosterEntry(
+                poster_id=int(id_match.group(1)),
+                image_url=urljoin(BASE_URL, url),
+                username=user.get_text(" ", strip=True) if user else None,
+                created_at=time_tag.get("datetime") if time_tag else None,
+                on_sheet=id_match.group(1) in shown,
             )
         )
     return entries

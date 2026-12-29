@@ -15,8 +15,9 @@ részében vannak. Itt a munkamenet, a címkézés és Balázs döntései állna
 
 ## Munkamenet
 
-1. **Olvasás:** `snitt_plan_repair`, `snitt_fetch_sheet`, `snitt_list_cast`, `snitt_list_crew`, `snitt_list_descriptions`, valamint a MAL szereplői és
-   stábja. Ami már fent van, azt ne vedd fel újra.
+1. **Olvasás:** `snitt_plan_repair`, `snitt_fetch_sheet`, `snitt_list_cast`, `snitt_list_crew`, `snitt_list_descriptions`, `snitt_list_links`,
+   `snitt_list_posters`, `snitt_list_trailers`, valamint a MAL szereplői és stábja. Az alapadatok (Gyártó, IMDb-azonosító, címek, bemutatók, hossz) a
+   `snitt_fetch_sheet` `basic_data` részében vannak. Ami már fent van, azt ne vedd fel újra.
 2. **Terv:** mutasd meg Balázsnak, mi hiányzik, mit vennél fel és mit hagynál ki. Jelezd, ha új művész jönne létre.
 3. **Írás csak a jóváhagyása után**, `allow_save=true`-val. A `snitt_apply_repair`-nek mindig adj `only`-t, hogy csak a jóváhagyott lépések
    fussanak le.

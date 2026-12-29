@@ -40,6 +40,7 @@ from snitt_client.models import (
     LinkEntry,
     LinkPlan,
     LinkUpdatePlan,
+    PosterEntry,
     RatingEntry,
     RatingPlan,
     ReviewPlan,
@@ -61,6 +62,7 @@ from snitt_client.parse import (
     description_list_contains_text,
     extract_leirasok_ids,
     mass_actors_field_names,
+    next_page_path,
     parse_artist_html,
     parse_authors_api_payload,
     parse_cast_edit_form_fields,
@@ -80,6 +82,7 @@ from snitt_client.parse import (
     parse_linkek_list_html,
     parse_main_cast_form_html,
     parse_missing_role_form_fields,
+    parse_posters_html,
     parse_sheet_html,
     parse_streaming_edit_html,
     parse_trailer_form_html,
@@ -106,6 +109,7 @@ JS_ACCEPT = "text/javascript, application/javascript, application/ecmascript, ap
 JSON_ACCEPT = "application/json, text/javascript, */*; q=0.01"
 DEFAULT_USERNAME = "balage"
 LINK_TITLE_FIX_WAIT = 1.1
+MAX_LIST_PAGES = 100
 CREW_HOZZAADAS_OK = "modalbox.reloadParent()"
 TRAILER_POST_FIELDS = ("utf8", "trailer[youtube_id]", "trailer[voice]", "trailer[subtitle]", "commit")
 CREW_POST_FIELDS = ("utf8", "contribution[is_crew]", "contribution[name]", "contribution[job]", "commit")
@@ -217,6 +221,28 @@ class SnittClient:
         response.raise_for_status()
         self.require_sheet_resource(slug, response)
         return response.text
+
+    def _list_pages(self, slug: str, name: str) -> list[str]:
+        """GET every page of a sheet list, such as ``linkek``. Snitt shows 10 items a page.
+
+        :param str slug: Film slug.
+        :param str name: Last path part of the list.
+        :returns: HTML of each page, in order.
+        :rtype: list[str]
+        """
+        pages: list[str] = []
+        path: str | None = f"/filmek/{slug}/{name}"
+        seen: set[str] = set()
+        while path:
+            if path in seen or len(seen) >= MAX_LIST_PAGES or not path.startswith("/filmek/"):
+                raise SnittClientError(f"The pages of /filmek/{slug}/{name} could not be read to the end; stopped at {path}.")
+            seen.add(path)
+            response = self._client.get(path)
+            response.raise_for_status()
+            self.require_sheet_resource(slug, response)
+            pages.append(response.text)
+            path = next_page_path(response.text)
+        return pages
 
     def resolve_sheet(self, slug: str, *, book_id: int | None = None) -> SheetSnapshot:
         """GET /filmek/<slug>, follow redirects, and keep the sheet only when it is a film page.
@@ -566,10 +592,8 @@ class SnittClient:
         :param str slug: Film slug.
         :rtype: list[DescriptionEntry]
         """
-        response = self._client.get(f"/filmek/{slug}/leirasok")
-        response.raise_for_status()
-        self.require_sheet_resource(slug, response)
-        return parse_leirasok_list_html(response.text)
+        pages = self._list_pages(slug, "leirasok")
+        return list({entry.description_id: entry for html in pages for entry in parse_leirasok_list_html(html)}.values())
 
     def list_links(self, slug: str) -> list[LinkEntry]:
         """GET ``/filmek/<slug>/linkek`` and parse external link entries.
@@ -577,10 +601,8 @@ class SnittClient:
         :param str slug: Film slug.
         :rtype: list[LinkEntry]
         """
-        response = self._client.get(f"/filmek/{slug}/linkek")
-        response.raise_for_status()
-        self.require_sheet_resource(slug, response)
-        return parse_linkek_list_html(response.text)
+        pages = self._list_pages(slug, "linkek")
+        return list({entry.link_id: entry for html in pages for entry in parse_linkek_list_html(html)}.values())
 
     def list_streaming_services(self, slug: str, *, sheet: SheetSnapshot | None = None) -> list[StreamingRef]:
         """GET szerkesztés Streaming table and merge sheet service ids when present.
@@ -665,13 +687,23 @@ class SnittClient:
         :param str slug: Film slug.
         :rtype: list[TrailerEntry]
         """
-        response = self._client.get(f"/filmek/{slug}/trailerek")
-        response.raise_for_status()
-        self.require_sheet_resource(slug, response)
-        trailers = parse_trailers_html(response.text)
-        if trailers is None:
-            raise SnittClientError(f"/filmek/{slug}/trailerek did not return the trailer list.")
-        return trailers
+        found: dict[int, TrailerEntry] = {}
+        for html in self._list_pages(slug, "trailerek"):
+            trailers = parse_trailers_html(html)
+            if trailers is None:
+                raise SnittClientError(f"/filmek/{slug}/trailerek did not return the trailer list.")
+            found.update((entry.trailer_id, entry) for entry in trailers)
+        return list(found.values())
+
+    def list_posters(self, slug: str) -> list[PosterEntry]:
+        """GET ``/filmek/<slug>/plakatok`` and parse the posters; the sheet page tells which one is shown there.
+
+        :param str slug: Film slug.
+        :rtype: list[PosterEntry]
+        """
+        sheet_html = self._sheet_html(slug)
+        pages = self._list_pages(slug, "plakatok")
+        return list({entry.poster_id: entry for html in pages for entry in parse_posters_html(html, sheet_html=sheet_html)}.values())
 
     def plan_add_trailer(self, slug: str, url: str, voice: str, *, subtitle: str | None = None) -> TrailerPlan:
         """GET the new-trailer form and build a dry-run Mentés plan. Does not POST.
@@ -1241,12 +1273,11 @@ class SnittClient:
         verified = None
         details: dict[str, Any] = {}
         if response.status_code == 200:
-            list_response = self._client.get(f"/filmek/{plan.slug}/leirasok")
-            list_response.raise_for_status()
+            list_html = "\n".join(self._list_pages(plan.slug, "leirasok"))
             needle = verify_substring or plan.fields["description[description]"][:80]
-            verified = description_list_contains_text(list_response.text, needle)
+            verified = description_list_contains_text(list_html, needle)
             details = {
-                "leirasok_ids": extract_leirasok_ids(list_response.text),
+                "leirasok_ids": extract_leirasok_ids(list_html),
                 "list_contains_verify_substring": verified,
                 "sheet_after_nav": self.fetch_sheet(plan.slug).description_nav_text,
             }
@@ -1265,10 +1296,7 @@ class SnittClient:
         :param str slug: Film slug.
         :rtype: list[EpisodeEntry]
         """
-        response = self._client.get(f"/filmek/{slug}/epizodok")
-        response.raise_for_status()
-        self.require_sheet_resource(slug, response)
-        return parse_epizodok_list_html(response.text)
+        return [entry for html in self._list_pages(slug, "epizodok") for entry in parse_epizodok_list_html(html)]
 
     def list_crew(self, slug: str) -> list[CrewEntry]:
         """GET ``/filmek/<slug>`` and parse coverbox crew credits.

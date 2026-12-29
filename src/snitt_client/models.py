@@ -77,6 +77,24 @@ class TrailerEntry:
 
 
 @dataclass(frozen=True)
+class PosterEntry:
+    """One poster from GET /filmek/<slug>/plakatok. ``on_sheet`` marks the one shown on the sheet page."""
+
+    poster_id: int
+    image_url: str
+    username: str | None = None
+    created_at: str | None = None
+    on_sheet: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict.
+
+        :rtype: dict[str, Any]
+        """
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class DescriptionEntry:
     """One description from GET /filmek/<slug>/leirasok."""
 
@@ -346,6 +364,7 @@ class SheetSnapshot:
     set_rating_path: str | None = None
     has_mark_watched_link: bool = False
     has_add_review_link: bool = False
+    basic_data: dict[str, Any] = field(default_factory=dict)
 
     def has_tag_named(self, name: str) -> bool:
         """Return whether any visible /cimkek link uses this display name.
@@ -372,6 +391,7 @@ class SheetSnapshot:
             "slug": self.slug,
             "url": self.url,
             "title": self.title,
+            "basic_data": dict(self.basic_data),
             "csrf_token_present": bool(self.csrf_token),
             "header_tags": [tag.to_dict() for tag in self.header_tags],
             "open_tags": [tag.to_dict() for tag in self.open_tags],

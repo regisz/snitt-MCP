@@ -62,6 +62,7 @@ TOOL_NAMES: tuple[str, ...] = (
     "snitt_apply_set_cast_episodes",
     "snitt_plan_add_link",
     "snitt_apply_link",
+    "snitt_list_posters",
     "snitt_list_trailers",
     "snitt_plan_add_trailer",
     "snitt_apply_trailer",
@@ -187,6 +188,11 @@ SHEET_RULE_CREW_DELETE = (
     "X-CSRF-Token from the page. The browser confirm text is Biztosan törlöd? Refuse without allow_save. With allow_save, "
     "delete only that contribution id, then re-fetch the sheet crew list. Do not store or log cookies or the token."
 )
+FETCH_SHEET_DESCRIPTION = (
+    "Fetch and parse a Snitt film sheet by slug (GET only). basic_data has the title, other titles (English before original; Snitt does "
+    "not label them), years, premiere dates, length, age rating, producers (Gyártó), and the sheet's IMDb id; null or an empty list "
+    "means the sheet does not show it."
+)
 TRAILER_RULE = (
     "Only a YouTube URL works. Give voice (spoken language) and subtitle (only when the video has subtitles) as Hungarian language "
     "names, such as japán or angol. Do not guess the video or its languages."
@@ -225,27 +231,33 @@ def _error_payload(exc: Exception) -> dict[str, Any]:
     return {"ok": False, "error": str(exc), "error_type": type(exc).__name__}
 
 
-def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | None = None) -> FastMCP:
+def create_mcp(
+    client_factory: ClientFactory | None = None, config_path: Path | None = None, *, instructions_prefix: str = "", **server_options: Any,
+) -> FastMCP:
     """Create a FastMCP server exposing SnittClient operations as tools.
 
     Session cookies come from ENV/config via SnittClient (never from tool args).
 
     :param ClientFactory | None client_factory: Optional factory for tests.
     :param Path | None config_path: Optional cookie file override for the default factory.
+    :param str instructions_prefix: Text put before the server instructions (remote server).
+    :param Any server_options: Extra ``FastMCP`` options, such as the auth settings of the remote server.
     :rtype: FastMCP
     """
     factory = client_factory or _client_factory(config_path)
     mcp = FastMCP(
         name="snitt",
         instructions=(
-            "Snitt.hu sheet tools. Prefer plan_* dry-runs first. "
+            instructions_prefix
+            + "Snitt.hu sheet tools. Prefer plan_* dry-runs first. "
             "Writes require allow_save=true and only when Balázs explicitly allowed the change. "
             "Session comes from SNITT_COOKIE or ~/.snitt-hu-downloader.cfg — never from tool args. "
             + SHEET_RULES
         ),
+        **server_options,
     )
 
-    @mcp.tool(name="snitt_fetch_sheet", description="Fetch and parse a Snitt film sheet by slug (GET only).", annotations=_READ_ONLY)
+    @mcp.tool(name="snitt_fetch_sheet", description=FETCH_SHEET_DESCRIPTION, annotations=_READ_ONLY)
     def snitt_fetch_sheet(slug: str) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -534,6 +546,22 @@ def create_mcp(client_factory: ClientFactory | None = None, config_path: Path | 
                 plan = client.plan_add_link(slug, url, title=title)
                 result = client.save_link(plan, allow_save=True)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
+        except _TOOL_ERRORS as exc:
+            return _error_payload(exc)
+
+    @mcp.tool(
+        name="snitt_list_posters",
+        description=(
+            "List the posters of a sheet with id, full-size image URL, uploader and date (GET /filmek/<slug>/plakatok). on_sheet marks "
+            "the one shown on the sheet page. Read-only."
+        ),
+        annotations=_READ_ONLY,
+    )
+    def snitt_list_posters(slug: str) -> dict[str, Any]:
+        try:
+            with factory() as client:
+                posters = client.list_posters(client.fetch_sheet(slug).slug)
+                return {"ok": True, "slug": slug, "count": len(posters), "posters": [entry.to_dict() for entry in posters]}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
 
