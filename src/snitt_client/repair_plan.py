@@ -53,13 +53,13 @@ _PLAN_STEP_KEYS = {
     "tags": "missing_tags",
     "streaming": "missing_streaming",
 }
-_BOOK_STEP_FIELDS = {
+BOOK_STEPS = {
     "imdb_id": "book[imdb_id]",
     "end_year": "book[end_year]",
     "publisher": "book[publisher]",
     "duration": "book[duration]",
 }
-REPAIR_STEPS: tuple[str, ...] = (*_PLAN_STEP_KEYS, "poster", "description", *_BOOK_STEP_FIELDS)
+REPAIR_STEPS: tuple[str, ...] = (*_PLAN_STEP_KEYS, "poster", "description", *BOOK_STEPS)
 _LOCK_KEYS = {
     "book[imdb_id]": "imdb_id",
     "book[end_year]": "end_year",
@@ -437,7 +437,7 @@ def _keep_only_steps(plan: dict[str, Any], steps: tuple[str, ...] | None) -> dic
     if "description" not in steps and plan["description"]["planned"]:
         left_out["description"] = plan["description"]["caller"]
         plan["description"]["planned"] = False
-    for step, name in _BOOK_STEP_FIELDS.items():
+    for step, name in BOOK_STEPS.items():
         row = plan["book_fields"][name]
         if step not in steps and row["planned"] is not None:
             left_out[step] = row["planned"]

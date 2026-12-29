@@ -17,7 +17,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, ClassVar, Literal, Protocol
 from urllib.parse import parse_qsl
 
 import httpx
@@ -34,23 +34,49 @@ MAX_KEPT_JOBS = 50
 CHUNK = 3500
 MAX_CHUNKS = 6
 HIDDEN_FIELDS = frozenset({"utf8", "authenticity_token", "commit", "_method", "enable_stream"})
-# Address -> allowed ``_method`` values ("" is a plain POST). Deleting a sheet, a link, or an episode is not in the list.
-WRITE_PATHS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = tuple(
-    (re.compile(pattern), frozenset(methods)) for pattern, methods in (
-        (r"/filmek", ("",)),
-        (r"/filmek/[^/]+/(?:cimkezesek|leirasok|linkek/add|linkek|streaming|filmnezesek|kedvenc-filmek|trailerek|kozremukodesek)", ("",)),
-        (r"/filmek/[^/]+/setup", ("patch",)),
-        (r"/ertekelesek", ("",)),
-        (r"/ertekelesek/set_rating", ("patch",)),
-        (r"/kedvenc-filmek/\d+", ("delete",)),
-        (r"/trailerek/\d+", ("delete",)),
-        (r"/kozremukodesek/\d+", ("delete", "patch")),
-        (r"/kozremukodesek/\d+/update_voices", ("patch",)),
-        (r"/epizodok/\d+/setup", ("patch",)),
-        (r"/linkek/\d+", ("patch",)),
+# Address -> allowed ``_method`` values ("" is a plain POST), each with the name of the action in the question. Deleting a sheet, a link, or an episode
+# is not in the list.
+WRITE_PATHS: tuple[tuple[re.Pattern[str], dict[str, str]], ...] = tuple(
+    (re.compile(pattern), actions) for pattern, actions in (
+        (r"/filmek", {"": "ÚJ ADATLAP létrehozása"}),
+        (r"/filmek/[^/]+/cimkezesek", {"": "címke vagy műfaj hozzáadása"}),
+        (r"/filmek/[^/]+/leirasok", {"": "leírás hozzáadása"}),
+        (r"/filmek/[^/]+/linkek(?:/add)?", {"": "link hozzáadása"}),
+        (r"/filmek/[^/]+/streaming", {"": "streaming hozzáadása"}),
+        (r"/filmek/[^/]+/filmnezesek", {"": "megnézettnek jelölés"}),
+        (r"/filmek/[^/]+/kedvenc-filmek", {"": "kedvencnek jelölés"}),
+        (r"/filmek/[^/]+/trailerek", {"": "trailer hozzáadása"}),
+        (r"/filmek/[^/]+/kozremukodesek", {"": "szereplő vagy stábtag hozzáadása"}),
+        (r"/filmek/[^/]+/setup", {"patch": "adatlap módosítása"}),
+        (r"/ertekelesek", {"": "vélemény írása"}),
+        (r"/ertekelesek/set_rating", {"patch": "értékelés"}),
+        (r"/kedvenc-filmek/\d+", {"delete": "kivétel a kedvencek közül"}),
+        (r"/trailerek/\d+", {"delete": "trailer TÖRLÉSE (nem vonható vissza)"}),
+        (r"/kozremukodesek/\d+", {
+            "delete": "szereplő vagy stábtag TÖRLÉSE (nem vonható vissza)", "patch": "szereplő vagy stábtag módosítása",
+        }),
+        (r"/kozremukodesek/\d+/update_voices", {"patch": "szerep vagy hang módosítása"}),
+        (r"/epizodok/\d+/setup", {"patch": "epizód módosítása"}),
+        (r"/linkek/\d+", {"patch": "link módosítása"}),
     )
 )
 _ID_PATH_RE = re.compile(r"/(trailerek|kozremukodesek|epizodok|linkek)/(\d+)(?:/\w+)?")
+
+
+def _action(path: str, method: str) -> str | None:
+    """Return the name of an allowed write, or None when it is not allowed."""
+    return next((actions[method] for pattern, actions in WRITE_PATHS if pattern.fullmatch(path) and method in actions), None)
+
+
+def _sheet_path(path: str, target: dict[str, Any], arguments: dict[str, Any]) -> str | None:
+    """Return the sheet that the save changes, or None when only the agent's word would name it."""
+    if match := re.match(r"/filmek/[^/]+", path):
+        return match[0]
+    if "adatlap" in target:
+        return str(target["adatlap"])
+    if re.match(r"/(?:ertekelesek|kedvenc-filmek)", path) and arguments.get("slug"):
+        return f"/filmek/{arguments['slug']}"
+    return None
 
 
 class Approver(Protocol):
@@ -62,6 +88,10 @@ class Approver(Protocol):
 
     def notify(self, text: str) -> None:
         """Send a message without a question."""
+        ...
+
+    def stopped(self) -> bool:
+        """Return True when the owner stopped all saves."""
         ...
 
 
@@ -93,14 +123,14 @@ def describe_target(client: SnittClient, path: str, arguments: dict[str, Any]) -
     kind, item_id = match[1], int(match[2])
     if kind == "kozremukodesek":
         item = client.fetch_contribution(item_id).to_dict()
-        return {"film": item["film_title"], "név": item["artist_name"], "szerep": item["role"]}
+        return {"adatlap": item["film_path"], "film": item["film_title"], "név": item["artist_name"], "szerep": item["role"]}
     if kind == "epizodok":
         return {"epizód": item_id, "jelenlegi mezők": client.fetch_episode(item_id).to_dict()["fields"]}
     if kind == "trailerek":
         for trailer in client.list_trailers(str(arguments.get("slug") or "")):
             if trailer.trailer_id == item_id:
                 return {
-                    "film": arguments["slug"], "trailer": f"https://youtu.be/{trailer.youtube_id}", "hang": trailer.voice,
+                    "adatlap": f"/filmek/{arguments['slug']}", "trailer": f"https://youtu.be/{trailer.youtube_id}", "hang": trailer.voice,
                     "felirat": trailer.subtitle or "nincs",
                 }
     if kind == "linkek":
@@ -130,9 +160,37 @@ def describe_tag(client: SnittClient, tag_id: str, arguments: dict[str, Any]) ->
     raise SnittClientError(f"The name of tag {tag_id} is unknown, so the save was not offered for approval.")
 
 
+WriteSignature = tuple[str, frozenset[tuple[str, str]]]
+
+
+@dataclass(frozen=True)
+class PlannedWrite:
+    """One write request in the form the owner sees it, with a signature that recognizes the same request later."""
+
+    ASKED: ClassVar[str] = "Az ügynök kérése"
+
+    signature: WriteSignature
+    action: str
+    is_delete: bool
+    sheet: str | None
+    sections: tuple[tuple[str, tuple[str, ...]], ...]
+    address: str
+
+    def question(self, job: SaveJob) -> str:
+        """Return the question for this write alone.
+
+        :param SaveJob job: Save that sends it.
+        :rtype: str
+        """
+        rows = [f"Művelet: {self.action}", *([f"Adatlap: {self.sheet}"] if self.sheet else [])]
+        for title, lines in self.sections:
+            rows += ["", f"{title}:", *(f"• {line}" for line in lines)]
+        return "\n".join([*rows, "", f"Azonosító: {job.job_id} · {job.tool}", f"Technikai cím: {self.address}"])
+
+
 @dataclass
 class SaveJob:
-    """One save tool call."""
+    """One save tool call, or one step of a batch."""
 
     tool: str
     arguments: dict[str, Any]
@@ -142,6 +200,10 @@ class SaveJob:
     rejected: bool = False
     sent: bool = False
     approved_link: tuple[str, str] | None = None
+    # "ask": every write is a question. "rehearse": a write is only noted. "approved": only the one noted write may go, once.
+    mode: Literal["ask", "rehearse", "approved"] = "ask"
+    writes: list[PlannedWrite] = field(default_factory=list)
+    approved: WriteSignature | None = None
     done: threading.Event = field(default_factory=threading.Event)
 
     def to_dict(self) -> dict[str, Any]:
@@ -188,11 +250,23 @@ class ApprovalTransport(httpx.BaseTransport):
             raise SnittClientError("This request is not part of an open save, so it was not sent.")
         shown = {key: value for key, value in fields if key not in HIDDEN_FIELDS}
         if not self._is_approved_link_step(job, path, shown):
-            method = dict(fields).get("_method", "")
-            if not self._approver.ask(self._question(job, request, path, method, shown)):
-                job.rejected = True
-                raise SnittClientError("Balázs did not approve this save on Telegram. Nothing was sent. Do not retry it unasked.")
+            if job.mode == "approved":
+                approved, job.approved = job.approved, None
+                if approved != self._signature(request, fields):
+                    job.rejected = True
+                    raise SnittClientError("This request differs from the approved one, so it and the rest of the batch were not sent.")
+            else:
+                write = self._planned_write(job, request, path, fields, shown)
+                if job.mode == "rehearse":
+                    job.writes.append(write)
+                    raise SnittClientError("Rehearsal: noted, not sent.")
+                if not self._approver.ask(write.question(job)):
+                    job.rejected = True
+                    raise SnittClientError("Balázs did not approve this save on Telegram. Nothing was sent. Do not retry it unasked.")
             job.approved_link = (path.removesuffix("/add"), shown.get("link[link]", "")) if path.endswith("/linkek/add") else None
+        if self._approver.stopped():
+            job.rejected = True
+            raise SnittClientError("Balázs stopped all saves. They can be resumed only on the server.")
         job.state, job.sent = "saving", True
         _logger.info("Approved write sent, job %s: %s %s", job.job_id, request.method, path)
         return self._writer.handle_request(request)
@@ -214,7 +288,7 @@ class ApprovalTransport(httpx.BaseTransport):
             request.method == "POST" and url.scheme == "https" and url.host == "snitt.hu" and url.port is None
             and "\\" not in path and not {".", ".."} & set(path.split("/")) and len(names) == len(set(names))
             and "x-http-method-override" not in request.headers and "_method" not in url.params
-            and any(pattern.fullmatch(path) and method in methods for pattern, methods in WRITE_PATHS)
+            and _action(path, method) is not None
         )
         if not allowed:
             raise SnittClientError(f"This save is not available here: {request.method} {url.host}{path[:200]} {method}".rstrip())
@@ -226,25 +300,41 @@ class ApprovalTransport(httpx.BaseTransport):
         approved, job.approved_link = job.approved_link, None
         return approved is not None and approved == (path, shown.get("link[link]", "")) and set(shown) == {"link[link]", "link[title]"}
 
-    def _question(self, job: SaveJob, request: httpx.Request, path: str, method: str, shown: dict[str, str]) -> str:
+    def _planned_write(self, job: SaveJob, request: httpx.Request, path: str, fields: list[tuple[str, str]], shown: dict[str, str]) -> PlannedWrite:
+        method = dict(fields).get("_method", "")
         with self._reader_factory() as reader:
-            target = describe_target(reader, path, job.arguments)
+            target = describe_target(reader, path, job.arguments) or {}
             if "tagging[tag_id]" in shown:
                 target = describe_tag(reader, shown["tagging[tag_id]"], job.arguments)
         if not method:
             # An empty field of a new item says nothing. In a change it can erase something, so there it is shown.
             shown = {key: value for key, value in shown.items() if value}
-        action = "TÖRLÉS (nem vonható vissza)" if method == "delete" else "módosítás" if method == "patch" else "új adat"
-        rows = [f"Snitt-mentés, {job.job_id}", f"Művelet: {action}", f"Cím: {visible(request.url)}"]
-        # A long text is shown once: arguments that are already among the sent data are left out.
-        asked = {key: value for key, value in job.arguments.items() if str(value) not in shown.values()}
-        for title, values in (("Mit érint", target), ("Elküldött adatok", shown), ("Az ügynök kérése", asked)):
-            if values:
-                rows += ["", f"{title}:"] + [
-                    f"• {visible(key)}: {visible(json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else value) or '(üres)'}"
-                    for key, value in values.items() if value is not None
-                ]
-        return "\n".join([*rows, "", f"Eszköz: {job.tool}"])
+        elif empty := [key for key, value in shown.items() if not value]:
+            # One line instead of a dozen empty date fields, but every name is there.
+            shown = {**{key: value for key, value in shown.items() if value}, "üresen küldött mezők": ", ".join(empty)}
+        sheet = _sheet_path(path, target, job.arguments)
+        target.pop("adatlap", None)
+        # Everything is shown once: arguments that already stand above are left out.
+        shown_values = {*shown.values(), *map(str, target.values()), (sheet or "").removeprefix("/filmek/")}
+        asked = {key: value for key, value in job.arguments.items() if str(value) not in shown_values}
+        sections = tuple(
+            (title, tuple(
+                f"{visible(key)}: {visible(json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else value)}"
+                for key, value in values.items() if value is not None
+            ))
+            for title, values in (("Mit érint", target), ("Elküldött adatok", shown), (PlannedWrite.ASKED, asked)) if values
+        )
+        # Without the leading slash and the host Telegram does not turn the address into a link; it is not a page to open.
+        address = f"{request.method} {visible(request.url.raw_path.decode('ascii')).lstrip('/')}"
+        return PlannedWrite(
+            self._signature(request, fields), _action(path, method) or "", method == "delete",
+            f"https://snitt.hu{visible(sheet)}" if sheet else None, sections, address,
+        )
+
+    @staticmethod
+    def _signature(request: httpx.Request, fields: list[tuple[str, str]]) -> WriteSignature:
+        # The form token changes with every page load and says nothing about the save.
+        return str(request.url), frozenset(row for row in fields if row[0] != "authenticity_token")
 
     def close(self) -> None:
         """Close both transports."""
@@ -367,6 +457,10 @@ class TelegramApprover:
             self._send(text[:CHUNK])
         except SnittClientError as exc:
             _logger.warning("%s", exc)
+
+    def stopped(self) -> bool:
+        """Return True when the owner stopped all saves."""
+        return self._is_paused()
 
     def _send(self, text: str, **extra: Any) -> int:
         message = self.call("sendMessage", chat_id=self._owner_id, text=text, link_preview_options={"is_disabled": True}, **extra)

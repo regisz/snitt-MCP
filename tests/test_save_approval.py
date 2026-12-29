@@ -135,7 +135,9 @@ def test_save_waits_for_the_button(web: TestClient, telegram: FakeTelegram, appr
     assert job["state"] == "waiting_for_approval"
     text = wait_for(lambda: telegram.questions)[0]["text"]
     assert writes == []
-    assert f"https://snitt.hu{FILM}/trailerek" in text and VIDEO in text and "trailer[voice]: angol" in text
+    assert text.startswith(f"Művelet: trailer hozzáadása\nAdatlap: https://snitt.hu{FILM}\n")
+    assert VIDEO in text and "trailer[voice]: angol" in text
+    assert text.endswith(f"Technikai cím: POST {FILM[1:]}/trailerek")
     assert "browser=test" not in text
     assert "already waiting" in add_trailer(web)["error"]
     approver.handle_update(telegram.button("yes"))
@@ -234,7 +236,7 @@ def test_question_limits(approver: TelegramApprover, monkeypatch: pytest.MonkeyP
 def test_tools(web: TestClient, writes: list[str]) -> None:
     tools = {tool["name"]: tool for tool in rpc(web, "tools/list").json()["result"]["tools"]}
     assert {"snitt_apply_trailer", "snitt_apply_repair", "snitt_save_status", "snitt_plan_repair"} <= set(tools)
-    assert not {"snitt_apply_poster", "snitt_plan_poster", "snitt_apply_delete_review", "snitt_apply_delete_watching"} & set(tools)
+    assert not {"snitt_apply_poster", "snitt_plan_poster", "snitt_apply_full_create", "snitt_apply_delete_review", "snitt_apply_delete_watching"} & set(tools)
     assert not [name for name, tool in tools.items() if {"allow_save", "image_file"} & set(tool["inputSchema"]["properties"])]
     assert "error" in call(web, "snitt_apply_repair", slug="x", image_file="/etc/passwd")
     assert writes == []
@@ -271,6 +273,9 @@ class Yes:
 
     def notify(self, text: str) -> None:
         pass
+
+    def stopped(self) -> bool:
+        return False
 
 
 @pytest.fixture
@@ -354,6 +359,22 @@ def test_text_cannot_fake_lines_of_the_question(gate: tuple[httpx.Client, Yes]) 
     assert visible("ő\u2028x") == "ő⟦U+2028⟧x"
 
 
+def test_sheet_line_never_rests_on_the_agents_word_alone(gate: tuple[httpx.Client, Yes], monkeypatch: pytest.MonkeyPatch) -> None:
+    client, yes = gate
+    client.post("/ertekelesek/set_rating?book_id=5", data={"_method": "patch", "rating": "8"})
+    assert "Művelet: értékelés\nAdatlap: https://snitt.hu/filmek/x\n" in yes.asked[-1]
+    assert yes.asked[-1].endswith("POST ertekelesek/set_rating?book_id=5")
+    monkeypatch.setattr(save_approval, "describe_target", lambda *_arguments: {"link": "https://a.hu", "jelenlegi cím": "A"})
+    client.post("/linkek/1", data={"_method": "patch", "link[title]": "B"})
+    assert "Adatlap:" not in yes.asked[-1] and "• slug: x" in yes.asked[-1]
+
+
+def test_empty_fields_of_a_change_are_named(gate: tuple[httpx.Client, Yes]) -> None:
+    client, yes = gate
+    client.post("/filmek/x/setup", data={"_method": "patch", "book[title]": "Cím", "book[a]": "", "book[b]": ""})
+    assert "• book[title]: Cím\n• üresen küldött mezők: book[a], book[b]\n" in yes.asked[-1]
+
+
 def test_open_saves_are_limited() -> None:
     jobs = SaveJobs(Yes())
     release = [False]
@@ -378,3 +399,15 @@ def test_telegram_file(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="bot token"):
         read_telegram_file(path)
 
+
+
+def test_batch_through_the_server(web: TestClient, telegram: FakeTelegram, approver: TelegramApprover, writes: list[str]) -> None:
+    trailer = {"tool": "snitt_apply_trailer", "arguments": {"slug": "nyarido-szamitas", "url": f"https://youtu.be/{VIDEO}", "voice": "angol"}}
+    assert "unknown arguments" in call(web, "snitt_apply_batch", saves=[{**trailer, "arguments": {**trailer["arguments"], "allow_save": True}}])["error"]
+    job = call(web, "snitt_apply_batch", saves=[trailer])
+    question = wait_for(lambda: telegram.questions)[0]["text"]
+    assert question.startswith(f"Művelet: 1 mentés egyben\nAdatlap: https://snitt.hu{FILM}\n\n1. trailer hozzáadása\n") and writes == []
+    approver.handle_update(telegram.button("yes"))
+    state = finish(web, job)
+    assert state["state"] == "saved" and state["result"]["saved"] == 1 and len(writes) == 1
+    assert len(telegram.questions) == 1 and "kész, visszaolvasva" in wait_for(lambda: telegram.sent[-1]["text"])

@@ -12,6 +12,9 @@ A felhős chateknek szánt nyilvános (HTTPS, OAuth) változat a `snitt-public-r
 Simeon engedélykérés nélkül fut, ezért a modellre nem lehet rábízni a jóváhagyást. A kapu a programban van, a HTTP-rétegben:
 
 - Minden mentő kérés megáll, és egy **külön bot** elküldi neked, pontosan mi menne a Snittre. Csak a „Mentés” gombod engedi tovább, egyszer, 15 percen belül.
+- Az összetartozó mentések egy számozott listában, egyetlen kérdéssel jönnek (`snitt_apply_batch`, `snitt_apply_repair`). A program előbb küldés nélkül feljegyzi
+  a pontos kéréseket, és a jóváhagyásod után csak azok mennek ki. Ha valamelyik eltér, az és a többi már nem megy el. Minden törléshez külön kérdés tartozik.
+- Új adatlaphoz két jóváhagyás kell: az egyik létrehozza, a másik mindarra vonatkozik, ami rákerül.
 - Csak a te Telegram-azonosítódról jövő gombnyomás számít. A chatbe vagy egy weboldalra írt „jóváhagyom” nem.
 - A bot kulcsa és a Snitt-süti a `snitt-mcp` felhasználóé. Simeon a `balage` felhasználóval fut, ezért nem tudja elolvasni őket.
 - Az üzenetet a program írja, nem a modell. A számmal jelölt elemet (címke, trailer, szereplő, epizód, link) előbb megnevezi; ha nem tudja, nem kérdez és nem ment.
@@ -114,7 +117,7 @@ install -d -m 700 ~/.config/snitt && install -m 600 /dev/null ~/.config/snitt/mc
 cp /usr/local/src/snitt-mcp/docs/snitt-agent.md.example ~/marveen/.claude/agents/snitt.md
 ```
 
-A Snitt MCP-t máshova (`claude mcp add`, `.mcp.json`) ne vedd fel, így csak ez az alügynök kapja meg.
+A Snitt MCP-t máshova (`claude mcp add`, `.mcp.json`) ne vedd fel, így csak ez az alügynök kapja meg. Ha a minta egy frissítésben változik, másold át újra.
 
 ## Kezelés
 
@@ -147,5 +150,6 @@ Ha a szolgáltatásfájl is változott, másold be újra az 1. lépés `install`
 - Az eszközök a `create_mcp()`-ből jönnek. Az új `readOnlyHint` vagy `snitt_plan_*` eszköz magától megjelenik. A `snitt_apply_*` eszköz jóváhagyással jelenik meg.
 - Ha egy olvasó eszköz új Snitt-oldalt nyit meg, vedd fel a `SNITT_PATH_RE` mintába (`agent_server.py`), különben a szerver elutasítja.
 - Új mentés címe a `WRITE_PATHS` listába kell (`save_approval.py`). Ha számmal jelölt elemet módosít, a `describe_target` nevezze meg.
+- Több kérést küldő mentés nem lehet köteg lépése. A `save_batch.py` a javítást egyenkénti mentésekre bontja.
 - A szerver csomagjait a `requirements-agent.txt` rögzíti. Ha az `uv.lock` változik, készítsd el újra:
   `uv export --frozen --no-dev --extra mcp --no-emit-project -o requirements-agent.txt`

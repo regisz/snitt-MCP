@@ -377,7 +377,7 @@ Direct Sheets API reads (no CSV). Sync Snitt → sheet not wired yet. Full OAuth
 
 ## Layout
 
-- `src/snitt_client/` — library, CLI, MCP; `agent_server.py`, `agent_keys.py`, and `save_approval.py` are the agent server
+- `src/snitt_client/` — library, CLI, MCP; `agent_server.py`, `agent_keys.py`, `save_approval.py`, and `save_batch.py` are the agent server
 - `src/snitt_google_sheets/` — gspread + OAuth/SA auth + `snitt-sheets-mcp`
 - `src/snitt_anidb/` — paced AniDB UDP client + `snitt-anidb-mcp`
 - `src/snitt_crunchyroll/` — unofficial Crunchyroll client + `snitt-crunchyroll-mcp`

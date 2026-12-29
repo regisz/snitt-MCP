@@ -13,6 +13,9 @@ The public (HTTPS, OAuth) version for cloud chats is on the `snitt-public-remote
 Simeon runs without permission prompts, so approval cannot be left to the model. The gate is in the program, in the HTTP layer:
 
 - Every write request stops, and a **separate bot** sends you exactly what would go to Snitt. Only your "Mentés" button lets it through, once, within 15 minutes.
+- Saves that belong together come as one numbered list with one question (`snitt_apply_batch`, `snitt_apply_repair`). The program first notes the exact requests
+  without sending them, and after your approval only those go out. If one differs, it and the rest are not sent. Every delete has its own question.
+- A new sheet needs two approvals: one creates it, the other covers everything that goes on it.
 - Only a button press from your Telegram id counts. "Approved" written in a chat or on a web page does not.
 - The bot token and the Snitt cookie belong to the `snitt-mcp` user. Simeon runs as `balage`, so it cannot read them.
 - The program writes the message, not the model. It first names an item that is given by number (tag, trailer, cast member, episode, link); if it cannot, it does not ask and does not save.
@@ -115,7 +118,7 @@ install -d -m 700 ~/.config/snitt && install -m 600 /dev/null ~/.config/snitt/mc
 cp /usr/local/src/snitt-mcp/docs/snitt-agent.md.example ~/marveen/.claude/agents/snitt.md
 ```
 
-Do not add the Snitt MCP anywhere else (`claude mcp add`, `.mcp.json`), so that only this subagent gets it.
+Do not add the Snitt MCP anywhere else (`claude mcp add`, `.mcp.json`), so that only this subagent gets it. If the example changes in an update, copy it again.
 
 ## Management
 
@@ -148,5 +151,6 @@ If the service file changed too, copy it again with the `install` command of ste
 - The tools come from `create_mcp()`. A new `readOnlyHint` or `snitt_plan_*` tool appears by itself. A `snitt_apply_*` tool appears with approval.
 - If a read tool opens a new Snitt page, add that page to `SNITT_PATH_RE` (`agent_server.py`), or the server refuses it.
 - The address of a new save goes into `WRITE_PATHS` (`save_approval.py`). If it changes an item given by number, `describe_target` should name it.
+- A save that sends more than one request cannot be a step of a batch. `save_batch.py` takes the repair apart into single saves.
 - `requirements-agent.txt` pins the server's packages. When `uv.lock` changes, create it again:
   `uv export --frozen --no-dev --extra mcp --no-emit-project -o requirements-agent.txt`
