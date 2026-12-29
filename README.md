@@ -137,7 +137,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "58"
+        "SNITT_MCP_CATALOG_REV": "59"
       }
     },
     "snitt-sheets": {
@@ -169,7 +169,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `58` because posters can be listed and the fetched sheet has basic data) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `59` because the episode list now has seasons and Hungarian titles) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## MCP for an unattended agent (home server)
 
@@ -243,7 +243,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_apply_delete_trailer` | gated delete (`allow_save=true`); verified on the trailer list |
 | `snitt_plan_update_link` | dry-run PATCH `/linkek/<id>` (own links only) |
 | `snitt_apply_update_link` | gated PATCH title/url (`allow_save=true`) |
-| `snitt_list_episodes` | GET `/filmek/<slug>/epizodok` list, including Írta/Rendezte when those cells are present |
+| `snitt_list_episodes` | GET `/filmek/<slug>/epizodok` list in page order: season, number (`number_text` for `spec` or 7.5), Hungarian/English/original title, air date, and Írta/Rendezte when those cells are present |
 | `snitt_list_crew` | GET `/filmek/<slug>` coverbox crew (role, name, artist path, contribution id) |
 | `snitt_list_cast` | GET `/filmek/<slug>` Szereplők (actor, role, contribution id, Hungarian voice if present); an empty role means the row has none |
 | `snitt_fetch_episode` | GET `/epizodok/<id>/szerkesztes` modal fields |

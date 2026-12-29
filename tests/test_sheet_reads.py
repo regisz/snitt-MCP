@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from snitt_client.client import SnittClient, SnittClientError
-from snitt_client.parse import parse_sheet_html
+from snitt_client.parse import parse_epizodok_list_html, parse_sheet_html
 
 SHEET = (Path(__file__).parent / "fixtures" / "sheet_nyarido_fragment.html").read_text(encoding="utf-8")
 SLUG = "nyarido-szamitas"
@@ -104,3 +104,37 @@ def test_basic_data_leaves_missing_values_empty() -> None:
     assert data["other_titles"] == data["producers"] == data["premieres"] == []
     assert data["imdb_id"] is data["length_minutes"] is data["age_rating"] is None
     assert parse_sheet_html("<p>x</p>", slug="x").basic_data == {}
+
+
+def _episode(episode_id: int, number: str, titles: str) -> str:
+    return (
+        f'<tr><td>{number} <a class="tooltip" href="/epizodok/{episode_id}/user"></a></td><td class="wider">'
+        f'<a class="right" href="/epizodok/{episode_id}/szerkesztes" title="Menü"><i class="fas fa-cog"></i></a>{titles}'
+        '<div class="date">2010. szeptember  9.</div></td><td></td><td></td></tr>'
+    )
+
+
+def test_episode_titles_seasons_and_numbers() -> None:
+    """Title layouts and numbers seen on live episode lists, 2026-12-29."""
+    head = '<tr><th>Rész</th><th class="wider">Cím</th><th>Írta</th><th>Rendezte</th></tr>'
+    html = (
+        f"<h1>Epizódok</h1><h2>1. évad</h2><table>{head}"
+        + _episode(1, "1. rész", "Hazatérés<br/><em>Pilot</em>")
+        + _episode(2, "2. rész", "Csak magyar cím")
+        + _episode(3, "7.5. rész", "<em>The Path Taken</em><br/><em>総集編</em>")
+        + _episode(4, "spec", "")
+        + f"</table><h2>2. évad</h2><table>{head}"
+        + _episode(5, "1. rész", "Olvadás<br/><em>解氷 (Kaihyou)</em>")
+        + "</table>"
+    )
+    rows = [
+        (row.episode_id, row.season_number, row.episode_number, row.number_text, row.title, row.english_title, row.original_title)
+        for row in parse_epizodok_list_html(html)
+    ]
+    assert rows == [
+        (1, 1, 1, "1. rész", "Hazatérés", "Pilot", None),
+        (2, 1, 2, "2. rész", "Csak magyar cím", None, None),
+        (3, 1, None, "7.5. rész", None, "The Path Taken", "総集編"),
+        (4, 1, None, "spec", None, None, None),
+        (5, 2, 1, "1. rész", "Olvadás", None, "解氷 (Kaihyou)"),
+    ]

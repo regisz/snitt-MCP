@@ -730,14 +730,18 @@ def parse_streaming_edit_html(html: str) -> list[StreamingRef]:
     return results
 
 
-_EPISODE_NUMBER_RE = re.compile(r"(\d+)\.\s*rész")
+_EPISODE_NUMBER_RE = re.compile(r"^(\d+)\.\s*rész")
+_SEASON_HEADING_RE = re.compile(r"^(\d+)\.\s*évad")
+_EAST_ASIAN_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 
 
 def parse_epizodok_list_html(html: str) -> list[EpisodeEntry]:
     """Parse GET ``/filmek/<slug>/epizodok`` episode table rows.
 
     Verified (Hyouken S1, 2026-12): ``N. rész``, first ``em`` = English title, second ``em`` = Eredeti, ``div.date`` = air date; gear →
-    ``/epizodok/<id>/szerkesztes``. When the table header has ``Írta`` / ``Rendezte``, those cells fill ``written_by`` / ``directed_by``; an
+    ``/epizodok/<id>/szerkesztes``. The plain text before the ``em`` titles is the sheet's own title, often the only one. A single ``em``
+    in Japanese, Chinese, or Korean writing is the original title. Each season has its own ``N. évad`` heading and table, and the rows keep
+    the page order (seen on 38 series, 2026-12-29). When the table header has ``Írta`` / ``Rendezte``, those cells fill ``written_by`` / ``directed_by``; an
     empty cell stays ``None``.
 
     :param str html: Epizódok list HTML.
@@ -760,12 +764,22 @@ def parse_epizodok_list_html(html: str) -> list[EpisodeEntry]:
         seen.add(episode_id)
         number_cell = row.find("td")
         number_text = number_cell.get_text(" ", strip=True) if number_cell is not None else ""
-        number_match = _EPISODE_NUMBER_RE.search(number_text)
+        number_match = _EPISODE_NUMBER_RE.match(number_text)
+        season_match = None
+        table = row.find_parent("table")
+        heading = table.find_previous(["h2", "h3"]) if table is not None else None
+        if heading is not None:
+            season_match = _SEASON_HEADING_RE.match(heading.get_text(" ", strip=True))
         episode_number = int(number_match.group(1)) if number_match else None
         wider = row.select_one("td.wider") or row
         ems = [em.get_text(" ", strip=True) for em in wider.find_all("em")]
         english = ems[0] if len(ems) >= 1 and ems[0] else None
         original = ems[1] if len(ems) >= 2 and ems[1] else None
+        if len(ems) == 1 and english and _EAST_ASIAN_RE.search(english):
+            english, original = None, english
+        title_cell = row.select_one("td.wider")
+        own_text = title_cell.find_all(string=True, recursive=False) if title_cell is not None else []
+        title = " ".join(" ".join(own_text).split()) or None
         date_el = wider.select_one("div.date")
         date_text = date_el.get_text(" ", strip=True) if date_el is not None else None
         air = parse_snitt_air_date_text(date_text)
@@ -781,9 +795,11 @@ def parse_epizodok_list_html(html: str) -> list[EpisodeEntry]:
                 detail_path=f"/epizodok/{episode_id}",
                 written_by=written_by,
                 directed_by=directed_by,
+                title=title,
+                season_number=int(season_match.group(1)) if season_match else None,
+                number_text=number_text or None,
             )
         )
-    results.sort(key=lambda item: (item.episode_number is None, item.episode_number or 0, item.episode_id))
     return results
 
 

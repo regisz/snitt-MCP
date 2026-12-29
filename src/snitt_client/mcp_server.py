@@ -653,8 +653,9 @@ def create_mcp(
     @mcp.tool(
         name="snitt_list_episodes",
         description=(
-            "List episodes for a sheet (GET /filmek/<slug>/epizodok): id, number, "
-            "english/original titles, air date, and Írta/Rendezte when those cells are present. Read-only."
+            "List episodes for a sheet in page order (GET /filmek/<slug>/epizodok): id, season, number, title (Hungarian), english/original "
+            "titles, air date, and Írta/Rendezte when those cells are present. An episode has no title only when title, english_title and "
+            "original_title are all null. number_text shows specials (spec) and numbers such as 7.5, where episode_number is null. Read-only."
         ),
         annotations=_READ_ONLY,
     )

@@ -937,7 +937,11 @@ class RatingEntry:
 
 @dataclass(frozen=True)
 class EpisodeEntry:
-    """One row from GET ``/filmek/<slug>/epizodok``."""
+    """One row from GET ``/filmek/<slug>/epizodok``.
+
+    ``title`` is the sheet's own (Hungarian) title. ``number_text`` is the number as shown, such as ``7. rész``, ``7.5. rész``, or
+    ``spec``; ``episode_number`` is set only for a whole number.
+    """
 
     episode_id: int
     episode_number: int | None
@@ -948,6 +952,9 @@ class EpisodeEntry:
     detail_path: str
     written_by: str | None = None
     directed_by: str | None = None
+    title: str | None = None
+    season_number: int | None = None
+    number_text: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
