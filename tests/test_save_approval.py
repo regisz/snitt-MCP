@@ -17,7 +17,8 @@ from starlette.testclient import TestClient
 from snitt_client import agent_server, save_approval
 from snitt_client.agent_keys import AgentStore
 from snitt_client.agent_server import approval_factory, create_agent_app
-from snitt_client.client import SnittClientError
+from snitt_client.client import SnittClient, SnittClientError
+from snitt_client.models import RatingEntry
 from snitt_client.save_approval import SaveJob, SaveJobs, TelegramApprover, current_job, read_telegram_file, visible
 
 OWNER = 111
@@ -236,7 +237,7 @@ def test_question_limits(approver: TelegramApprover, monkeypatch: pytest.MonkeyP
 def test_tools(web: TestClient, writes: list[str]) -> None:
     tools = {tool["name"]: tool for tool in rpc(web, "tools/list").json()["result"]["tools"]}
     assert {"snitt_apply_trailer", "snitt_apply_repair", "snitt_save_status", "snitt_plan_repair"} <= set(tools)
-    assert not {"snitt_apply_poster", "snitt_plan_poster", "snitt_apply_full_create", "snitt_apply_delete_review", "snitt_apply_delete_watching"} & set(tools)
+    assert not {"snitt_apply_poster", "snitt_plan_poster", "snitt_apply_full_create", "snitt_apply_delete_watching"} & set(tools)
     assert not [name for name, tool in tools.items() if {"allow_save", "image_file"} & set(tool["inputSchema"]["properties"])]
     assert "error" in call(web, "snitt_apply_repair", slug="x", image_file="/etc/passwd")
     assert writes == []
@@ -301,6 +302,8 @@ def gate(monkeypatch: pytest.MonkeyPatch, writes: list[str]) -> Iterator[tuple[h
     ("/linkek/1", {"_method": "delete"}),
     ("/epizodok/1/setup", {"_method": "delete"}),
     ("/ertekelesek/1", {"_method": "delete"}),
+    ("/ertekelesek/1", {"_method": "patch"}),
+    ("/filmnezesek/1", {"_method": "delete"}),
     ("/tagok/balage", {"_method": "patch"}),
     ("/kijelentkezes", {}),
     ("/hozzaszolasok", {"text": "x"}),
@@ -367,6 +370,18 @@ def test_sheet_line_never_rests_on_the_agents_word_alone(gate: tuple[httpx.Clien
     monkeypatch.setattr(save_approval, "describe_target", lambda *_arguments: {"link": "https://a.hu", "jelenlegi cím": "A"})
     client.post("/linkek/1", data={"_method": "patch", "link[title]": "B"})
     assert "Adatlap:" not in yes.asked[-1] and "• slug: x" in yes.asked[-1]
+
+
+def test_rating_delete_shows_the_whole_review(gate: tuple[httpx.Client, Yes], writes: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    client, yes = gate
+    rating = RatingEntry(7, "masik-film", "Másik film", 1, 8.0, 10.0, 80.0, "Jó volt.\nNagyon.", "/ertekelesek/7", rated_at="2026-12-29")
+    monkeypatch.setattr(SnittClient, "fetch_rating", lambda _client, review_id: rating if review_id == 7 else None)
+    client.post("/ertekelesek/7", data={"_method": "delete"})
+    question = yes.asked[-1]
+    assert question.startswith("Művelet: értékelés és vélemény TÖRLÉSE (nem vonható vissza)\nAdatlap: https://snitt.hu/filmek/masik-film\n")
+    assert "• pontszám: 8.0\n" in question and "• vélemény: Jó volt.⏎Nagyon.\n" in question
+    # The sheet comes from Snitt; what the agent said stays visible beside it.
+    assert "• slug: x" in question and writes == ["/ertekelesek/7"]
 
 
 def test_empty_fields_of_a_change_are_named(gate: tuple[httpx.Client, Yes]) -> None:

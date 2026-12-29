@@ -20,7 +20,8 @@ Simeon engedélykérés nélkül fut, ezért a modellre nem lehet rábízni a j�
 - Az üzenetet a program írja, nem a modell. A számmal jelölt elemet (címke, trailer, szereplő, epizód, link) előbb megnevezi; ha nem tudja, nem kérdez és nem ment.
   A láthatatlan és irányváltó karaktereket kiírja.
 - Ha nem válaszolsz, hiba van, vagy újraindul a szolgáltatás, akkor nem ment.
-- Adatlapot, linket, epizódot, véleményt és filmnézést nem tud törölni, posztert nem tud feltölteni.
+- Értékelést a véleménnyel együtt tud törölni. A kérdés a teljes szöveget mutatja, így a Telegramon marad belőle másolat.
+- Adatlapot, linket, epizódot és filmnézést nem tud törölni, posztert nem tud feltölteni.
 - Egyszerre legfeljebb 3 nyitott mentés és óránként 60 kérdés lehet. A „Minden mentés leállítása” gomb addig tilt, amíg a szerveren fel nem oldod.
 
 **Ami kockázat marad:**

@@ -34,8 +34,8 @@ MAX_KEPT_JOBS = 50
 CHUNK = 3500
 MAX_CHUNKS = 6
 HIDDEN_FIELDS = frozenset({"utf8", "authenticity_token", "commit", "_method", "enable_stream"})
-# Address -> allowed ``_method`` values ("" is a plain POST), each with the name of the action in the question. Deleting a sheet, a link, or an episode
-# is not in the list.
+# Address -> allowed ``_method`` values ("" is a plain POST), each with the name of the action in the question. Deleting a sheet, a link, an
+# episode, or a watching is not in the list.
 WRITE_PATHS: tuple[tuple[re.Pattern[str], dict[str, str]], ...] = tuple(
     (re.compile(pattern), actions) for pattern, actions in (
         (r"/filmek", {"": "ÚJ ADATLAP létrehozása"}),
@@ -50,6 +50,7 @@ WRITE_PATHS: tuple[tuple[re.Pattern[str], dict[str, str]], ...] = tuple(
         (r"/filmek/[^/]+/setup", {"patch": "adatlap módosítása"}),
         (r"/ertekelesek", {"": "vélemény írása"}),
         (r"/ertekelesek/set_rating", {"patch": "értékelés"}),
+        (r"/ertekelesek/\d+", {"delete": "értékelés és vélemény TÖRLÉSE (nem vonható vissza)"}),
         (r"/kedvenc-filmek/\d+", {"delete": "kivétel a kedvencek közül"}),
         (r"/trailerek/\d+", {"delete": "trailer TÖRLÉSE (nem vonható vissza)"}),
         (r"/kozremukodesek/\d+", {
@@ -60,7 +61,7 @@ WRITE_PATHS: tuple[tuple[re.Pattern[str], dict[str, str]], ...] = tuple(
         (r"/linkek/\d+", {"patch": "link módosítása"}),
     )
 )
-_ID_PATH_RE = re.compile(r"/(trailerek|kozremukodesek|epizodok|linkek)/(\d+)(?:/\w+)?")
+_ID_PATH_RE = re.compile(r"/(trailerek|kozremukodesek|epizodok|linkek|ertekelesek)/(\d+)(?:/\w+)?")
 
 
 def _action(path: str, method: str) -> str | None:
@@ -124,6 +125,13 @@ def describe_target(client: SnittClient, path: str, arguments: dict[str, Any]) -
     if kind == "kozremukodesek":
         item = client.fetch_contribution(item_id).to_dict()
         return {"adatlap": item["film_path"], "film": item["film_title"], "név": item["artist_name"], "szerep": item["role"]}
+    if kind == "ertekelesek":
+        rating = client.fetch_rating(item_id)
+        # The whole text is shown, so the owner's Telegram keeps a copy of a deleted review.
+        return {
+            "adatlap": f"/filmek/{rating.slug}", "film": rating.title, "pontszám": rating.stars, "mikor": rating.rated_at,
+            "vélemény": rating.review_text or "nincs",
+        }
     if kind == "epizodok":
         return {"epizód": item_id, "jelenlegi mezők": client.fetch_episode(item_id).to_dict()["fields"]}
     if kind == "trailerek":

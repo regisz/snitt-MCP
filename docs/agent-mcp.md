@@ -21,7 +21,8 @@ Simeon runs without permission prompts, so approval cannot be left to the model.
 - The program writes the message, not the model. It first names an item that is given by number (tag, trailer, cast member, episode, link); if it cannot, it does not ask and does not save.
   Invisible and direction-changing characters are spelled out.
 - No answer, an error, or a service restart means no save.
-- It cannot delete a sheet, link, episode, review, or watching, and it cannot upload a poster.
+- It can delete a rating together with its review. The question shows the whole text, so a copy stays in Telegram.
+- It cannot delete a sheet, link, episode, or watching, and it cannot upload a poster.
 - At most 3 open saves at a time and 60 questions an hour. The "Minden mentés leállítása" button blocks saves until you lift it on the server.
 
 **Remaining risk:**

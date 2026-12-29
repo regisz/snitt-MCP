@@ -45,10 +45,10 @@ FILE_ARGUMENT = "image_file"
 SECRET_FIELDS = frozenset({"authenticity_token", "csrf_token", "response_body"})
 TELEGRAM_ENV = "SNITT_TELEGRAM_FILE"
 SAVE_WAIT_SECONDS = 40
-# File upload, saves that Snitt or this client refuses anyway, and the owner's own history, which cannot be restored after a delete.
+# File upload, saves that Snitt or this client refuses anyway, and the watching history, which cannot be restored after a delete.
 REFUSED_SAVES = frozenset({
     "snitt_apply_poster", "snitt_apply_add_cast_mass", "snitt_apply_set_cast_voices", "snitt_apply_set_main_cast",
-    "snitt_apply_set_cast_episodes", "snitt_apply_delete_watching", "snitt_apply_delete_review",
+    "snitt_apply_set_cast_episodes", "snitt_apply_delete_watching",
     # Its later steps cannot be shown before the sheet exists. Create the sheet, then send the rest as a batch.
     "snitt_apply_full_create",
 })
