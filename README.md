@@ -66,6 +66,8 @@ snitt plan-full-create --kind anime --mal-id 55651
 snitt plan-repair --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
 # repair only the named steps; --imdb-id takes the id found on IMDb when MAL gives none
 snitt plan-repair --slug tonikaku-kawaii-sns-2021 --imdb-id tt15296306 --only imdb_id --only links
+# original premiere: from MAL, or --premiere with the date found on AniDB
+snitt plan-repair --slug suisei-no-gargantia --premiere 2013-04-07 --only premiere
 # apply without --allow-save refuses; episode create stays refused until a Mentés sample exists
 snitt apply-full-create --kind anime --mal-id 55651
 snitt apply-repair --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
@@ -137,7 +139,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "59"
+        "SNITT_MCP_CATALOG_REV": "60"
       }
     },
     "snitt-sheets": {
@@ -169,7 +171,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `59` because the episode list now has seasons and Hungarian titles) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `60` because the repair can fill in the original premiere) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## MCP for an unattended agent (home server)
 
@@ -197,6 +199,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 - Series duration stays empty: Snitt has no episode-length field. Fill duration only when the sheet is not a series.
 - A filled field missing from form.edit_book is locked and can change only by hibabejelentés. Repair reports that field as locked and does not treat the missing form field as a hard error. Repair does not submit hibajavitas. An empty field still on the form can still be planned.
 - Apply-repair POSTs the sampled form.edit_book Mentés only when allow_save is true, and only for fields still present on the form. Locked fields absent from the form are not posted. Repair does not submit hibajavitas.
+- An empty original premiere (Eredeti bemutató) is planned from the MAL Aired start date. It stays empty when the sheet's year, episode 1, or a second MAL link speaks against that date; then look it up on AniDB and pass `premiere`. The date locks after the save, and the repair re-reads it from the sheet.
 - Full-create is create, then the same repair.
 - Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, Wikipedia, official site, IMDb. Other services in the MAL Streaming Platforms box are not added, because MAL does not say whether the title is available in Hungary. The plan lists them in skipped_streaming_links. Add one with snitt_apply_link only when the user asks for it.
 - A series gets the sorozat genre.
@@ -295,8 +298,8 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_apply_poster` | gated multipart POST (`allow_save=true`); refuse if poster exists; 302 + cover verify |
 | `snitt_plan_full_create` | dry-run create, then the same repair plan for the sheet create would produce; sheet rules; no POST |
 | `snitt_apply_full_create` | gated create, then the existing repair path (`allow_save=true`); episode create refuses; sheet rules |
-| `snitt_plan_repair` | dry-run existing-sheet repair; lists missing source links; optional `imdb_id` and `only`; sheet rules; no new sheet; no POST |
-| `snitt_apply_repair` | gated repair (`allow_save=true`); optional `imdb_id` and `only`; never creates a sheet; episode create refuses; sheet rules |
+| `snitt_plan_repair` | dry-run existing-sheet repair; lists missing source links; optional `imdb_id`, `premiere` and `only`; sheet rules; no new sheet; no POST |
+| `snitt_apply_repair` | gated repair (`allow_save=true`); optional `imdb_id`, `premiere` and `only`; never creates a sheet; episode create refuses; sheet rules |
 
 #### `snitt-sheets` server (`snitt-sheets-mcp`)
 

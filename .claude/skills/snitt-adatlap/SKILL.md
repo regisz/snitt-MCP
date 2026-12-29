@@ -59,6 +59,13 @@ részében vannak. Itt a munkamenet, a címkézés és Balázs döntései állna
 - A terv az adatlapon lévő IMDb-linkből veszi az azonosítót. Egyrészes műnél ez tévesen a sorozaté lehet, ezért ellenőrizd.
 - A mező mentés után zárolódik, és csak hibajelzéssel javítható.
 
+## Eredeti bemutató
+
+- Ha üres, a `snitt_plan_repair` a MAL kezdődátumából tölti ki (`only: ["premiere"]`).
+- Üresen hagyja, és megírja az okát, ha a dátum nem egyezik az adatlap évével vagy az 1. rész dátumával, vagy ha több MAL-link van az adatlapon.
+  Ilyenkor nézd meg az AniDB-n, és add át `premiere`-ként (`ÉÉÉÉ-HH-NN`). Ha a terv ekkor is figyelmeztet, előbb kérdezd meg Balázst.
+- A mező mentés után zárolódik, és csak hibajelzéssel javítható.
+
 ## Leírás
 
 - Magyarul, röviden, a cselekmény elárulása, vélemény, díj és színésznév nélkül.

@@ -447,6 +447,7 @@ def _add_repair_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--tag", action="append", default=[])
     parser.add_argument("--streaming", action="append", default=[])
     parser.add_argument("--imdb-id", help="IMDb id or title URL found on IMDb")
+    parser.add_argument("--premiere", help="Original premiere as YYYY-MM-DD, for example from AniDB")
     parser.add_argument("--only", action="append", help="Repair only this step, such as links or imdb_id; repeatable")
 
 
@@ -954,6 +955,7 @@ def main(argv: list[str] | None = None) -> int:
                     streaming=args.streaming,
                     imdb_id=args.imdb_id,
                     only=args.only,
+                    premiere=args.premiere,
                 )
                 return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan})
             if args.command == "apply-repair":
@@ -979,6 +981,7 @@ def main(argv: list[str] | None = None) -> int:
                     streaming=args.streaming,
                     imdb_id=args.imdb_id,
                     only=args.only,
+                    premiere=args.premiere,
                 )
                 try:
                     result = client.apply_repair(plan, allow_save=True)

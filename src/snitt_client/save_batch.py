@@ -130,7 +130,7 @@ class SaveBatch:
         book = [step for step, name in BOOK_STEPS.items() if (plan["book_fields"].get(name) or {}).get("planned") is not None]
         if book:
             # First, so that the form is still the one that was rehearsed.
-            steps.append(_Step(REPAIR_TOOL, {**{key: arguments[key] for key in ("mal_id", "imdb_id") if key in arguments}, "slug": slug, "only": book}))
+            steps.append(_Step(REPAIR_TOOL, {**{key: arguments[key] for key in ("mal_id", "imdb_id", "premiere") if key in arguments}, "slug": slug, "only": book}))
         steps += [_Step("snitt_apply_link", {"slug": slug, "url": row["url"], "title": row.get("title")}) for row in plan["missing_links"]]
         if plan["description"]["planned"]:
             steps.append(_Step("snitt_apply_description", {"slug": slug, "text": plan["description"]["caller"]}))

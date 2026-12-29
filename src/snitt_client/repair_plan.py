@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any
 
 import httpx
@@ -16,8 +17,10 @@ from snitt_client.create_sources import (
     mal_status_is_finished,
     normalize_imdb_id,
     parse_mal_aired_end_year,
+    parse_mal_aired_start,
 )
 from snitt_client.models import SaveResult, SheetSnapshot, TagRef
+from snitt_client.parse import parse_sheet_html
 from snitt_client.poster_plan import existing_poster_urls
 from snitt_client.source_links import (
     EPISODE_APPLY_REFUSED,
@@ -47,6 +50,10 @@ LOCKED_FIELD_REASON = (
     "It can change only by hibabejelentés. Repair does not submit hibajavitas."
 )
 _BOOK_EDIT_FIELDS = ("book[imdb_id]", "book[end_year]", "book[publisher]", "book[duration]")
+# Three selects on the form, one ISO date in the plan.
+PREMIERE_FIELD = "book[original_released_on]"
+PREMIERE_LABEL = "Eredeti bemutató"
+_PREMIERE_PARTS = tuple(f"book[original_released_on({part}i)]" for part in (1, 2, 3))
 _PLAN_STEP_KEYS = {
     "links": "missing_links",
     "genres": "missing_genres",
@@ -58,6 +65,7 @@ BOOK_STEPS = {
     "end_year": "book[end_year]",
     "publisher": "book[publisher]",
     "duration": "book[duration]",
+    "premiere": PREMIERE_FIELD,
 }
 REPAIR_STEPS: tuple[str, ...] = (*_PLAN_STEP_KEYS, "poster", "description", *BOOK_STEPS)
 _LOCK_KEYS = {
@@ -82,6 +90,7 @@ def plan_repair(
     streaming: list[str] | None = None,
     imdb_id: str | None = None,
     only: list[str] | None = None,
+    premiere: str | None = None,
     source_transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
     """Plan missing links and other existing-sheet repairs. No POST and no new sheet.
@@ -96,11 +105,13 @@ def plan_repair(
     :param list[str] | None streaming: Caller Snitt streaming service names.
     :param str | None imdb_id: IMDb id or title URL that the caller found on IMDb. Wins over the sheet links and MAL.
     :param list[str] | None only: Steps from ``REPAIR_STEPS`` to keep. None keeps every step.
+    :param str | None premiere: Original premiere as ``YYYY-MM-DD`` that the caller found, for example on AniDB. Wins over MAL.
     :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
     :rtype: dict[str, Any]
     """
     only_steps = _checked_steps(only)
     caller_imdb = _checked_imdb_id(imdb_id)
+    caller_premiere = _checked_premiere(premiere)
     requested_slug = slug.strip().strip("/")
     if not requested_slug or requested_slug == "uj":
         raise SnittClientError("Repair needs an existing sheet slug.")
@@ -129,6 +140,7 @@ def plan_repair(
         source_transport=source_transport,
         sheet_exists=True,
         caller_imdb=caller_imdb,
+        caller_premiere=caller_premiere,
     )
     return _keep_only_steps(plan, only_steps)
 
@@ -174,6 +186,7 @@ def plan_repair_for_new_sheet(
         "book[end_year]": "",
         "book[publisher]": "",
         "book[duration]": (create_fields.get("book[duration]") or "").strip(),
+        PREMIERE_FIELD: _premiere_text([create_fields.get(name) or "" for name in _PREMIERE_PARTS]),
         "locked_fields": [],
     }
     return _repair_plan_from_sheet(
@@ -215,6 +228,7 @@ def _repair_plan_from_sheet(
     source_transport: httpx.BaseTransport | None,
     sheet_exists: bool,
     caller_imdb: str | None = None,
+    caller_premiere: str | None = None,
 ) -> dict[str, Any]:
     """Build the repair plan from sheet state. Used for a live sheet and for the sheet create would produce.
 
@@ -235,6 +249,7 @@ def _repair_plan_from_sheet(
     :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
     :param bool sheet_exists: True when the plan read a live sheet.
     :param str | None caller_imdb: Checked IMDb id from the caller.
+    :param str | None caller_premiere: Checked original premiere from the caller.
     :rtype: dict[str, Any]
     """
     slug_key = sheet.slug
@@ -353,6 +368,9 @@ def _repair_plan_from_sheet(
         locked_fields=locked_fields,
         caller_imdb=caller_imdb,
     )
+    book_fields[PREMIERE_FIELD] = _plan_premiere_field(
+        client, sheet, book_current, existing_urls, mal_record, caller_mal_id=mal_id, caller=caller_premiere, sheet_exists=sheet_exists,
+    )
     return {
         "kind": "repair",
         "slug": slug_key,
@@ -415,6 +433,33 @@ def _checked_imdb_id(imdb_id: str | None) -> str | None:
         return normalize_imdb_id(imdb_id)
     except SourceReadError as exc:
         raise SnittClientError(str(exc)) from exc
+
+
+def _checked_premiere(premiere: str | None) -> str | None:
+    """Return the caller's original premiere, or None when the caller gave none.
+
+    :param str | None premiere: Date as ``YYYY-MM-DD``.
+    :raises SnittClientError: When the value is not a full date.
+    :rtype: str | None
+    """
+    text = (premiere or "").strip()
+    if not text:
+        return None
+    try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            raise ValueError
+        return date.fromisoformat(text).isoformat()
+    except ValueError as exc:
+        raise SnittClientError(f"premiere needs a full date as YYYY-MM-DD, got {premiere!r}.") from exc
+
+
+def _premiere_text(parts: list[str]) -> str:
+    """Join the year, month, and day of the form. A partly filled date stays visible, so it is not planned over.
+
+    :param list[str] parts: Year, month, and day values.
+    :rtype: str
+    """
+    return "-".join(part.strip().zfill(2) if part.strip() else "?" for part in parts) if any(part.strip() for part in parts) else ""
 
 
 def _keep_only_steps(plan: dict[str, Any], steps: tuple[str, ...] | None) -> dict[str, Any]:
@@ -589,6 +634,18 @@ def _apply_book_edit_mentes(
             continue
         fields[name] = planned_text
         planned_posted[name] = planned_text
+    premiere = (book_fields.get(PREMIERE_FIELD) or {}).get("planned")
+    if premiere is not None:
+        # The three parts go together, and only into an empty date: Snitt locks the date after the save.
+        if any(fields.get(name) != "" for name in _PREMIERE_PARTS):
+            skipped_locked.append(PREMIERE_FIELD)
+        else:
+            day = date.fromisoformat(premiere)
+            for name, value in zip(_PREMIERE_PARTS, (day.year, day.month, day.day), strict=True):
+                if form.select_one(f'select[name="{name}"] option[value="{value}"]') is None:
+                    raise SnittClientError(f"The form does not offer {value} for {name}, so nothing was posted.")
+                fields[name] = str(value)
+            planned_posted[PREMIERE_FIELD] = premiere
     result: dict[str, Any] = {
         "ok": True,
         "posted": False,
@@ -617,6 +674,12 @@ def _apply_book_edit_mentes(
     result["ok"] = posted.status_code == 302
     if not result["ok"]:
         result["reason"] = f"Sampled Mentés expected 302, got {posted.status_code}."
+    elif PREMIERE_FIELD in planned_posted:
+        shown = _sheet_premiere(client.resolve_sheet(slug, book_id=book_id))
+        result["premiere_on_sheet"] = shown or None
+        if shown != premiere:
+            result["ok"] = False
+            result["reason"] = f"Mentés was sent, but the sheet shows {shown or 'no'} original premiere instead of {premiere}."
     return result
 
 
@@ -810,6 +873,14 @@ def _read_book_edit_fields(client: SnittClient, slug: str, book_id: int | None) 
             locked_fields.append(name)
             continue
         values[name] = ""
+    selects = [form.select_one(f'select[name="{name}"]') for name in _PREMIERE_PARTS]
+    if all(select is not None for select in selects):
+        chosen = [select.select_one("option[selected]") for select in selects]
+        values[PREMIERE_FIELD] = _premiere_text([(option.get("value") or "") if option is not None else "" for option in chosen])
+    else:
+        # Without the selects the date cannot be saved, whether or not the sheet shows it.
+        values[PREMIERE_FIELD] = _sheet_premiere(parse_sheet_html(sheet.text, slug=slug))
+        locked_fields.append(PREMIERE_FIELD)
     values["locked_fields"] = locked_fields
     return values
 
@@ -992,6 +1063,97 @@ def _plan_end_year_field(current: str, mal: MalAnimeRecord | None, *, locked: bo
         return row
     row["planned"] = str(end_year)
     row["source"] = f"MAL {mal.mal_id} Status {mal.status_text!r} and Aired {mal.aired_text!r}"
+    return row
+
+
+def _sheet_premiere(sheet: SheetSnapshot) -> str:
+    """Return the original premiere that the sheet shows, or an empty string.
+
+    :param SheetSnapshot sheet: Parsed sheet.
+    :rtype: str
+    """
+    rows = sheet.basic_data.get("premieres") or []
+    return next((row["date"] for row in rows if row["label"] == PREMIERE_LABEL), "")
+
+
+def _first_episode_date(client: SnittClient, slug: str) -> str | None:
+    """Return the air date of the first numbered episode in the first season, when the sheet has it.
+
+    :param SnittClient client: Snitt client.
+    :param str slug: Sheet slug.
+    :rtype: str | None
+    """
+    rows = [row for row in client.list_episodes(slug) if row.episode_number == 1 and row.season_number in (None, 1)]
+    return rows[0].original_air_date if rows else None
+
+
+def _plan_premiere_field(
+    client: SnittClient,
+    sheet: SheetSnapshot,
+    book_current: dict[str, Any],
+    existing_urls: list[str],
+    mal: MalAnimeRecord | None,
+    *,
+    caller_mal_id: int | None,
+    caller: str | None,
+    sheet_exists: bool,
+) -> dict[str, Any]:
+    """Plan the original premiere from the caller or the MAL Aired start date.
+
+    Snitt locks the date after the save, so a MAL date is planned only when nothing on the sheet speaks against it. A sheet can link more
+    than one MAL page, such as the series and its special (suisei-no-gargantia, 2026-12-29), and the first link may be the wrong one. The
+    caller's date is planned anyway, with the same finding as a warning.
+
+    :param SnittClient client: Snitt client.
+    :param SheetSnapshot sheet: Sheet snapshot.
+    :param dict[str, Any] book_current: Current form values and locked_fields.
+    :param list[str] existing_urls: Sheet link URLs.
+    :param MalAnimeRecord | None mal: Parsed MAL record.
+    :param int | None caller_mal_id: MAL id that the caller chose.
+    :param str | None caller: Checked date from the caller.
+    :param bool sheet_exists: True when the plan read a live sheet.
+    :rtype: dict[str, Any]
+    """
+    current = book_current.get(PREMIERE_FIELD) or ""
+    locked = PREMIERE_FIELD in (book_current.get("locked_fields") or ())
+    row: dict[str, Any] = {
+        "field": PREMIERE_FIELD, "label": PREMIERE_LABEL, "current": current, "planned": None, "source": None, "reason": None,
+        "warning": None, "locked": locked,
+    }
+    if locked:
+        row["reason"] = f"{PREMIERE_FIELD} is locked. {LOCKED_FIELD_REASON}"
+        return row
+    if current:
+        row["reason"] = f"{PREMIERE_FIELD} is already filled."
+        return row
+    aired = parse_mal_aired_start(mal.aired_text) if mal is not None else None
+    mal_date = date(*aired).isoformat() if aired else None
+    planned = caller or mal_date
+    if planned is None:
+        found = "No MAL page was read" if mal is None else f"MAL Aired {mal.aired_text!r} has no full start date"
+        row["reason"] = f"{found}; {PREMIERE_FIELD} stays empty. Look the date up on AniDB and pass premiere."
+        return row
+    doubts = []
+    mal_ids = {found for url in existing_urls if (found := mal_id_from_links([url]))}
+    if caller is None and caller_mal_id is None and len(mal_ids) > 1:
+        doubts.append(f"the sheet links several MAL pages ({', '.join(map(str, sorted(mal_ids)))}), so pass mal_id")
+    if caller and mal_date and caller != mal_date:
+        doubts.append(f"MAL {mal.mal_id} starts on {mal_date}")
+    year = sheet.basic_data.get("year")
+    if year and str(year) != planned[:4]:
+        doubts.append(f"the sheet's year is {year}")
+    first = _first_episode_date(client, sheet.slug) if sheet_exists else None
+    if first and first != planned:
+        doubts.append(f"episode 1 on the sheet aired on {first}")
+    source = "caller premiere" if caller else f"MAL {mal.mal_id} Aired {mal.aired_text!r}"
+    if doubts and caller is None:
+        row["reason"] = f"{source} gives {planned}, but {'; '.join(doubts)}. {PREMIERE_FIELD} stays empty. Check it and pass premiere."
+        row["warning"] = row["reason"]
+        return row
+    if doubts:
+        row["warning"] = f"The caller's date is {planned}, but {'; '.join(doubts)}. Check it: the date locks after the save."
+    row["planned"] = planned
+    row["source"] = source
     return row
 
 

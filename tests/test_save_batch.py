@@ -47,6 +47,7 @@ class Arguments(BaseModel):
     text: str | None = None
     stars: int | None = None
     only: list[str] | None = None
+    premiere: str | None = None
     allow_save: bool = False
     image_file: str | None = None
 
@@ -189,12 +190,13 @@ def test_failures_are_reported_and_end_the_batch(site: Site) -> None:
 
 def test_repair_becomes_single_steps_with_the_book_fields_first(site: Site) -> None:
     site.repair = {
-        "slug": "x", "book_fields": {"book[publisher]": {"planned": "Studio"}, "book[imdb_id]": {"planned": None}},
+        "slug": "x", "book_fields": {"book[publisher]": {"planned": "Studio"}, "book[imdb_id]": {"planned": None},
+                         "book[original_released_on]": {"planned": "2013-04-07"}},
         "missing_links": [], "description": {"planned": True, "caller": "Leírás"}, "missing_genres": ["dráma"], "missing_tags": [], "missing_streaming": [],
     }
-    answer = site.run(("snitt_apply_repair", {"slug": "x"}))
+    answer = site.run(("snitt_apply_repair", {"slug": "x", "premiere": "2013-04-07"}))
     assert [step["tool"] for step in answer["steps"]] == ["snitt_apply_repair", "snitt_apply_description", "snitt_apply_genre"]
-    assert answer["steps"][0]["arguments"]["only"] == ["publisher"]
+    assert answer["steps"][0]["arguments"] == {"slug": "x", "premiere": "2013-04-07", "only": ["publisher", "premiere"]}
     assert answer["ok"] and len(site.owner.asked) == 1 and len(site.sent) == 3
 
 

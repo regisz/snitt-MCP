@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import httpx
@@ -154,3 +155,98 @@ def test_repair_refuses_a_bad_imdb_id() -> None:
 )
 def test_links_match_by_id_across_url_forms(planned: str, existing: str, expected: bool) -> None:
     assert urls_already_present(planned, [existing]) is expected
+
+
+FORM_PATH = f"/filmek/{SLUG}/szerkesztes"
+PREMIERE = "book[original_released_on]"
+MAL_DATE = "2023-07-12"
+
+
+def _premiere_client(
+    posted: list[dict[str, str]], *, year: int = 2023, first_episode: str = "", links: tuple[int, ...] = (), saved: str = "2023. július 12.",
+) -> SnittClient:
+    """Sheet with an empty original premiere, as on sword-art-online (2026-12-29). It shows ``saved`` after the POST."""
+    selects = "".join(
+        f'<select name="book[original_released_on({part}i)]"><option value=""></option>'
+        + "".join(f'<option value="{value}">{value}</option>' for value in values) + "</select>"
+        for part, values in ((1, range(1900, 2032)), (2, range(1, 13)), (3, range(1, 32)))
+    )
+    empty = re.sub(r'<span class="year tooltip" title="[^"]*"> \(2023\)', f'<span class="year"> ({year})', PAGES[f"/filmek/{SLUG}"])
+    filled = empty.replace('<span class="year">', f'<span class="year" title="Eredeti bemutató: {saved}">')
+    rows = "".join(f'<div class="item link" id="link_{mal}"><a class="external" href="https://myanimelist.net/anime/{mal}">MAL</a></div>' for mal in links)
+    episode = (
+        '<h2>1. évad</h2><table><tr><td>1. rész</td><td class="wider"><a href="/epizodok/1/szerkesztes"></a>'
+        f'<div class="date">{first_episode}</div></td></tr></table>'
+    )
+    pages = {
+        **PAGES,
+        FORM_PATH: PAGES[FORM_PATH].replace("<ul>", f"<ul>{selects}", 1),
+        f"/filmek/{SLUG}/linkek": f"<h1>Linkek</h1>{rows}",
+        **({f"/filmek/{SLUG}/epizodok": episode} if first_episode else {}),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method != "GET":
+            posted.append(dict(httpx.QueryParams(request.content.decode("utf-8"))))
+            return httpx.Response(302, headers={"Location": f"https://snitt.hu/filmek/{SLUG}"})
+        if path == f"/filmek/{SLUG}":
+            return httpx.Response(200, text=filled if posted and saved else empty)
+        return httpx.Response(200, text=pages[path]) if path in pages else httpx.Response(404, text=f"missing {path}")
+
+    return SnittClient(
+        cookie_header="browser=test", transport=httpx.MockTransport(handler), source_transport=httpx.MockTransport(_source_handler),
+    )
+
+
+def test_repair_fills_the_empty_premiere_from_mal_and_reads_it_back() -> None:
+    posted: list[dict[str, str]] = []
+    with _premiere_client(posted, first_episode="2023. július 12.") as client:
+        plan = client.plan_repair(slug=SLUG, mal_id=55651, only=["premiere"])
+        assert plan["book_fields"][PREMIERE]["planned"] == MAL_DATE
+        result = client.apply_repair(plan, allow_save=True)
+    assert [posted[0][f"book[original_released_on({part}i)]"] for part in (1, 2, 3)] == ["2023", "7", "12"]
+    assert posted[0]["book[end_year]"] == posted[0]["book[publisher]"] == ""
+    assert len(posted) == 1
+    assert result.ok is True
+    assert result.verify_details["book_edit"]["premiere_on_sheet"] == MAL_DATE
+
+
+@pytest.mark.parametrize("saved", ["", "2023. július 13."])
+def test_repair_is_not_ok_when_the_sheet_does_not_show_the_saved_premiere(saved: str) -> None:
+    with _premiere_client([], saved=saved) as client:
+        result = client.apply_repair(client.plan_repair(slug=SLUG, mal_id=55651, only=["premiere"]), allow_save=True)
+    assert result.ok is False
+    assert "original premiere" in result.verify_details["book_edit"]["reason"]
+
+
+@pytest.mark.parametrize(
+    ("sheet", "mal_id", "reason"),
+    [
+        ({"year": 2021}, 55651, "year is 2021"),
+        ({"first_episode": "2023. április 7."}, 55651, "episode 1 on the sheet aired on 2023-04-07"),
+        ({"links": (55651, 50307)}, None, "several MAL pages"),
+    ],
+)
+def test_repair_leaves_a_doubtful_mal_premiere_empty_but_takes_the_callers(sheet: dict, mal_id: int | None, reason: str) -> None:
+    posted: list[dict[str, str]] = []
+    with _premiere_client(posted, **sheet) as client:
+        row = client.plan_repair(slug=SLUG, mal_id=mal_id, only=["premiere"])["book_fields"][PREMIERE]
+        assert row["planned"] is None
+        assert reason in row["reason"]
+        row = client.plan_repair(slug=SLUG, mal_id=mal_id, premiere="2023-04-07", only=["premiere"])["book_fields"][PREMIERE]
+    assert (row["planned"], row["source"]) == ("2023-04-07", "caller premiere")
+    assert "MAL 55651 starts on 2023-07-12" in row["warning"]
+    assert posted == []
+
+
+def test_filled_premiere_is_locked_and_not_planned() -> None:
+    with _repair_client([]) as client:
+        row = client.plan_repair(slug=SLUG, mal_id=55651, premiere="2020-01-01")["book_fields"][PREMIERE]
+    assert (row["current"], row["planned"], row["locked"]) == (MAL_DATE, None, True)
+
+
+@pytest.mark.parametrize("premiere", ["2023", "2023-02-30", "20230712", "12.07.2023"])
+def test_repair_refuses_a_premiere_that_is_not_a_full_date(premiere: str) -> None:
+    with _repair_client([]) as client, pytest.raises(SnittClientError, match="YYYY-MM-DD"):
+        client.plan_repair(slug=SLUG, mal_id=55651, premiere=premiere)

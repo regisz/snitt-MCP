@@ -136,7 +136,9 @@ SHEET_RULE_BOOK_MENTES = (
 REPAIR_OPTIONS = (
     "imdb_id takes an id or title URL found on IMDb; when the plan has no IMDb id, search IMDb and pass it. IMDb can list an OVA or "
     "special as an episode of the series, with its own id. only limits the repair to the named steps: links, genres, tags, "
-    "streaming, poster, description, imdb_id, end_year, publisher, duration. Omit only to repair everything. "
+    "streaming, poster, description, imdb_id, end_year, publisher, duration, premiere. Omit only to repair everything. "
+    "An empty original premiere (Eredeti bemutató) is planned from the MAL Aired start date, unless the sheet's year, episode 1, or a "
+    "second MAL link speaks against it. When it is not planned, look it up on AniDB and pass premiere as YYYY-MM-DD. It locks after the save. "
 )
 SHEET_RULE_FULL_CREATE = "Full-create is create, then the same repair."
 SHEET_RULE_LINKS = (
@@ -1761,6 +1763,7 @@ def create_mcp(
         streaming: list[str] | None = None,
         imdb_id: str | None = None,
         only: list[str] | None = None,
+        premiere: str | None = None,
     ) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -1774,6 +1777,7 @@ def create_mcp(
                     streaming=streaming,
                     imdb_id=imdb_id,
                     only=only,
+                    premiere=premiere,
                 )
                 return {"ok": True, "dry_run": True, "saved": False, "plan": plan}
         except _TOOL_ERRORS as exc:
@@ -1798,6 +1802,7 @@ def create_mcp(
         streaming: list[str] | None = None,
         imdb_id: str | None = None,
         only: list[str] | None = None,
+        premiere: str | None = None,
         allow_save: bool = False,
     ) -> dict[str, Any]:
         if not allow_save:
@@ -1822,6 +1827,7 @@ def create_mcp(
                     streaming=streaming,
                     imdb_id=imdb_id,
                     only=only,
+                    premiere=premiere,
                 )
                 result = client.apply_repair(plan, allow_save=True)
                 return {"ok": result.ok, "saved": bool(result.ok), "plan": plan, "result": result.to_dict()}

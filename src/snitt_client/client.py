@@ -3039,11 +3039,13 @@ class SnittClient:
         streaming: list[str] | None = None,
         imdb_id: str | None = None,
         only: list[str] | None = None,
+        premiere: str | None = None,
     ) -> dict[str, Any]:
         """Dry-run repair of an existing sheet. Does not create a sheet or POST.
 
         :param str | None imdb_id: IMDb id or title URL found on IMDb.
         :param list[str] | None only: Repair steps to keep, see ``repair_plan.REPAIR_STEPS``. Omit for all steps.
+        :param str | None premiere: Original premiere as ``YYYY-MM-DD``, found on AniDB or another source.
         :rtype: dict[str, Any]
         """
         from snitt_client.repair_plan import plan_repair
@@ -3059,6 +3061,7 @@ class SnittClient:
             streaming=streaming,
             imdb_id=imdb_id,
             only=only,
+            premiere=premiere,
         )
 
     def apply_repair(self, plan: dict[str, Any], allow_save: bool = False) -> SaveResult:

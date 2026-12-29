@@ -578,7 +578,7 @@ def test_repair_reports_filled_missing_end_year_as_locked_and_keeps_empty_publis
         plan = client.plan_repair(slug=CURRENT_SLUG, mal_id=55651)
         end_year = plan["book_fields"]["book[end_year]"]
         publisher = plan["book_fields"]["book[publisher]"]
-        assert plan["book_fields"]["locked_fields"] == ["book[end_year]"]
+        assert plan["book_fields"]["locked_fields"] == ["book[end_year]", "book[original_released_on]"]
         assert end_year["locked"] is True
         assert end_year["current"] == "2023"
         assert end_year["planned"] is None
