@@ -1,0 +1,49 @@
+[Unit]
+Description=Snitt MCP for an agent on this machine
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=snitt-mcp
+Group=snitt-mcp
+# Saves wait for approval on Telegram. Without these two lines the server can only read and plan.
+LoadCredential=telegram:/etc/snitt-mcp/telegram
+Environment=SNITT_TELEGRAM_FILE=%d/telegram
+Environment=SNITT_AGENT_STATE_DIR=/var/lib/snitt-mcp
+LoadCredential=cookie:/etc/snitt-mcp/cookie
+Environment=SNITT_COOKIE_FILE=%d/cookie
+ExecStart=/opt/snitt-mcp/bin/snitt-agent-mcp serve --port 8765
+Restart=on-failure
+RestartSec=10
+StateDirectory=snitt-mcp
+StateDirectoryMode=0700
+UMask=0077
+MemoryMax=400M
+TasksMax=64
+
+# No access to home folders, other processes, devices, or the local network. 172.16.0.1 is the DNS server.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+IPAddressAllow=localhost 172.16.0.1
+IPAddressDeny=10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 fc00::/7 fe80::/10
+
+[Install]
+WantedBy=multi-user.target
