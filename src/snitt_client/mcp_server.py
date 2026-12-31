@@ -158,8 +158,13 @@ SHEET_RULE_ARTIST = (
     "and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, "
     "and only for order."
 )
+DONGHUA_SOURCE_RULE = (
+    "For a Chinese anime (donghua) cast and crew also come from Bangumi (bangumi.tv, among the external links of the MAL page) and "
+    "AniList; say that there is no source only when all three are empty. "
+)
 SHEET_RULE_CAST = (
     "Cast commands are query, create, edit while a field is still on the live form, and delete. Anime cast data comes from MAL. "
+    + DONGHUA_SOURCE_RULE +
     "Before adding a person, read how Snitt already stores that name. Stored Snitt order wins. A new artist is family name first, "
     "with no comma. A voice-only anime role is written with (hang). Plan first. Apply-add-cast POSTs the sampled Hozzáadás only "
     "when allow_save is true, and only the sampled fields utf8, contribution[is_crew]=0, contribution[name], contribution[role], "
@@ -172,6 +177,7 @@ SHEET_RULE_CAST = (
     "re-read the cast list and verify."
 )
 SHEET_RULE_CREW = (
+    DONGHUA_SOURCE_RULE +
     "Crew job must be one of these form values: alkotó, rendező, forgatókönyvíró, író, operatőr, zeneszerző, "
     "executive producer, producer, gyártásvezető, vágó, hangmérnök, hang, karaktertervező, főanimátor, animátor, "
     "díszlettervező, jelmeztervező, látványtervező, speciális effektusok, vizuális effektusok, művészeti rendező, "
@@ -752,7 +758,10 @@ def create_mcp(
 
     @mcp.tool(
         name="snitt_fetch_artist",
-        description="GET /muveszek/<slug>: name, nationality label, author_data rows. Read-only.",
+        description=(
+            "GET /muveszek/<slug>: name, nationality label, author_data rows. The roles and works are not returned, so do not call an artist "
+            "page empty from this answer; open the page itself. Read-only."
+        ),
         annotations=_READ_ONLY,
     )
     def snitt_fetch_artist(slug: str) -> dict[str, Any]:

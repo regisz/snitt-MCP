@@ -49,7 +49,9 @@ részében vannak. Itt a munkamenet, a címkézés és Balázs döntései állna
 ## Szereplők
 
 - MAL alapján, `Szerep (hang)` alakban, vezetéknévvel elöl. A köznevet magyarul és kisbetűvel írd (`Arisugawa anyja`).
-- Akihez a MAL nem ad szinkronhangot, azt hagyd ki, és szólj róla.
+- Akihez a MAL nem ad szinkronhangot, azt hagyd ki, és szólj róla. Kivétel a donghua (kínai anime): ott a szereplőknél és a stábnál a Bangumi
+  (bangumi.tv, a MAL-lap külső linkjei közt) és az AniList is kötelező forrás. „Nincs forrás” csak akkor írható, ha mindhárom üres.
+- Művészoldalról csak akkor írd, hogy üres, ha megnyitottad. A `snitt_fetch_artist` nem adja vissza a szerepeket és a munkákat.
 - Üres szerep a `snitt_list_cast` listájában: a színész már fent van, csak a szerepneve hiányzik. Ne vedd fel újra, mert dupla lenne. A szerepnevet
   a `snitt_plan_edit_cast` és a `snitt_apply_edit_cast` írja be a meglévő sorra (`role`). Más sorában utána már nem javítható.
 - Felvétel előtt keresd meg a nevet (`snitt_search_artists`). A Snitten tárolt névalak az irányadó.

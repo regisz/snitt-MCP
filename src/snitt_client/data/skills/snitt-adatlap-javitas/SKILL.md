@@ -28,7 +28,8 @@ Válaszolj magyarul, tegező, közvetlen hangnemben. Az eszközök a snitt, a ma
    - A **[ÁZSIAI]** jelölésű szabályokat CSAK ázsiai adatlapon alkalmazd (súgó: https://snitt.hu/sugo-oldalak/mire-figyeljek-azsiai-filmek-feltoltesekor).
    - Nem ázsiai adatlapon az általános snitt-súgó érvényes (https://snitt.hu/sugo/filmadatlap). Az ázsiai szabályokat ott ne alkalmazd.
 5. **Források típus szerint:**
-   - Anime/donghua: MAL (plusz AniDB, AniList, Crunchyroll).
+   - Anime: MAL (plusz AniDB, AniList, Crunchyroll).
+   - Donghua (kínai anime): MAL, Bangumi és AniList, a szereplőknél és a stábnál mindhárom kötelező (4. és 5. pont). Plusz AniDB, Crunchyroll.
    - [ÁZSIAI] élőszereplős: MyDramaList, DramaWiki, AsianWiki. Az IMDb itt NEM forrás, linkként viszont felvehető.
    - Nem ázsiai: IMDb, Wikipedia, hivatalos forrás.
 
@@ -74,6 +75,11 @@ A szolgáltatót csak akkor vedd fel, ha biztosan ő forgalmazza Magyarországon
    - Ha nincs minta, kérdezz rá.
    - Ha a művész már létezik, a snitten tárolt név az irányadó.
    - Új művész névsorrendje: [ÁZSIAI] japán, koreai, kínai és tajvani névnél vezetéknév elöl. Thai névnél becenév, keresztnév, vezetéknév. Nem ázsiai névnél a forrás szerinti szokásos sorrend (nyugati névnél keresztnév elöl).
+5. **Donghua (kínai anime):** a MAL mellett a Bangumi és az AniList is kötelező forrás.
+   - A Bangumi (`https://bangumi.tv/subject/<id>`) linkje a MAL-lap külső linkjei közt van. A `bilibili.com/bangumi` link nem ez, hanem egy streamingoldal.
+   - Ha a MAL-on nincs szinkronhang, vagy csak néhány szereplőnél van, a hiányzókat a Bangumi és az AniList alapján pótold. A tervben írd oda, melyik név honnan van.
+   - „Nincs forrás” csak akkor írható, ha mindhármat megnézted, és mindhárom üres. Ha valamelyiket nem tudtad megnyitni, azt írd, ne azt, hogy nincs forrás.
+6. **Művészoldal:** csak akkor írd, hogy üres, vagy hogy nincs rajta szerep vagy munka, ha magát az oldalt (`https://snitt.hu/muveszek/<slug>`) megnyitottad. A `snitt_fetch_artist` nem adja vissza a szerepeket és a munkákat, ezért abból ez nem derül ki. A stábtagokra is ez érvényes.
 
 ### Névkeresés (szereplőnél és stábnál is)
 
@@ -90,7 +96,9 @@ A szolgáltatót csak akkor vedd fel, ha biztosan ő forgalmazza Magyarországon
    - Ha a név nem egyértelmű, vagy a meglévő oldal valószínűleg más személyé, KIHAGYOD.
    - Rosszul választott művészt nem lehet törölni, ezért kétség esetén inkább hagyd ki.
 4. Ha a stábban cég szerepel személyként (pl. „Nichion”), azt hibajelentésre jelöld.
-5. Ha 502-es vagy más szerverhiba jön, futtasd újra a `list_crew` lekérdezést, és csak a ténylegesen hiányzókat küldd be újra, egyenként.
+5. **Donghua (kínai anime):** itt is kötelező a MAL mellett a Bangumi és az AniList (hol vannak: 4. pont). Ha a MAL stáblistája hiányos, ezekből egészítsd ki. „Nincs forrás” csak akkor írható, ha mindhárom üres.
+6. Művészoldalról itt is csak akkor írd, hogy üres, ha magát az oldalt megnyitottad (4. pont).
+7. Ha 502-es vagy más szerverhiba jön, futtasd újra a `list_crew` lekérdezést, és csak a ténylegesen hiányzókat küldd be újra, egyenként.
 
 ## 6. Epizódok
 
