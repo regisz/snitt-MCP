@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urljoin, urlparse
 from bs4 import BeautifulSoup
 
 from snitt_client.episode_titles import parse_snitt_air_date_text
+from snitt_client.form_fields import browser_form_fields
 from snitt_client.models import (
     ArtistDataRow,
     ArtistSearchHit,
@@ -524,7 +525,7 @@ def parse_trailer_form_html(html: str) -> tuple[str, dict[str, str]] | None:
     form = BeautifulSoup(html, "html.parser").select_one("form#new_trailer")
     if form is None:
         return None
-    return form.get("action") or "", {tag["name"]: tag.get("value") or "" for tag in form.select("[name]")}
+    return form.get("action") or "", browser_form_fields(form, page_html=html)
 
 
 def trailer_delete_path(html: str) -> str | None:
@@ -833,30 +834,9 @@ def parse_episode_edit_form(html: str, *, episode_id: int | None = None) -> Epis
             resolved_id = int(action_match.group(1))
     if resolved_id is None:
         return None
-    fields: dict[str, str] = {}
-    editable: list[str] = []
-    for el in form.find_all(["input", "select", "textarea"]):
-        name = el.get("name")
-        if not name or name == "authenticity_token":
-            continue
-        if el.name == "select":
-            selected = None
-            for opt in el.find_all("option"):
-                if opt.has_attr("selected"):
-                    selected = opt
-                    break
-            if selected is not None:
-                fields[name] = selected.get("value") or ""
-            else:
-                # no explicit selected → blank option value when present
-                blank = el.find("option", attrs={"value": ""})
-                fields[name] = "" if blank is not None else ""
-        elif el.name == "textarea":
-            fields[name] = el.get_text() or ""
-        else:
-            fields[name] = el.get("value") or ""
-        if name.startswith("episode["):
-            editable.append(name)
+    fields = browser_form_fields(form, page_html=html)
+    fields.pop("authenticity_token", None)
+    editable = [name for name in fields if name.startswith("episode[")]
     if "utf8" not in fields:
         fields["utf8"] = "✓"
     if "_method" not in fields:
@@ -1090,7 +1070,8 @@ def parse_kereses_artists_html(html: str) -> list[ArtistSearchHit]:
             if slug in seen:
                 continue
             seen.add(slug)
-            name = anchor.get_text(" ", strip=True)
+            # The page marks the searched text inside a word too, so the pieces are joined without a space.
+            name = " ".join(anchor.get_text().split())
             if not name:
                 continue
             results.append(ArtistSearchHit(name=name, slug=slug, href=href, source="kereses"))
@@ -1214,7 +1195,7 @@ def parse_contribution_form_html(html: str, *, slug: str, crew: bool) -> CastCre
     if form is None:
         raise ValueError("No new_contribution form in kozremukodesek/uj HTML.")
     action = (form.get("action") or "").strip() or f"/filmek/{slug}/kozremukodesek"
-    fields = _form_field_defaults(form)
+    fields = browser_form_fields(form, page_html=html)
     expected_crew = "1" if crew else "0"
     if fields.get("contribution[is_crew]") != expected_crew:
         raise ValueError(f"contribution[is_crew] is {fields.get('contribution[is_crew]')!r}, expected {expected_crew!r}.")
@@ -1274,7 +1255,7 @@ def parse_cast_edit_form_fields(html: str, *, contribution_id: int) -> dict[str,
     Verified sample: form ``#edit_contribution_<id>`` posts ``utf8``, ``_method=patch``, ``contribution[author_id]``, and the live
     current ``contribution[role]``, ``contribution[voice_author_tokens]``, ``contribution[is_main]``, ``contribution[note]``, and the
     ``contribution[episodes_pattern]`` field, plus ``commit=Mentés``. An unchecked Főbb szerep checkbox is omitted, so only hidden
-    ``0`` is posted. Token-input helper inputs with no name are omitted. A textarea whose HTML is only a newline posts an empty value.
+    ``0`` is posted. Token-input helper inputs with no name are omitted, and a stored Hungarian voice is read from the page's script.
 
     :param str html: Gear edit modal HTML.
     :param int contribution_id: Cast contribution id.
@@ -1285,25 +1266,7 @@ def parse_cast_edit_form_fields(html: str, *, contribution_id: int) -> dict[str,
     expected_action = f"/kozremukodesek/{contribution_id}"
     if form is None or (form.get("action") or "") != expected_action or (form.get("method") or "").lower() != "post":
         raise ValueError(f"Cast edit form #{contribution_id} was not the sampled Mentés form.")
-    fields: dict[str, str] = {}
-    for element in form.select("input, textarea, select"):
-        name = element.get("name")
-        if not name:
-            continue
-        if element.name == "textarea":
-            value = element.get_text()
-            fields[name] = "" if value == "\n" else value
-            continue
-        input_type = (element.get("type") or "text").lower()
-        if input_type == "checkbox" and not element.has_attr("checked"):
-            continue
-        if input_type == "submit" and name != "commit":
-            continue
-        fields[name] = element.get("value") or ""
-    submit = form.find("input", attrs={"name": "commit", "type": "submit"})
-    if submit is not None:
-        fields["commit"] = (submit.get("value") or "").strip()
-    return fields
+    return browser_form_fields(form, page_html=html)
 
 
 def parse_missing_role_form_fields(html: str, *, contribution_id: int) -> dict[str, str]:
@@ -1319,7 +1282,7 @@ def parse_missing_role_form_fields(html: str, *, contribution_id: int) -> dict[s
     form = BeautifulSoup(html, "html.parser").select_one(f"form#edit_contribution_{contribution_id}")
     if form is None or form.get("action") != f"/kozremukodesek/{contribution_id}/update_voices":
         raise ValueError(f"No Szerep form for contribution {contribution_id}.")
-    fields = {tag["name"]: tag.get("value") or "" for tag in form.select("[name]")}
+    fields = browser_form_fields(form, page_html=html)
     if fields.get("contribution[role]") != "":
         raise ValueError(f"The popup of contribution {contribution_id} has no empty Szerep field.")
     if fields.get("contribution[voice_author_tokens]") or re.search(r"prePopulate:\s*\[\s*\]", html) is None:
@@ -1342,7 +1305,7 @@ def parse_edit_voices_form_html(html: str, *, contribution_id: int) -> CastCrewW
     if form is None:
         raise ValueError(f"No edit_contribution form for contribution_id={contribution_id}.")
     action = (form.get("action") or "").strip() or f"/kozremukodesek/{contribution_id}/update_voices"
-    fields = _form_field_defaults(form)
+    fields = browser_form_fields(form, page_html=html)
     if "contribution[voice_author_tokens]" not in fields:
         raise ValueError("Voices form has no contribution[voice_author_tokens] field.")
     fields["contribution[voice_author_tokens]"] = ""
@@ -1375,7 +1338,7 @@ def parse_edit_episodes_form_html(html: str, *, contribution_id: int) -> CastCre
     if form is None:
         raise ValueError(f"No edit_contribution form for contribution_id={contribution_id}.")
     action = (form.get("action") or "").strip() or f"/kozremukodesek/{contribution_id}/update_episodes"
-    fields = _form_field_defaults(form)
+    fields = browser_form_fields(form, page_html=html)
     if "contribution[episodes_pattern]" not in fields:
         raise ValueError("Episodes form has no contribution[episodes_pattern] field.")
     return CastCrewWritePlan(
@@ -1442,30 +1405,3 @@ def mass_actors_field_names(html: str) -> tuple[str, ...]:
         if name:
             names.append(name)
     return tuple(names)
-
-
-def _form_field_defaults(form) -> dict[str, str]:
-    """Return named form controls and their current values, skipping the submit button name only when unnamed.
-
-    :param form: BeautifulSoup form element.
-    :rtype: dict[str, str]
-    """
-    fields: dict[str, str] = {}
-    for element in form.find_all(["input", "select", "textarea"]):
-        name = (element.get("name") or "").strip()
-        if not name or element.get("type") == "submit":
-            if name == "commit" and element.get("type") == "submit":
-                fields[name] = (element.get("value") or "").strip()
-            continue
-        if element.name == "textarea":
-            fields[name] = element.get_text()
-            continue
-        if element.name == "select":
-            selected = element.find("option", selected=True)
-            fields[name] = (selected.get("value") if selected is not None else "") or ""
-            continue
-        fields[name] = element.get("value") or ""
-    submit = form.find("input", attrs={"name": "commit", "type": "submit"})
-    if submit is not None:
-        fields["commit"] = (submit.get("value") or "").strip()
-    return fields

@@ -1,0 +1,1 @@
+../../../src/snitt_client/data/skills/snitt-adatlap-javitas/SKILL.md

@@ -17,7 +17,16 @@ from snitt_client.history_parse import (
     parse_ertekelesek_list_html,
     parse_filmnezesek_list_html,
 )
-from snitt_client.episode_titles import air_date_to_form_fields, form_fields_to_air_date
+from snitt_client.artist_names import (
+    FAMILY_FIRST_LABELS, MAX_CANDIDATES, artist_problem, exact_matches, plain_name, surname_matches, surname_of,
+)
+from snitt_client.episode_titles import (
+    air_date_to_form_fields,
+    form_fields_to_air_date,
+    has_non_latin,
+    is_asian_sheet,
+    validate_original_title,
+)
 from snitt_client.models import (
     ArtistSearchHit,
     ArtistSnapshot,
@@ -1350,22 +1359,33 @@ class SnittClient:
             raise SnittClientError(f"No artist name heading for slug={slug!r}.")
         return snapshot
 
-    def search_artists(self, query: str) -> dict[str, list[ArtistSearchHit]]:
+    def search_artists(self, query: str, *, surname: str | None = None) -> dict[str, list[ArtistSearchHit]]:
         """Search artists via GET ``/kereses?q=`` and the verified authors autocomplete JSON.
 
-        Empty or whitespace ``q`` is refused: the authors API returns 403 for an empty query.
+        When nobody has exactly this name, the surname is searched too, because Snitt may store the person with another spelling.
 
-        :param str query: Artist name query.
+        :param str query: Artist name query. Empty is refused: the authors API returns 403 for it.
+        :param str | None surname: Surname in ``query``; the first word by default, as Snitt writes Japanese, Korean, and Chinese names.
+        :returns: ``search_hits``, ``api_matches``, and ``surname_matches``.
         :rtype: dict[str, list[ArtistSearchHit]]
         """
         stripped = query.strip()
         if not stripped:
             raise SnittClientError("Artist search requires non-empty q (authors API empty/whitespace returns 403).")
-        search_response = self._client.get("/kereses", params={"q": stripped})
+        found = self._search_names(stripped)
+        surname = (surname or "").strip() or surname_of(stripped, family_first=True)
+        matches: list[ArtistSearchHit] = []
+        if surname and not any(exact_matches(stripped, hits) for hits in found.values()):
+            more = self._search_names(surname)
+            matches = surname_matches(stripped, surname, [*more["search_hits"], *more["api_matches"]])
+        return {**found, "surname_matches": matches}
+
+    def _search_names(self, query: str) -> dict[str, list[ArtistSearchHit]]:
+        search_response = self._client.get("/kereses", params={"q": query})
         search_response.raise_for_status()
         api_response = self._client.get(
             AUTHORS_API,
-            params={"q": stripped},
+            params={"q": query},
             headers={"Accept": JSON_ACCEPT, "X-Requested-With": "XMLHttpRequest"},
         )
         api_response.raise_for_status()
@@ -1373,6 +1393,39 @@ class SnittClient:
             "search_hits": parse_kereses_artists_html(search_response.text),
             "api_matches": parse_authors_api_payload(api_response.json()),
         }
+
+    def check_artist(self, slug: str, name: str) -> dict[str, Any]:
+        """Tell whether adding ``name`` to a sheet uses a stored artist or creates a new one. A wrong new artist page cannot be deleted.
+
+        :param str slug: Film slug. Its nationality tells whether the surname is the first word or the last.
+        :param str name: Artist name to add.
+        :returns: ``status`` (existing, ambiguous, possible, new, or unknown), ``message``, and ``candidates``.
+        :rtype: dict[str, Any]
+        """
+        try:
+            labels = {tag.name for tag in self.fetch_sheet(slug).header_tags}
+            surname = surname_of(name, family_first=not FAMILY_FIRST_LABELS.isdisjoint(labels))
+            found = self.search_artists(name, surname=surname)
+        except (SnittClientError, httpx.HTTPError, ValueError) as exc:
+            return {"status": "unknown", "candidates": [], "message": f"The artist search failed, so nobody may be added now: {exc}"}
+        exact = max((exact_matches(name, found[source]) for source in ("search_hits", "api_matches")), key=len)
+        if len(exact) > 1:
+            status, candidates = "ambiguous", exact
+            message = f"Snitt has {len(exact)} artist pages named {name!r}. The save cannot choose between them; add this person on the site."
+        elif exact:
+            status, candidates = "existing", exact
+            message = f"Stored Snitt name {plain_name(exact[0].name)!r} matches the requested name."
+        elif found["surname_matches"]:
+            status, candidates = "possible", found["surname_matches"][:MAX_CANDIDATES]
+            shown = ", ".join(f"{hit.name} ({hit.href or hit.artist_id})" for hit in candidates)
+            message = (
+                f"Nobody on Snitt is named {name!r}, but the surname {surname!r} is there: {shown}. If one of them is this person in another "
+                "spelling, use the stored name. Pass confirm_new_artist=true only when the person is really new."
+            )
+        else:
+            status, candidates = "new", []
+            message = f"Snitt has no artist named {name!r} and no surname {surname or name!r}, so the save creates a new artist page."
+        return {"status": status, "message": message, "candidates": [hit.to_dict() for hit in candidates]}
 
     def _xhr_get(self, path: str, *, params: dict[str, str] | None = None) -> httpx.Response:
         """GET a modal form with the verified XHR headers.
@@ -1417,12 +1470,14 @@ class SnittClient:
         fields["contribution[job]"] = job_value
         existing = self.list_crew(slug)
         already = any(row.name.casefold() == stripped_name.casefold() and row.role.casefold() == job_value.casefold() for row in existing)
-        notes = list(parsed.notes)
+        artist = self.check_artist(slug, stripped_name)
+        notes = [*parsed.notes, *self._artist_notes(stripped_name, artist)]
         if already:
             notes.append("Matching crew name and job already on the sheet; do not add a duplicate blindly.")
         return CastCrewWritePlan(
             kind=parsed.kind, method=parsed.method, path=parsed.path, fields=fields, form_get_path=parsed.form_get_path,
             apply_allowed=False, already_present=already, slug=slug, job_choices=parsed.job_choices, notes=tuple(notes),
+            artist=artist,
         )
 
     def plan_delete_crew(self, slug: str, contribution_id: int) -> DeletePlan:
@@ -1505,7 +1560,7 @@ class SnittClient:
             },
         )
 
-    def apply_add_crew(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
+    def apply_add_crew(self, plan: CastCrewWritePlan, allow_save: bool = False, *, confirm_new_artist: bool = False) -> SaveResult:
         """POST the sampled crew Hozzáadás only when allow_save is True, then re-fetch the crew list.
 
         Verified sample: POST ``/filmek/<slug>/kozremukodesek`` with ``utf8``, ``contribution[is_crew]=1``, ``contribution[name]``,
@@ -1514,6 +1569,7 @@ class SnittClient:
 
         :param CastCrewWritePlan plan: Dry-run plan from ``plan_add_crew``.
         :param bool allow_save: Explicit write gate; False refuses the POST.
+        :param bool confirm_new_artist: The caller made sure that nobody in the plan's ``artist`` candidates is this person.
         :rtype: SaveResult
         """
         if not allow_save:
@@ -1522,6 +1578,8 @@ class SnittClient:
             raise SnittClientError("apply-add-crew requires an add_crew POST plan.")
         if plan.already_present:
             raise SnittClientError("Refusing save: matching crew name and job already on the sheet.")
+        if problem := artist_problem(plan.artist, confirm_new_artist=confirm_new_artist):
+            raise SnittClientError(f"Refusing save: {problem}")
         expected_path = f"/filmek/{plan.slug}/kozremukodesek"
         if plan.path != expected_path:
             raise SnittClientError(f"Crew POST path {plan.path!r} differs from sampled path {expected_path!r}.")
@@ -1582,7 +1640,8 @@ class SnittClient:
         without_role = [row for row in own_rows if not row.role]
         already = bool(without_role) or any(row.role.casefold() == stripped_role.casefold() for row in own_rows)
         notes = list(parsed.notes)
-        notes.extend(self._cast_name_notes(stripped_name))
+        artist = self.check_artist(slug, stripped_name)
+        notes.extend(self._artist_notes(stripped_name, artist))
         if without_role:
             notes.append(
                 f"{stripped_name} is already on the sheet without a role (contribution {without_role[0].contribution_id}). A new row would "
@@ -1598,35 +1657,17 @@ class SnittClient:
         fields.pop("authenticity_token", None)
         return CastCrewWritePlan(
             kind=parsed.kind, method=parsed.method, path=parsed.path, fields=fields, form_get_path=parsed.form_get_path,
-            apply_allowed=False, already_present=already, slug=slug, notes=tuple(notes),
+            apply_allowed=False, already_present=already, slug=slug, notes=tuple(notes), artist=artist,
         )
 
-    def _cast_name_notes(self, name: str) -> list[str]:
-        """Read how Snitt already stores ``name``. Stored order wins; a new artist is family name first, with no comma.
-
-        :param str name: Requested actor name.
-        :rtype: list[str]
-        """
-        notes: list[str] = []
-        if "," in name:
-            notes.append("A new artist name is family name first, with no comma. The requested name contains a comma.")
-        try:
-            found = self.search_artists(name)
-        except (SnittClientError, httpx.HTTPError) as exc:
-            notes.append(f"Stored Snitt name lookup failed, so the plan keeps the requested name: {exc}")
-            return notes
-        stored = [hit.name for hit in found["search_hits"] if hit.name]
-        exact = [item for item in stored if item.casefold() == name.casefold()]
-        if exact:
-            notes.append(f"Stored Snitt name {exact[0]!r} matches the requested order. Stored Snitt order wins.")
-        elif stored:
-            shown = ", ".join(stored[:5])
-            notes.append(
-                f"Snitt search hits: {shown}. Stored Snitt order wins when the same person is already stored. "
-                "The plan keeps the requested name and does not rewrite it."
-            )
-        else:
-            notes.append("No stored Snitt artist matched this name. A new artist is family name first, with no comma.")
+    @staticmethod
+    def _artist_notes(name: str, artist: dict[str, Any]) -> list[str]:
+        """Return the plan notes about the name. Stored Snitt order wins."""
+        notes = [artist["message"]]
+        if artist["status"] != "existing":
+            if "," in name:
+                notes.append("The requested name contains a comma. A new artist name has no comma.")
+            notes.append("A new Japanese, Korean, or Chinese name is written family name first.")
         return notes
 
     def _cast_row(self, slug: str, contribution_id: int) -> CastEntry:
@@ -1950,7 +1991,7 @@ class SnittClient:
             },
         )
 
-    def apply_add_cast(self, plan: CastCrewWritePlan, allow_save: bool = False) -> SaveResult:
+    def apply_add_cast(self, plan: CastCrewWritePlan, allow_save: bool = False, *, confirm_new_artist: bool = False) -> SaveResult:
         """POST the sampled cast Hozzáadás only when allow_save is True, then re-fetch the cast list.
 
         Verified sample: POST ``/filmek/<slug>/kozremukodesek`` with ``utf8``, ``contribution[is_crew]=0``, ``contribution[name]``,
@@ -1959,6 +2000,7 @@ class SnittClient:
 
         :param CastCrewWritePlan plan: Dry-run plan from ``plan_add_cast``.
         :param bool allow_save: Explicit write gate; False refuses the POST.
+        :param bool confirm_new_artist: The caller made sure that nobody in the plan's ``artist`` candidates is this person.
         :rtype: SaveResult
         """
         if not allow_save:
@@ -1967,6 +2009,8 @@ class SnittClient:
             raise SnittClientError("apply-add-cast requires an add_cast POST plan.")
         if plan.already_present:
             raise SnittClientError("Refusing save: the actor is already on the sheet with this role or without a role.")
+        if problem := artist_problem(plan.artist, confirm_new_artist=confirm_new_artist):
+            raise SnittClientError(f"Refusing save: {problem}")
         expected_path = f"/filmek/{plan.slug}/kozremukodesek"
         if plan.path != expected_path:
             raise SnittClientError(f"Cast POST path {plan.path!r} differs from sampled path {expected_path!r}.")
@@ -2021,7 +2065,7 @@ class SnittClient:
             raise SnittClientError(str(exc)) from exc
         notes = list(parsed.notes)
         for voice in names:
-            found = self.search_artists(voice)
+            found = self._search_names(voice)
             matches = found["api_matches"]
             if len(matches) != 1:
                 notes.append(f"Voice {voice!r} matched {len(matches)} authors API rows; plan stops short of a token value.")
@@ -2149,6 +2193,42 @@ class SnittClient:
             raise SnittClientError(f"No edit_episode form for episode_id={episode_id}.")
         return form
 
+    def _check_original_title(self, episode_id: int, original_title: str | None, asian: bool | None) -> list[str]:
+        """Refuse an ``Eredeti cím`` in the wrong form, because the field locks after the save.
+
+        :param int episode_id: Snitt episode id.
+        :param str | None original_title: Requested title.
+        :param bool | None asian: Caller's answer, or None to read it from the sheet.
+        :returns: Notes for the plan.
+        :rtype: list[str]
+        """
+        if not original_title or not original_title.strip():
+            return []
+        if not has_non_latin(original_title):
+            # The same rule for every sheet, so the sheet is not read.
+            return ["Eredeti cím has Latin letters only. That is right only when the original title is in Latin letters, not for a transcription."]
+        notes: list[str] = []
+        if asian is None:
+            slug = self._episode_sheet_slug(episode_id)
+            asian = is_asian_sheet(tag.name for tag in self.fetch_sheet(slug).header_tags)
+            notes.append(
+                f"{slug} counts as {'an Asian' if asian else 'not an Asian'} work by its genres and nationalities. Pass asian to override it."
+            )
+        if not asian and "(" not in original_title:
+            notes.append("Eredeti cím in other than Latin letters: the help asks for the transcription in parentheses when there is a Hungarian title.")
+        if problem := validate_original_title(original_title, asian):
+            raise SnittClientError(f"Eredeti cím {original_title!r} refused. {problem} {' '.join(notes)}".rstrip())
+        return notes
+
+    def _episode_sheet_slug(self, episode_id: int) -> str:
+        """Return the slug of the sheet that an episode belongs to, read from the menu of the episode page."""
+        response = self._client.get(f"/epizodok/{episode_id}")
+        response.raise_for_status()
+        slugs = set(re.findall(r'href="/filmek/([^/"?#]+)/(?:ertekelesek|leirasok|linkek|epizodok)"', response.text))
+        if len(slugs) != 1:
+            raise SnittClientError(f"The sheet of episode {episode_id} could not be read. Pass asian=true or asian=false.")
+        return slugs.pop()
+
     def plan_update_episode(
         self,
         episode_id: int,
@@ -2159,8 +2239,11 @@ class SnittClient:
         written_by: str | None = None,
         directed_by: str | None = None,
         original_air_date: date | str | None = None,
+        asian: bool | None = None,
     ) -> EpisodeUpdatePlan:
-        """Build a dry-run plan for POST ``/epizodok/<id>/setup`` (``_method=patch``).
+        """Build a dry-run plan for the episode's Mentés (``_method=patch``).
+
+        The address is the form's own: ``/epizodok/<id>/setup``, or ``/epizodok/<id>`` for an episode that the user may still edit fully.
 
         Only fields present on the live Mentés form are planned. When English /
         original / air date are already set, Snitt omits those inputs and shows
@@ -2169,18 +2252,24 @@ class SnittClient:
         :param int episode_id: Snitt episode id.
         :param str | None title: Magyar cím (empty string clears when editable).
         :param str | None english_title: Angol cím.
-        :param str | None original_title: Eredeti cím (prefer ``format_original_title``).
+        :param str | None original_title: Eredeti cím, checked with ``validate_original_title``; build it with ``format_original_title``.
         :param str | None written_by: Írta.
         :param str | None directed_by: Rendezte.
         :param date | str | None original_air_date: ``YYYY-MM-DD`` or ``date``.
+        :param bool | None asian: Whether the sheet is an Asian work; None reads it from the sheet's genres and nationalities.
         :rtype: EpisodeUpdatePlan
+        :raises SnittClientError: If the original title does not have the form that the Snitt help asks for.
         """
         form = self.fetch_episode(episode_id)
         editable = set(form.editable_keys)
+        # A locked title is not saved, so its form does not matter here.
+        title_notes = self._check_original_title(episode_id, original_title, asian) if "episode[original_title]" in editable else []
         notes = [
-            "Verified GET /epizodok/<id>/szerkesztes → POST /epizodok/<id>/setup (_method=patch, commit=Mentés).",
+            "Verified GET /epizodok/<id>/szerkesztes → POST the form's own address (/epizodok/<id>/setup, or /epizodok/<id> for an "
+            "episode the user may still edit fully; _method=patch, commit=Mentés).",
             "Field set depends on whether english/original/air date are already filled.",
             "Írta/Rendezte are optional; MVP focuses on titles + air date.",
+            *title_notes,
         ]
         if form.hibajavitas_keys:
             notes.append(
@@ -2326,8 +2415,20 @@ class SnittClient:
                 checks.append(air_after.isoformat() == str(air_req)[:10] if air_after else False)
                 details["original_air_date"] = air_after.isoformat() if air_after else None
             verified = all(checks) if checks else True
+            # A field that nobody asked for must keep the value it had before the save.
+            asked_keys = {f"episode[{key}" for key in asked}
+            changed = {
+                key: {"before": value, "after": form_after.fields[key]}
+                for key, value in plan.fields.items()
+                if key.startswith("episode[") and key in form_after.fields and form_after.fields[key].strip() != value.strip()
+                and re.split(r"[\](]", key)[0] not in asked_keys
+            }
+            if changed:
+                verified = False
+                details["unrequested_changes"] = changed
+                details["reason"] = f"Fields that were not requested changed in this save: {', '.join(changed)}. Check the episode on Snitt."
         if plan.skipped_keys:
-            details["reason"] = (
+            details["reason"] = (f"{details['reason']} " if details.get("reason") else "") + (
                 "These requested fields are locked and were not written: "
                 + ", ".join(plan.skipped_keys)
                 + ". They can change only by hibabejelentés."
@@ -2919,6 +3020,7 @@ class SnittClient:
         mdl_id: str | None = None,
         imdb_id: str | None = None,
         hungarian_title: str | None = None,
+        english_titles: list[str] | None = None,
     ) -> CreateSheetPlan:
         """Dry-run a new sheet from the form-named public source. No POST.
 
@@ -2927,6 +3029,7 @@ class SnittClient:
         :param str | None mdl_id: MyDramaList id-slug.
         :param str | None imdb_id: Optional IMDb title id.
         :param str | None hungarian_title: Hungarian title when one exists.
+        :param list[str] | None english_titles: Further English titles for Angol cím.
         :rtype: CreateSheetPlan
         """
         from snitt_client.create_plan import plan_create_sheet
@@ -2938,6 +3041,7 @@ class SnittClient:
             mdl_id=mdl_id,
             imdb_id=imdb_id,
             hungarian_title=hungarian_title,
+            english_titles=english_titles,
         )
 
     def apply_create_sheet(self, plan: CreateSheetPlan, allow_save: bool = False) -> SaveResult:
@@ -2990,6 +3094,7 @@ class SnittClient:
         mdl_id: str | None = None,
         imdb_id: str | None = None,
         hungarian_title: str | None = None,
+        english_titles: list[str] | None = None,
         image_file: str | None = None,
         description: str | None = None,
         genres: list[str] | None = None,
@@ -3009,6 +3114,7 @@ class SnittClient:
             mdl_id=mdl_id,
             imdb_id=imdb_id,
             hungarian_title=hungarian_title,
+            english_titles=english_titles,
             image_file=image_file,
             description=description,
             genres=genres,

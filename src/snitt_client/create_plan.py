@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import html as html_module
 import re
+from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
@@ -17,10 +20,12 @@ from snitt_client.create_sources import (
     SourceClient,
     SourceReadError,
     imdb_id_from_mal_url,
+    join_producers,
     normalize_imdb_id,
     parse_mal_aired_start,
     parse_mdl_movie_duration_minutes,
     parse_mdl_release_date,
+    split_producers,
 )
 from snitt_client.models import CreateSheetPlan, SaveResult
 from snitt_client.source_links import is_series
@@ -51,6 +56,7 @@ def plan_create_sheet(
     mdl_id: str | None = None,
     imdb_id: str | None = None,
     hungarian_title: str | None = None,
+    english_titles: Iterable[str] | None = None,
     source_transport: httpx.BaseTransport | None = None,
 ) -> CreateSheetPlan:
     """Build a create-sheet preview from the source the form names for ``kind``.
@@ -61,6 +67,7 @@ def plan_create_sheet(
     :param str | None mdl_id: MyDramaList id-slug (required for asian).
     :param str | None imdb_id: Optional IMDb id. Non-anime Gyártó reads Company Credits; anime Gyártó uses MAL studios.
     :param str | None hungarian_title: Official Hungarian title when one exists.
+    :param Iterable[str] | None english_titles: Further English titles. The help wants every English version of an Asian work in Angol cím.
     :param httpx.BaseTransport | None source_transport: Optional source HTTP transport.
     :rtype: CreateSheetPlan
     """
@@ -84,6 +91,9 @@ def plan_create_sheet(
         "Poster upload is a separate later command.",
     ]
     sources: dict[str, Any] = {"kind": kind_key}
+    more_english = tuple(english_titles or ())
+    if more_english:
+        sources["english_titles"] = list(more_english)
 
     with SourceClient(transport=transport) as sources_http:
         if kind_key == "anime":
@@ -91,7 +101,8 @@ def plan_create_sheet(
                 raise SnittClientError("anime create plan requires mal_id")
             mal = sources_http.fetch_mal_anime(mal_id)
             sources["mal"] = mal.to_dict()
-            _fill_from_mal(mal, hungarian, fields, filled_from, empty)
+            _fill_from_mal(mal, hungarian, more_english, fields, filled_from, empty)
+            _note_other_names("MAL Synonyms", mal.synonyms_text, notes)
             _fill_publisher_from_mal_studios(mal, fields, filled_from, empty)
             resolved_imdb = imdb_id or imdb_id_from_mal_url(mal.imdb_url)
             _fill_imdb_id(resolved_imdb, fields, filled_from, empty, sources)
@@ -101,7 +112,8 @@ def plan_create_sheet(
                 raise SnittClientError("asian create plan requires mdl_id with slug, e.g. 713669-the-goblin")
             mdl = sources_http.fetch_mdl_title(mdl_id)
             sources["mdl"] = mdl.to_dict()
-            _fill_from_mdl(mdl, hungarian, fields, filled_from, empty)
+            _fill_from_mdl(mdl, hungarian, more_english, fields, filled_from, empty)
+            _note_other_names("MyDramaList Also Known As", ", ".join(mdl.also_known_as), notes)
             _fill_imdb_id(imdb_id, fields, filled_from, empty, sources)
             _fill_publisher_from_imdb(sources_http, imdb_id, fields, filled_from, empty, sources)
             empty["book[genre]"] = (
@@ -121,6 +133,7 @@ def plan_create_sheet(
                     "with the library GET (AWS WAF). Title left empty unless hungarian_title is given."
                 )
             empty["book[english_title]"] = "IMDb English title page was not readable with a verified library GET."
+            _fill_english_titles(None, more_english, hungarian or "", "", fields, filled_from, empty)
             empty["book[original_title]"] = "IMDb original title was not readable with a verified library GET."
             empty["book[year]"] = "IMDb year was not readable with a verified library GET."
             empty["book[duration]"] = "IMDb duration was not readable with a verified library GET."
@@ -147,7 +160,7 @@ def plan_create_sheet(
             "book[duration]",
             "Series duration stays empty. Snitt has no episode-length field, so book[duration] is not recorded for a series.",
         )
-    return CreateSheetPlan(
+    plan = CreateSheetPlan(
         kind="create_sheet",
         work_kind=kind_key,
         method="POST",
@@ -161,6 +174,8 @@ def plan_create_sheet(
         sources=sources,
         notes=tuple(notes),
     )
+    problem = missing_premiere(plan)
+    return replace(plan, apply_allowed=False, notes=(*plan.notes, problem)) if problem else plan
 
 
 def apply_create_sheet(client: SnittClient, plan: CreateSheetPlan, *, allow_save: bool) -> SaveResult:
@@ -179,6 +194,8 @@ def apply_create_sheet(client: SnittClient, plan: CreateSheetPlan, *, allow_save
     title = (plan.fields.get("book[title]") or "").strip()
     if not title:
         raise SnittClientError("Refusing create: book[title] is empty.")
+    if problem := missing_premiere(plan):
+        raise SnittClientError(f"Refusing create: {problem}")
     existing = find_existing_sheet_for_plan(client, plan)
     if existing:
         raise SnittClientError(
@@ -290,7 +307,7 @@ def _verify_created_sheet(client: SnittClient, plan: CreateSheetPlan, slug: str)
     response = client._client.get(f"/filmek/{slug}")
     response.raise_for_status()
     sheet = client.fetch_sheet(slug)
-    html = response.text
+    html = html_module.unescape(response.text)
     title_ok = plan.fields["book[title]"] in (sheet.title or "") or plan.fields["book[title]"] in html
     english = plan.fields.get("book[english_title]") or ""
     original = plan.fields.get("book[original_title]") or ""
@@ -298,7 +315,7 @@ def _verify_created_sheet(client: SnittClient, plan: CreateSheetPlan, slug: str)
     original_ok = (not original) or original in html
     planned_publisher = (plan.fields.get("book[publisher]") or "").strip()
     if planned_publisher:
-        publisher_ok = all(name.strip() in html for name in planned_publisher.split(",") if name.strip())
+        publisher_ok = all(name in html for name in split_producers(planned_publisher))
     else:
         publisher_ok = "Gyártó" not in html
     genre_ok = True
@@ -328,25 +345,25 @@ def _slug_from_location(location: str | None, base_url: str) -> str | None:
     return match.group(1)
 
 
+def _plan_titles(plan: CreateSheetPlan) -> list[str]:
+    """Return every title of the plan. Angol cím can hold several, and a comma may belong to a title, so they come from the sources."""
+    titles = [plan.fields.get("book[title]"), plan.fields.get("book[original_title]"), *plan.sources.get("english_titles", ())]
+    titles.append((plan.sources.get("mal") or {}).get("english_title") or (plan.sources.get("mdl") or {}).get("details_title"))
+    return [title.strip() for title in titles if title and title.strip()]
+
+
 def _plan_search_queries(plan: CreateSheetPlan) -> list[str]:
     queries: list[str] = []
-    for key in ("book[title]", "book[english_title]", "book[original_title]"):
-        value = (plan.fields.get(key) or "").strip()
-        if value:
-            queries.append(value)
-            spaced = value.replace("-", " ")
-            if spaced != value:
-                queries.append(spaced)
+    for value in _plan_titles(plan):
+        queries.append(value)
+        spaced = value.replace("-", " ")
+        if spaced != value:
+            queries.append(spaced)
     return queries
 
 
 def _plan_search_titles(plan: CreateSheetPlan) -> set[str]:
-    titles = set()
-    for key in ("book[title]", "book[english_title]", "book[original_title]"):
-        value = (plan.fields.get(key) or "").strip()
-        if value:
-            titles.add(_normalize_film_title(value))
-    return titles
+    return {_normalize_film_title(title) for title in _plan_titles(plan)}
 
 
 def _normalize_film_title(title: str) -> str:
@@ -357,9 +374,67 @@ def _normalize_film_title(title: str) -> str:
     return collapsed.casefold()
 
 
+def _fill_english_titles(
+    source_title: str | None,
+    more: Iterable[str],
+    title: str,
+    source: str,
+    fields: dict[str, str],
+    filled_from: dict[str, str],
+    empty: dict[str, str],
+) -> None:
+    """Fill Angol cím with every English title that is not the Cím.
+
+    :param str | None source_title: English title of the source.
+    :param Iterable[str] more: English titles from the caller.
+    :param str title: Planned Cím.
+    :param str source: Where ``source_title`` comes from.
+    :param dict[str, str] fields: Create-form fields.
+    :param dict[str, str] filled_from: Source notes for filled fields.
+    :param dict[str, str] empty: Reasons for fields left empty.
+    """
+    seen, titles = {title.strip().casefold()}, []
+    for value in (source_title or "", *more):
+        text = value.strip()
+        if text and text.casefold() not in seen:
+            seen.add(text.casefold())
+            titles.append(text)
+    if not titles:
+        empty.setdefault("book[english_title]", "English title missing or equal to Cím; form says leave empty.")
+        return
+    fields["book[english_title]"] = ", ".join(titles)
+    from_source = bool(source_title) and titles[0] == source_title.strip()
+    filled_from["book[english_title]"] = " + ".join(
+        [*([source] if from_source else []), *(["caller english_titles"] if len(titles) > from_source else [])]
+    )
+
+
+def _note_other_names(source: str, names: str | None, notes: list[str]) -> None:
+    if names:
+        notes.append(
+            f"{source}: {names}. Angol cím of an Asian work lists every English title. The source does not tell the language, so pass the English "
+            "ones as english_titles; leave out transcriptions and abbreviations."
+        )
+
+
+def missing_premiere(plan: CreateSheetPlan) -> str | None:
+    """Return why an Asian work must not get a sheet yet, or None. The help allows it only with a full premiere date.
+
+    :param CreateSheetPlan plan: Create plan.
+    :rtype: str | None
+    """
+    if plan.work_kind not in {"anime", "asian"} or all(plan.fields.get(f"book[original_released_on({part}i)]") for part in (1, 2, 3)):
+        return None
+    return (
+        "The source gives no full premiere date (year, month, day). Snitt accepts an Asian work only with a full, certain date "
+        "(https://snitt.hu/sugo/filmadatlap)."
+    )
+
+
 def _fill_from_mal(
     mal: MalAnimeRecord,
     hungarian: str | None,
+    more_english: tuple[str, ...],
     fields: dict[str, str],
     filled_from: dict[str, str],
     empty: dict[str, str],
@@ -375,14 +450,10 @@ def _fill_from_mal(
             f"MAL {mal.mal_id} h1.title-name (no Hungarian title on MAL; form: original/main title)"
         )
     fields["book[title]"] = title
-    if english and english != title:
-        fields["book[english_title]"] = english
-        filled_from["book[english_title]"] = f"MAL {mal.mal_id} Alternative Titles English"
-    else:
-        empty["book[english_title]"] = "English title missing or equal to Cím; form says leave empty."
+    _fill_english_titles(english, more_english, title, f"MAL {mal.mal_id} Alternative Titles English", fields, filled_from, empty)
     transcription = mal.main_title if mal.main_title != (english or "") else None
     original_value = _original_title_value(
-        original, title, fields.get("book[english_title]"), hungarian, transcription
+        original, title, english, hungarian, transcription
     )
     if original_value:
         fields["book[original_title]"] = original_value
@@ -424,6 +495,7 @@ def _fill_from_mal(
 def _fill_from_mdl(
     mdl: MdlTitleRecord,
     hungarian: str | None,
+    more_english: tuple[str, ...],
     fields: dict[str, str],
     filled_from: dict[str, str],
     empty: dict[str, str],
@@ -439,12 +511,8 @@ def _fill_from_mdl(
             f"MyDramaList {mdl.mdl_id} Details Title (help: MDL often lacks romanization; use highlighted English title)"
         )
     fields["book[title]"] = title
-    if english and english != title:
-        fields["book[english_title]"] = english
-        filled_from["book[english_title]"] = f"MyDramaList {mdl.mdl_id} Details Title"
-    else:
-        empty["book[english_title]"] = "English title missing or equal to Cím; form says leave empty."
-    original_value = _original_title_value(original, title, fields.get("book[english_title]"), hungarian, english)
+    _fill_english_titles(english, more_english, title, f"MyDramaList {mdl.mdl_id} Details Title", fields, filled_from, empty)
+    original_value = _original_title_value(original, title, english, hungarian, english)
     if original_value:
         fields["book[original_title]"] = original_value
         filled_from["book[original_title]"] = f"MyDramaList {mdl.mdl_id} Native Title"
@@ -496,7 +564,7 @@ def _fill_publisher_from_mal_studios(
             f"MAL {mal.mal_id} Studios could not be read; Gyártó left empty. MAL producers were not copied."
         )
         return
-    fields["book[publisher]"] = ", ".join(studios)
+    fields["book[publisher]"] = join_producers(studios)
     filled_from["book[publisher]"] = f"MAL {mal.mal_id} Studios"
     empty.pop("book[publisher]", None)
 
@@ -562,7 +630,7 @@ def _fill_publisher_from_imdb(
     result: ImdbCompanyCreditsResult = sources_http.fetch_imdb_company_credits(normalized)
     sources["imdb"] = result.to_dict()
     if result.readable and result.production_companies:
-        fields["book[publisher]"] = ", ".join(result.production_companies)
+        fields["book[publisher]"] = join_producers(result.production_companies)
         source = f"IMDb {normalized} Company Credits / Production Companies"
         if result.browser_read:
             source = f"{source} (background browser)"

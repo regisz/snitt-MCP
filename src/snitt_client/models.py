@@ -227,6 +227,7 @@ class CastCrewWritePlan:
     contribution_id: int | None = None
     job_choices: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+    artist: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
@@ -245,6 +246,7 @@ class CastCrewWritePlan:
             "contribution_id": self.contribution_id,
             "job_choices": list(self.job_choices),
             "notes": list(self.notes),
+            "artist": self.artist,
         }
 
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import unicodedata
+from collections.abc import Iterable
 from datetime import date
 from typing import Any
 
@@ -27,24 +29,103 @@ _DATE_RE = re.compile(
 )
 
 
-def format_original_title(*, latin_title: str, script_title: str | None = None) -> str:
-    """Format Snitt ``Eredeti cím`` as ``<latin> (<script>)`` when script differs.
+# Snitt nationality labels (lower case) of the works that the Asian title rules cover, and the anime genre. The tag "Japán" (set in Japan) is
+# another label, so the match is case-sensitive.
+ASIAN_LABELS = frozenset({
+    "anime", "japán", "koreai", "dél-koreai", "észak-koreai", "kínai", "hongkongi", "tajvani", "thaiföldi", "thai", "vietnami", "szingapúri",
+    "maláj", "indonéz", "Fülöp-szigeteki", "mongol",
+})
 
-    Balázs rule / form: when the original is not English-only, store
-    ``<latin or english title> (<original-script title>)``. Empty script or an
-    identical script returns the latin title alone.
 
-    :param str latin_title: English or romaji title (left side).
-    :param str | None script_title: Kanji/kana or other non-latin original.
-    :rtype: str
+def _letter_scripts(text: str) -> tuple[bool, bool]:
+    """Return whether the text has Latin letters, and whether it has letters of another script.
+
+    Marks that several scripts share, such as ``ー`` and ``々``, do not count.
     """
-    latin = (latin_title or "").strip()
-    script = (script_title or "").strip()
-    if not script or script == latin:
-        return latin
-    if not latin:
-        return script
-    return f"{latin} ({script})"
+    names = [unicodedata.name(char, "") for char in text if unicodedata.category(char) in {"Ll", "Lu", "Lt", "Lo"}]
+    latin = [("LATIN" in name or name.endswith("ORDINAL INDICATOR")) for name in names]
+    return any(latin), not all(latin)
+
+
+def has_non_latin(text: str) -> bool:
+    """Return whether the text has a letter outside the Latin script.
+
+    :param str text: Any text.
+    :rtype: bool
+    """
+    return _letter_scripts(text)[1]
+
+
+def _split_last_parentheses(value: str) -> tuple[str, str] | None:
+    """Split ``head (tail)`` at the parentheses that close the text. Full-width parentheses count too."""
+    text = value.strip()
+    if not text.endswith((")", ")")):
+        return None
+    depth = 0
+    for index in range(len(text) - 1, -1, -1):
+        depth += {")": 1, ")": 1, "(": -1, "(": -1}.get(text[index], 0)
+        if depth == 0:
+            return text[:index].strip(), text[index + 1:-1].strip()
+    return None
+
+
+def format_original_title(native: str | None, romaji: str | None) -> str | None:
+    """Return the ``Eredeti cím`` of an episode of an Asian work: ``<original script> (<transcription>)``.
+
+    A Latin original (such as an English title) stands alone.
+
+    :param str | None native: Title in the original script.
+    :param str | None romaji: Its transcription (romaji, pinyin, ...). An English translation is not a transcription.
+    :returns: The formatted title, or None when a part that the form needs is missing.
+    :rtype: str | None
+    """
+    native, romaji = (native or "").strip(), (romaji or "").strip()
+    if not native:
+        return None
+    if not has_non_latin(native):
+        return native
+    if not romaji or has_non_latin(romaji):
+        return None
+    return f"{native} ({romaji})"
+
+
+def validate_original_title(value: str, asian: bool) -> str | None:
+    """Check the form of an episode's ``Eredeti cím`` by the Snitt help.
+
+    The form is ``<original script> (<transcription>)``; a title in Latin letters only is taken as an English original. An Asian work must
+    have the transcription. For any other work the help asks for it beside a Hungarian title, so a title without it is not refused.
+
+    :param str value: Title to save.
+    :param bool asian: Whether the sheet is an Asian work.
+    :returns: None when the form is right, otherwise what is wrong, with the right form when it is known.
+    :rtype: str | None
+    """
+    text = value.strip()
+    if not has_non_latin(text):
+        return None
+    head, tail = _split_last_parentheses(text) or (text, "")
+    (head_latin, head_native), (tail_latin, tail_native) = _letter_scripts(head), _letter_scripts(tail)
+    if tail_native and head_latin and not head_native:
+        return f"The original script comes first and the transcription goes in parentheses. Use {f'{tail} ({head})'!r}."
+    if not asian and not (head_native and not head_latin and tail_latin and not tail_native):
+        return None
+    if not (head_native and tail_latin and not tail_native):
+        return (
+            "The transcription in parentheses is missing: <original script> (<transcription>), such as 鑑定士は不遇職 (Kanteishi wa Fuguushoku). "
+            "The episode's cím field is the Hungarian title, so the transcription belongs here."
+        )
+    if text != f"{head} ({tail})":
+        return f"Use ordinary parentheses with one space before them: {f'{head} ({tail})'!r}."
+    return None
+
+
+def is_asian_sheet(labels: Iterable[str]) -> bool:
+    """Tell from the sheet's genres and nationalities whether the Asian title rules apply.
+
+    :param Iterable[str] labels: Genre and nationality names in the sheet's header, exactly as shown.
+    :rtype: bool
+    """
+    return not ASIAN_LABELS.isdisjoint(labels)
 
 
 def snitt_episode_title_fields(
@@ -52,26 +133,23 @@ def snitt_episode_title_fields(
     english_title: str,
     original_script_title: str | None = None,
     hungarian_title: str | None = None,
-    original_latin_title: str | None = None,
+    romaji_title: str | None = None,
 ) -> dict[str, str]:
     """Map catalog titles to Snitt episode form fields.
 
-    Magyar cím stays empty unless a real Hungarian title exists.
-    Angol cím = English. Eredeti cím uses ``format_original_title`` with
-    ``original_latin_title`` (romaji) when given, otherwise the English title.
+    Magyar cím stays empty unless a real Hungarian title exists. Angol cím is the English title. Eredeti cím stays empty when
+    ``format_original_title`` lacks a part.
 
     :param str english_title: English episode title.
     :param str | None original_script_title: Kanji/kana (or other script).
     :param str | None hungarian_title: Hungarian title only when it exists.
-    :param str | None original_latin_title: Optional romaji for the left side of Eredeti.
+    :param str | None romaji_title: Transcription of the original title.
     :rtype: dict[str, str]
     """
-    english = (english_title or "").strip()
-    latin = (original_latin_title or "").strip() or english
     return {
         "title": (hungarian_title or "").strip(),
-        "english_title": english,
-        "original_title": format_original_title(latin_title=latin, script_title=original_script_title),
+        "english_title": (english_title or "").strip(),
+        "original_title": format_original_title(original_script_title, romaji_title) or "",
     }
 
 
@@ -135,14 +213,15 @@ def form_fields_to_air_date(fields: dict[str, str]) -> date | None:
 def mal_episode_to_snitt_fields(episode: dict[str, Any]) -> dict[str, Any]:
     """Map a ``mal-mcp`` / Jikan-style episode dict to Snitt title + air date fields.
 
-    Expected keys: ``title``, optional ``title_japanese``, optional ``aired`` ISO.
+    Expected keys: ``title``, optional ``title_japanese``, optional ``title_romanji`` (the API's own spelling), optional ``aired`` ISO.
 
     :param dict[str, Any] episode: One MAL episode object.
     :rtype: dict[str, Any]
     """
     titles = snitt_episode_title_fields(
         english_title=str(episode.get("title") or ""),
-        original_script_title=(str(episode["title_japanese"]) if episode.get("title_japanese") else None),
+        original_script_title=str(episode.get("title_japanese") or ""),
+        romaji_title=str(episode.get("title_romanji") or ""),
     )
     aired_raw = episode.get("aired")
     air: date | None = None

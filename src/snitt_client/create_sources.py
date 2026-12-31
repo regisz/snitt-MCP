@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -73,6 +74,7 @@ class MalAnimeRecord:
     episodes_text: str | None = None
     canonical_url: str | None = None
     status_text: str | None = None
+    synonyms_text: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable dict.
@@ -276,6 +278,24 @@ def parse_mdl_movie_duration_minutes(duration_text: str | None, media_type: str 
     return total or None
 
 
+def join_producers(names: Iterable[str]) -> str:
+    r"""Return the ``Gyártó`` value for the form. Snitt splits it at commas; a comma inside a name is written ``\,``.
+
+    :param Iterable[str] names: Producer names.
+    :rtype: str
+    """
+    return ", ".join(name.strip().replace(",", r"\,") for name in names if name and name.strip())
+
+
+def split_producers(value: str) -> list[str]:
+    """Return the producer names of a ``Gyártó`` form value.
+
+    :param str value: Value from ``join_producers``.
+    :rtype: list[str]
+    """
+    return [name for part in re.split(r"(?<!\\),", value) if (name := part.replace(r"\,", ",").strip())]
+
+
 def parse_mal_anime_html(html: str, *, mal_id: int, url: str) -> MalAnimeRecord:
     """Parse verified MAL anime HTML fields.
 
@@ -289,6 +309,7 @@ def parse_mal_anime_html(html: str, *, mal_id: int, url: str) -> MalAnimeRecord:
     main_title = heading.get_text(" ", strip=True) if heading else ""
     if not main_title:
         raise SourceReadError("MAL page has no h1.title-name")
+    studios = tuple(_mal_studios(soup))
     pads = _mal_pads(soup)
     imdb_url = None
     for anchor in soup.select("a[href*='imdb.com/title/']"):
@@ -296,7 +317,6 @@ def parse_mal_anime_html(html: str, *, mal_id: int, url: str) -> MalAnimeRecord:
         if "imdb.com/title/" in href:
             imdb_url = href
             break
-    studios = tuple(_split_mal_links(pads.get("Studios:")))
     return MalAnimeRecord(
         mal_id=mal_id,
         url=url,
@@ -312,6 +332,7 @@ def parse_mal_anime_html(html: str, *, mal_id: int, url: str) -> MalAnimeRecord:
         episodes_text=_none_if_blank(pads.get("Episodes:")),
         canonical_url=_mal_canonical_url(soup),
         status_text=_none_if_blank(pads.get("Status:")),
+        synonyms_text=_none_if_blank(pads.get("Synonyms:")),
     )
 
 
@@ -717,10 +738,13 @@ def _mdl_items(soup: BeautifulSoup) -> dict[str, str]:
     return items
 
 
-def _split_mal_links(text: str | None) -> list[str]:
-    if not text:
-        return []
-    return [part.strip() for part in text.split(",") if part.strip()]
+def _mal_studios(soup: BeautifulSoup) -> list[str]:
+    """Return the studio names. Each name is a link, so a comma inside a name does not split it."""
+    for pad in soup.select("div.spaceit_pad"):
+        dark = pad.find("span", class_="dark_text")
+        if dark is not None and dark.get_text(strip=True) == "Studios:":
+            return [name for link in pad.select("a[href*='/anime/producer/']") if (name := link.get_text(" ", strip=True))]
+    return []
 
 
 def _none_if_blank(value: str | None) -> str | None:

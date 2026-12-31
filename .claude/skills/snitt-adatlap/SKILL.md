@@ -8,7 +8,10 @@ description: >-
 
 # Snitt adatlap
 
-Ez az egyetlen skill fájl. A Claude Code és a Cursor is innen, a `.claude/skills/` mappából olvassa. Ne készíts róla másolatot.
+A Claude Code és a Cursor is innen, a `.claude/skills/` mappából olvassa. Ne készíts róla másolatot.
+
+Egy adatlap javításának lépései és a végi önellenőrzés a `snitt-adatlap-javitas` skillben vannak (`snitt_guide` eszköz). Ott van a
+Snitt súgójának kivonata is (11. rész).
 
 A parancsok részletes szabályai (MAL-szerep → Snitt-munkakör, zárolt mezők, Gyártó) a Snitt MCP leírásaiban és a repo `README.md` „Sheet rules”
 részében vannak. Itt a munkamenet, a címkézés és Balázs döntései állnak.
@@ -75,11 +78,12 @@ részében vannak. Itt a munkamenet, a címkézés és Balázs döntései állna
 
 MAL, AniDB, AniList, Crunchyroll, Wikipédia, hivatalos oldal, IMDb. Az IMDb-nél lásd a fenti részt.
 
-A MAL „Streaming Platforms” dobozából csak a Crunchyroll linkje kell. A többit (például Watcha, U-NEXT, Netflix, Prime Video, HBO Max) ne vedd
-fel linkként: a MAL nem mondja meg, hogy a mű Magyarországon elérhető-e, és a link sokszor csak a szolgáltató főoldala. A terv ezeket a
-`skipped_streaming_links` alatt sorolja fel. Egyet csak akkor vegyél fel, ha Balázs külön kéri.
+A MAL „Streaming Platforms” dobozából a javítás csak a Crunchyroll linkjét veszi fel magától. A többit (például Netflix, Prime Video, HBO Max) a terv
+a `skipped_streaming_links` alatt sorolja fel, mert a MAL nem mondja meg, hogy a mű Magyarországon elérhető-e. Ilyen link is felvehető
+(`snitt_plan_add_link`, `snitt_apply_link`), ha a mű ott Magyarországon biztosan nézhető, és a link a mű saját lapjára visz, nem a szolgáltató
+főoldalára. Ha nem tudod ellenőrizni, hagyd ki, és szólj róla.
 
-Ha a mű egy szolgáltatónál Magyarországon is nézhető, azt nem linkkel, hanem a Snitt streamingjelölésével add meg (`snitt_plan_add_streaming`).
+Ha a mű egy szolgáltatónál Magyarországon is nézhető, a Snitt streamingjelölését is add meg (`snitt_plan_add_streaming`).
 
 ## Trailerek
 
@@ -99,6 +103,8 @@ de beküldeni csak Balázs jóváhagyásával szabad.
 
 - https://snitt.hu/sugo/filmadatlap
 - https://snitt.hu/sugo/filmadatlap-muveszek
+- https://snitt.hu/sugo/muveszek
+- https://snitt.hu/sugo/alapok
 - https://snitt.hu/sugo/cimkek
 - https://snitt.hu/sugo/hibak-az-oldalon
 

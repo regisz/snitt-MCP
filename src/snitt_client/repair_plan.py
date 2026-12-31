@@ -14,11 +14,14 @@ from snitt_client.create_sources import (
     MalAnimeRecord,
     SourceClient,
     SourceReadError,
+    join_producers,
     mal_status_is_finished,
     normalize_imdb_id,
     parse_mal_aired_end_year,
     parse_mal_aired_start,
+    split_producers,
 )
+from snitt_client.form_fields import browser_form_fields, token_input_values
 from snitt_client.models import SaveResult, SheetSnapshot, TagRef
 from snitt_client.parse import parse_sheet_html
 from snitt_client.poster_plan import existing_poster_urls
@@ -53,6 +56,8 @@ _BOOK_EDIT_FIELDS = ("book[imdb_id]", "book[end_year]", "book[publisher]", "book
 # Three selects on the form, one ISO date in the plan.
 PREMIERE_FIELD = "book[original_released_on]"
 PREMIERE_LABEL = "Eredeti bemutató"
+# Text fields that are empty in the HTML; the page's script puts the stored ids in them.
+_SCRIPT_FILLED = ("book[genre]", "book[nationality]", "book[warning]")
 _PREMIERE_PARTS = tuple(f"book[original_released_on({part}i)]" for part in (1, 2, 3))
 _PLAN_STEP_KEYS = {
     "links": "missing_links",
@@ -597,7 +602,8 @@ def _apply_book_edit_mentes(
     """POST the sampled form.edit_book Mentés for planned values whose fields are still on the form.
 
     The POST keeps every current form value and changes only planned book fields that are still present on the form. Locked fields
-    absent from the form are not posted. Hibajavítás is not submitted. The authenticity token is sent and is not stored.
+    absent from the form are not posted. Hibajavítás is not submitted. The authenticity token is sent and is not stored. After a save on
+    the full form every field is compared with what was sent.
 
     :param SnittClient client: Logged-in Snitt client.
     :param str slug: Current sheet slug.
@@ -605,20 +611,14 @@ def _apply_book_edit_mentes(
     :param dict[str, Any] book_fields: Repair book-field plan.
     :rtype: dict[str, Any]
     """
-    response = client._client.get(f"/filmek/{slug}/szerkesztes")
-    response.raise_for_status()
-    client.require_sheet_resource(slug, response, book_id=book_id)
-    soup = BeautifulSoup(response.text, "html.parser")
-    form = soup.select_one("form.edit_book")
-    if form is None:
-        raise SnittClientError(f"GET /filmek/{slug}/szerkesztes did not return form.edit_book.")
+    form, fields = _edit_book_form(client, slug, book_id)
     action = form.get("action") or ""
     method = (form.get("method") or "").lower()
-    fields = _edit_book_form_fields(form)
     if method != "post" or fields.get("_method") != "patch" or fields.get("commit") != "Mentés":
         raise SnittClientError("Edit form Mentés differs from the sampled POST form.edit_book.")
-    if not action.endswith("/setup"):
-        raise SnittClientError(f"Edit form action {action!r} differs from the sampled /setup Mentés.")
+    full_form = not _is_setup_form(form)
+    if re.fullmatch(r"/filmek/[^/]+(?:/setup)?", action) is None:
+        raise SnittClientError(f"Edit form action {action!r} is neither /filmek/<slug>/setup nor /filmek/<slug>.")
     planned_posted: dict[str, str] = {}
     skipped_locked: list[str] = []
     for name in BOOK_EDIT_MENTES_FIELDS:
@@ -658,6 +658,15 @@ def _apply_book_edit_mentes(
     if not planned_posted:
         result["reason"] = "No planned book field is still present on form.edit_book, so Mentés was not posted."
         return result
+    stored_names = fields.get("book[publisher]") or ""
+    if "," in stored_names and "book[publisher]" not in planned_posted:
+        # The full form sends the stored Gyártó back. If it lost the mark of a comma inside a name, the save would split that name.
+        shown_names = client.resolve_sheet(slug, book_id=book_id).basic_data.get("producers") or []
+        if sorted(split_producers(stored_names)) != sorted(shown_names):
+            raise SnittClientError(
+                f"The form's Gyártó {stored_names!r} does not match the sheet's list ({'; '.join(shown_names)}), so nothing was posted. "
+                "Save this change on the site."
+            )
     posted = client._client.post(
         action,
         data=fields,
@@ -674,7 +683,16 @@ def _apply_book_edit_mentes(
     result["ok"] = posted.status_code == 302
     if not result["ok"]:
         result["reason"] = f"Sampled Mentés expected 302, got {posted.status_code}."
-    elif PREMIERE_FIELD in planned_posted:
+    if full_form:
+        # This form carries every field of the sheet, so the whole form is read back, even after an unexpected answer.
+        problem = _full_form_difference(client, slug, book_id, fields)
+        if problem:
+            result.update(ok=False, **problem)
+    if result["ok"] and (publisher := planned_posted.get("book[publisher]")) and "\\," in publisher:
+        shown_names = client.resolve_sheet(slug, book_id=book_id).basic_data.get("producers") or []
+        if missing := [name for name in split_producers(publisher) if name not in shown_names]:
+            result.update(ok=False, reason=f"Mentés was sent, but the sheet's Gyártó list lacks: {'; '.join(missing)}.")
+    if result["ok"] and PREMIERE_FIELD in planned_posted:
         shown = _sheet_premiere(client.resolve_sheet(slug, book_id=book_id))
         result["premiere_on_sheet"] = shown or None
         if shown != premiere:
@@ -683,35 +701,67 @@ def _apply_book_edit_mentes(
     return result
 
 
-def _edit_book_form_fields(form: Any) -> dict[str, str]:
-    """Return current form.edit_book values, including the authenticity token used only for the Mentés POST.
+def _edit_book_form(client: SnittClient, slug: str, book_id: int | None) -> tuple[Any, dict[str, str]]:
+    """GET the edit page and return form.edit_book with the fields a browser posts, including the authenticity token.
 
-    :param Any form: Parsed ``form.edit_book``.
-    :rtype: dict[str, str]
+    Snitt shows one of two forms. ``/filmek/<slug>/setup`` has only the fields that are still empty. ``/filmek/<slug>`` is the full form of a
+    sheet that the user may still edit; there the page's script fills in műfaj, nemzetiség, and figyelmeztetés, and posting them empty would
+    erase them.
+
+    :param SnittClient client: Logged-in Snitt client.
+    :param str slug: Current sheet slug.
+    :param int | None book_id: Expected book id.
+    :rtype: tuple[Any, dict[str, str]]
     """
-    fields: dict[str, str] = {}
-    for field in form.select("input, select, textarea"):
-        name = field.get("name")
-        if not name:
-            continue
-        tag = field.name
-        field_type = (field.get("type") or tag).lower()
-        if tag == "select":
-            selected = field.select("option[selected]")
-            if selected:
-                fields[name] = selected[0].get("value") or ""
-            else:
-                first = field.select_one("option")
-                fields[name] = (first.get("value") or "") if first is not None else ""
-            continue
-        if field_type in {"checkbox", "radio"} and not field.has_attr("checked"):
-            continue
-        if tag == "textarea":
-            fields[name] = field.get_text()
-            continue
-        value = field.get("value")
-        fields[name] = "" if value is None else value
-    return fields
+    response = client._client.get(f"/filmek/{slug}/szerkesztes")
+    response.raise_for_status()
+    client.require_sheet_resource(slug, response, book_id=book_id)
+    form = BeautifulSoup(response.text, "html.parser").select_one("form.edit_book")
+    if form is None:
+        raise SnittClientError(f"GET /filmek/{slug}/szerkesztes did not return form.edit_book.")
+    stored = token_input_values(response.text)
+    unread = [name for name in _SCRIPT_FILLED if (field := form.select_one(f'[name="{name}"]')) and field.get("id") not in stored]
+    if unread and not _is_setup_form(form):
+        raise SnittClientError(f"The stored values of {', '.join(unread)} could not be read from the edit page. Saving could erase them.")
+    try:
+        return form, browser_form_fields(form, page_html=response.text)
+    except ValueError as exc:
+        raise SnittClientError(str(exc)) from exc
+
+
+def _full_form_difference(client: SnittClient, slug: str, book_id: int | None, sent: dict[str, str]) -> dict[str, Any]:
+    """Compare the sheet's full edit form after a save with what was sent.
+
+    :param SnittClient client: Logged-in Snitt client.
+    :param str slug: Current sheet slug.
+    :param int | None book_id: Expected book id.
+    :param dict[str, str] sent: Posted fields.
+    :returns: Nothing when every field matches, otherwise the reason and the fields that differ.
+    :rtype: dict[str, Any]
+    """
+    try:
+        shown = _edit_book_form(client, slug, book_id)[1]
+    except (SnittClientError, httpx.HTTPError) as exc:
+        return {"reason": f"Mentés was sent, but the edit form could not be read back: {exc}. Check the sheet."}
+
+    def comparable(name: str, value: str) -> Any:
+        if name == "book[publisher]":
+            # Whether the form shows a comma inside a name as sent is not known; the sheet's own list is checked separately.
+            return value.replace("\\,", ",").strip()
+        return sorted(value.split(",")) if name in _SCRIPT_FILLED else value.strip()
+
+    differs = {
+        name: {"sent": value, "on_form": shown.get(name)}
+        for name, value in sent.items()
+        if name.startswith("book[") and (name not in shown or comparable(name, shown[name]) != comparable(name, value))
+    }
+    if not differs:
+        return {}
+    return {"reason": f"After Mentés the edit form shows other values than sent: {', '.join(differs)}.", "differs_after_save": differs}
+
+
+def _is_setup_form(form: Any) -> bool:
+    return (form.get("action") or "").endswith("/setup")
 
 
 def _book_fields_from_current(
@@ -810,7 +860,7 @@ def _plan_publisher_field(
             row["reason"] = "MAL studios could not be read; Gyártó left empty. MAL producers were not copied."
             row["warning"] = row["reason"]
             return row
-        row["planned"] = ", ".join(studios)
+        row["planned"] = join_producers(studios)
         row["source"] = f"MAL {mal.mal_id} Studios" if mal is not None else "MAL Studios"
         return row
     imdb_id = (imdb.get("current") or imdb.get("planned") or "").strip()
@@ -824,7 +874,7 @@ def _plan_publisher_field(
         result = sources.fetch_imdb_company_credits(imdb_id)
     row["imdb"] = result.to_dict()
     if result.readable and result.production_companies:
-        row["planned"] = ", ".join(result.production_companies)
+        row["planned"] = join_producers(result.production_companies)
         source = f"IMDb {result.imdb_id} Company Credits / Production Companies"
         if result.browser_read:
             source = f"{source} (background browser)"
@@ -929,7 +979,7 @@ def _sheet_book_values(html: str) -> dict[str, str]:
             parent = strong.parent
             names = [item.get_text(" ", strip=True) for item in parent.select("a") if item.get_text(" ", strip=True)]
             if names:
-                values["book[publisher]"] = ", ".join(names)
+                values["book[publisher]"] = join_producers(names)
             break
     return values
 

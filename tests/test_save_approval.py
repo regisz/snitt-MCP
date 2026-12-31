@@ -301,6 +301,8 @@ def gate(monkeypatch: pytest.MonkeyPatch, writes: list[str]) -> Iterator[tuple[h
     ("/filmek/x/setup", {}),
     ("/linkek/1", {"_method": "delete"}),
     ("/epizodok/1/setup", {"_method": "delete"}),
+    ("/epizodok/1", {"_method": "delete"}),
+    ("/filmek/x", {}),
     ("/ertekelesek/1", {"_method": "delete"}),
     ("/ertekelesek/1", {"_method": "patch"}),
     ("/filmnezesek/1", {"_method": "delete"}),
@@ -388,6 +390,13 @@ def test_empty_fields_of_a_change_are_named(gate: tuple[httpx.Client, Yes]) -> N
     client, yes = gate
     client.post("/filmek/x/setup", data={"_method": "patch", "book[title]": "Cím", "book[a]": "", "book[b]": ""})
     assert "• book[title]: Cím\n• üresen küldött mezők: book[a], book[b]\n" in yes.asked[-1]
+
+
+@pytest.mark.parametrize("path", ["/filmek/x", "/filmek/x/setup"])
+def test_both_edit_forms_of_a_sheet_can_be_approved(gate: tuple[httpx.Client, Yes], path: str) -> None:
+    client, yes = gate
+    client.post(path, data={"_method": "patch", "book[end_year]": "2026"})
+    assert "Művelet: adatlap módosítása" in yes.asked[-1] and "• book[end_year]: 2026" in yes.asked[-1]
 
 
 def test_open_saves_are_limited() -> None:

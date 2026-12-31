@@ -11,9 +11,11 @@ import pytest
 
 from snitt_client.client import SnittClient, SnittClientError
 from snitt_client.create_sources import (
+    join_producers,
     parse_mal_anime_html,
     parse_mdl_movie_duration_minutes,
     parse_mdl_title_html,
+    split_producers,
 )
 from snitt_client.mcp_server import create_mcp
 
@@ -52,6 +54,17 @@ def _snitt_handler(request: httpx.Request) -> httpx.Response:
         body = GENRES_SOROZAT if query == "sorozat" else GENRES_ANIME
         return httpx.Response(200, text=body, headers={"content-type": "application/json"})
     return httpx.Response(404, text="missing")
+
+
+def _mal_client(old: str, new: str) -> SnittClient:
+    """Serve the MAL 16498 sample with one change."""
+    html = (FIXTURES / "mal_anime_16498_fragment.html").read_text(encoding="utf-8")
+    assert old in html
+    return SnittClient(
+        cookie_header="browser=test",
+        transport=httpx.MockTransport(_snitt_handler),
+        source_transport=httpx.MockTransport(lambda request: httpx.Response(200, text=html.replace(old, new))),
+    )
 
 
 def _client() -> SnittClient:
@@ -331,3 +344,46 @@ def test_english_plan_fills_gyarto_from_readable_production_companies() -> None:
         assert plan.sources["imdb"]["readable"] is True
         assert plan.sources["imdb"]["browser_read"] is False
         assert plan.sources["imdb"]["url"].endswith("/companycredits/?ref_=tt_dt_cmpy")
+
+
+def test_a_comma_inside_a_producer_name_is_escaped() -> None:
+    names = ["Wit Studio", "Példa, Inc."]
+    assert join_producers(names) == r"Wit Studio, Példa\, Inc."
+    assert split_producers(join_producers(names)) == names
+    with _mal_client(">Wit Studio<", ">Példa, Inc.<") as client:
+        assert client.plan_create_sheet(kind="anime", mal_id=16498).fields["book[publisher]"] == r"Példa\, Inc."
+
+
+def test_english_titles_are_all_listed_once() -> None:
+    with _client() as client:
+        plan = client.plan_create_sheet(kind="anime", mal_id=16498, english_titles=["AoT: The Series", "attack on titan", "Shingeki no Kyojin"])
+        assert plan.fields["book[english_title]"] == "Attack on Titan, AoT: The Series"
+        assert plan.fields["book[original_title]"] == "進撃の巨人"
+        assert any("AoT, SnK" in note and "english_titles" in note for note in plan.notes)
+
+
+@pytest.mark.parametrize("english_title", ["Attack on Titan", "AoT: The Series"])
+def test_create_search_uses_every_english_title(english_title: str) -> None:
+    queries: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/kereses":
+            return _snitt_handler(request)
+        queries.append(request.url.params["q"])
+        hit = f'<a class="book_selector" href="/filmek/x">{english_title} (2013)</a>' if queries[-1] == english_title else ""
+        return httpx.Response(200, text=f'<div id="content">{hit}</div>')
+
+    with SnittClient(
+        cookie_header="browser=test", transport=httpx.MockTransport(handler), source_transport=httpx.MockTransport(_source_handler),
+    ) as client:
+        plan = client.plan_create_sheet(kind="anime", mal_id=16498, english_titles=["AoT: The Series"])
+        with pytest.raises(SnittClientError, match="found existing sheet"):
+            client.apply_create_sheet(plan, allow_save=True)
+
+
+def test_an_asian_work_without_a_full_premiere_date_is_not_created() -> None:
+    with _mal_client("Apr 7, 2013 to Sep 29, 2013", "2027 to ?") as client:
+        plan = client.plan_create_sheet(kind="anime", mal_id=16498)
+        assert plan.apply_allowed is False
+        with pytest.raises(SnittClientError, match="full premiere date"):
+            client.apply_create_sheet(plan, allow_save=True)

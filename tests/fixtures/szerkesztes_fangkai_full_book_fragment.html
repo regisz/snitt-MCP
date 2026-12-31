@@ -1,0 +1,162 @@
+<!-- fixture fragment GET /filmek/<slug>/szerkesztes, full form of a sheet its uploader may still edit, live 2026-12-31; year lists shortened -->
+<form accept-charset="UTF-8" action="/filmek/fangkai-nage-nuwu" class="edit_book" id="edit_book_115999" method="post"><input name="utf8" type="hidden" value="✓"/><input name="_method" type="hidden" value="patch"/><input name="authenticity_token" type="hidden" value="TEST_AUTHENTICITY_TOKEN"/><ul><li><input data-disable-with="Mentés" name="commit" type="submit" value="Mentés"/></li><li><label for="book_title">Cím (hivatalos magyar cím esetén az kerüljön ide, egyébként az eredeti) <abbr title="Kötelező megadni!">*</abbr></label> <input id="book_title" name="book[title]" required="required" type="text" value="Fangkai Nage Nuwu"/></li><li><label for="book_english_title">Angol cím (a film angol nyelvű címe, amennyiben az nem egyezik a címmezőben feltüntetettel)</label> <input id="book_english_title" name="book[english_title]" type="text" value="Release that Witch"/></li><li><label for="book_original_title">Eredeti cím (a film eredeti nyelvű címe, amennyiben az nem egyezik a címével vagy az angol címével)</label> <input id="book_original_title" name="book[original_title]" type="text" value="放开那个女巫"/></li><li><label for="book_imdb_id">IMDb.com link vagy azonosító</label> <input id="book_imdb_id" maxlength="255" name="book[imdb_id]" size="255" type="text" value="tt40370555"/></li><li><label for="book_port_id">Port.hu link vagy azonosító</label> <input id="book_port_id" maxlength="255" name="book[port_id]" size="255" type="text" value=""/></li><li><label for="book_year">Év (nyilvános bemutató éve)</label> <input id="book_year" name="book[year]" type="text" value="2026"/></li><li><label for="book_end_year">Befejezés éve (befejezett sorozat esetén)</label> <input id="book_end_year" name="book[end_year]" type="text"/></li><li><label for="book_duration">Hossz (percben, csak számmal megadva, pl.: 123)</label> <input id="book_duration" name="book[duration]" type="text"/></li><li><label for="book_genre">Műfaj (hiányzó műfaj címke esetén írj üzenetet a Snittnek)</label> <input id="book_genre" name="book[genre]" type="text"/></li><li><label for="book_original_released_on">Eredeti bemutató</label><br/><select id="book_original_released_on_1i" name="book[original_released_on(1i)]">
+<option value=""></option>
+<option value="1890">1890</option>
+<option value="1891">1891</option>
+<option selected="selected" value="2026">2026</option>
+</select>
+<select id="book_original_released_on_2i" name="book[original_released_on(2i)]">
+<option value=""></option>
+<option value="1">január</option>
+<option value="2">február</option>
+<option selected="selected" value="3">március</option>
+<option value="4">április</option>
+<option value="5">május</option>
+<option value="6">június</option>
+<option value="7">július</option>
+<option value="8">augusztus</option>
+<option value="9">szeptember</option>
+<option value="10">október</option>
+<option value="11">november</option>
+<option value="12">december</option>
+</select>
+<select id="book_original_released_on_3i" name="book[original_released_on(3i)]">
+<option value=""></option>
+<option value="1">1</option>
+<option selected="selected" value="2">2</option>
+</select>
+</li><li><label for="book_released_on">Magyarországi mozibemutató (akkor is töltsd ki, ha egyezik más dátummal)</label><br/><select id="book_released_on_1i" name="book[released_on(1i)]">
+<option value=""></option>
+<option value="1890">1890</option>
+<option value="1891">1891</option>
+</select>
+<select id="book_released_on_2i" name="book[released_on(2i)]">
+<option value=""></option>
+<option value="1">január</option>
+<option value="2">február</option>
+<option value="3">március</option>
+<option value="4">április</option>
+<option value="5">május</option>
+<option value="6">június</option>
+<option value="7">július</option>
+<option value="8">augusztus</option>
+<option value="9">szeptember</option>
+<option value="10">október</option>
+<option value="11">november</option>
+<option value="12">december</option>
+</select>
+<select id="book_released_on_3i" name="book[released_on(3i)]">
+<option value=""></option>
+<option value="1">1</option>
+<option value="2">2</option>
+</select>
+</li><li><label for="book_tv_released_on">Magyarországi tévébemutató (akkor is töltsd ki, ha egyezik más dátummal)</label><br/><select id="book_tv_released_on_1i" name="book[tv_released_on(1i)]">
+<option value=""></option>
+<option value="1936">1936</option>
+<option value="1937">1937</option>
+</select>
+<select id="book_tv_released_on_2i" name="book[tv_released_on(2i)]">
+<option value=""></option>
+<option value="1">január</option>
+<option value="2">február</option>
+<option value="3">március</option>
+<option value="4">április</option>
+<option value="5">május</option>
+<option value="6">június</option>
+<option value="7">július</option>
+<option value="8">augusztus</option>
+<option value="9">szeptember</option>
+<option value="10">október</option>
+<option value="11">november</option>
+<option value="12">december</option>
+</select>
+<select id="book_tv_released_on_3i" name="book[tv_released_on(3i)]">
+<option value=""></option>
+<option value="1">1</option>
+<option value="2">2</option>
+</select>
+</li><li><label for="book_web_released_on">Magyarországi streamingbemutató (a legelső bemutatót írd ide, és akkor is töltsd ki, ha egyezik más dátummal)</label><br/><select id="book_web_released_on_1i" name="book[web_released_on(1i)]">
+<option value=""></option>
+<option value="1989">1989</option>
+<option value="1990">1990</option>
+</select>
+<select id="book_web_released_on_2i" name="book[web_released_on(2i)]">
+<option value=""></option>
+<option value="1">január</option>
+<option value="2">február</option>
+<option value="3">március</option>
+<option value="4">április</option>
+<option value="5">május</option>
+<option value="6">június</option>
+<option value="7">július</option>
+<option value="8">augusztus</option>
+<option value="9">szeptember</option>
+<option value="10">október</option>
+<option value="11">november</option>
+<option value="12">december</option>
+</select>
+<select id="book_web_released_on_3i" name="book[web_released_on(3i)]">
+<option value=""></option>
+<option value="1">1</option>
+<option value="2">2</option>
+</select>
+</li><li><label for="book_rereleased_on">Újra moziban (akkor is töltsd ki, ha egyezik más dátummal)</label><br/><select id="book_rereleased_on_1i" name="book[rereleased_on(1i)]">
+<option value=""></option>
+<option value="1890">1890</option>
+<option value="1891">1891</option>
+</select>
+<select id="book_rereleased_on_2i" name="book[rereleased_on(2i)]">
+<option value=""></option>
+<option value="1">január</option>
+<option value="2">február</option>
+<option value="3">március</option>
+<option value="4">április</option>
+<option value="5">május</option>
+<option value="6">június</option>
+<option value="7">július</option>
+<option value="8">augusztus</option>
+<option value="9">szeptember</option>
+<option value="10">október</option>
+<option value="11">november</option>
+<option value="12">december</option>
+</select>
+<select id="book_rereleased_on_3i" name="book[rereleased_on(3i)]">
+<option value=""></option>
+<option value="1">1</option>
+<option value="2">2</option>
+</select>
+</li><li><label for="book_nationality">Nemzetiség (hiányzó nemzetiség címke esetén írj üzenetet a Snittnek)</label> <input id="book_nationality" name="book[nationality]" type="text"/></li><li><label for="book_publisher">Gyártó (általában legpontosabban az IMDb.com oldalon vannak felsorolva a Company Credits oldalon, a Production Companies címszó alatt - vesszővel elválasztva vidd fel őket)</label> <input id="book_publisher" maxlength="1023" name="book[publisher]" size="1023" type="text" value="Thundray"/></li><li><label for="book_warning">Figyelmeztetés (hiányzó figyelmeztető címke esetén írj üzenetet a Snittnek)</label> <input id="book_warning" name="book[warning]" type="text"/></li><li><label for="book_age">Korhatár</label> <select id="book_age" name="book[age]"><option value=""></option>
+<option value="0">0</option>
+<option value="2">2</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="21">21</option></select></li><li><input data-disable-with="Mentés" name="commit" type="submit" value="Mentés"/></li></ul></form>
+<script>$('#book_nationality').tokenInput('/api/nationalities_with_names.json', {
+  preventDuplicates: true,
+  hintText: null,
+  prePopulate: [{"id":266,"name":"kínai"}]
+})
+
+$('#book_genre').tokenInput('/api/genres_with_names.json', {
+  preventDuplicates: true,
+  hintText: null,
+  prePopulate: [{"id":53,"name":"animációs"},{"id":65,"name":"fantasy"},{"id":67,"name":"sorozat"},{"id":143,"name":"anime"},{"id":1230,"name":"ONA"}]
+})
+
+$('#book_warning').tokenInput('/api/warnings_with_names.json', {
+  preventDuplicates: true,
+  hintText: null,
+  prePopulate: [{"id":132,"name":"erőszak"},{"id":1211,"name":"trágár beszéd"},{"id":1295,"name":"villogó képsor"}]
+})
+
+</script>

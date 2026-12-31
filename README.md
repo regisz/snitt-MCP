@@ -139,7 +139,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "60"
+        "SNITT_MCP_CATALOG_REV": "62"
       }
     },
     "snitt-sheets": {
@@ -171,7 +171,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `60` because the repair can fill in the original premiere) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `62` because of `snitt_guide`, the title and new-artist checks, and `english_titles`) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## MCP for an unattended agent (home server)
 
@@ -185,12 +185,16 @@ A read tool that opens a new Snitt page needs that page in `SNITT_PATH_RE` (`age
 
 `AGENTS.md` holds the general rules for every agent (Grok, Cursor, Claude Code). `CLAUDE.md` only imports it, so edit `AGENTS.md`.
 
-`.claude/skills/snitt-adatlap/SKILL.md` is the only skill file: workflow, tag rules, and which crew to add on a Snitt sheet. Claude Code and Cursor both load
-project skills from `.claude/skills/`, so do not add a copy under `.cursor/skills/`.
+Two skills are in `.claude/skills/`, where Claude Code, Cursor, and Grok Build look for them. Do not add copies elsewhere.
+
+- `snitt-adatlap`: tag rules, which crew to add, and Balázs's decisions.
+- `snitt-adatlap-javitas`: the step-by-step repair of a sheet, with a self-check at the end. The file is
+  `src/snitt_client/data/skills/snitt-adatlap-javitas/SKILL.md`, inside the package, so the home server has it too; `.claude/skills/` has a link to it.
+  Other clients get the same text from the `snitt_guide` tool and the `snitt-adatlap-javitas` prompt (argument: `url`).
 
 ## Sheet rules
 
-MCP initialize instructions and the create, repair, and full-create tool descriptions tell other chats these rules:
+The initialize instructions are short and point to `snitt_guide`. The tool descriptions tell other chats these rules:
 
 - Anime sheet data comes from MAL; show the IMDb link when one exists.
 - The help line do not use IMDb is for Asian live-action sheets sourced from MyDramaList, DramaWiki, and AsianWiki, not for that anime IMDb link.
@@ -200,8 +204,13 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 - A filled field missing from form.edit_book is locked and can change only by hibabejelentés. Repair reports that field as locked and does not treat the missing form field as a hard error. Repair does not submit hibajavitas. An empty field still on the form can still be planned.
 - Apply-repair POSTs the sampled form.edit_book Mentés only when allow_save is true, and only for fields still present on the form. Locked fields absent from the form are not posted. Repair does not submit hibajavitas.
 - An empty original premiere (Eredeti bemutató) is planned from the MAL Aired start date. It stays empty when the sheet's year, episode 1, or a second MAL link speaks against that date; then look it up on AniDB and pass `premiere`. The date locks after the save, and the repair re-reads it from the sheet.
+- Snitt has two edit forms. `/filmek/<slug>/setup` has only the empty fields. `/filmek/<slug>` is the full form of a sheet that you may still edit; there a script fills in műfaj, nemzetiség, and figyelmeztetés, so the repair sends their stored ids back, refuses to save when it cannot read them, and compares every field after the save. Episodes have the same two forms.
+- An episode's Eredeti cím is checked before the save. On an Asian sheet (by its genres and nationalities, such as `anime`, `japán`, `koreai`, `kínai`) it is `<original script> (<transcription>)`, such as `鑑定士は不遇職 (Kanteishi wa Fuguushoku)`; an original title in Latin letters stands alone. On any other sheet the help asks for the transcription only beside a Hungarian title, in the same order; the save accepts the title without it. The tag `Japán` (set in Japan) does not count. `asian` overrides the sheet.
+- A comma inside a Gyártó name is sent as `\,`, because Snitt splits the list at commas. The save is refused when the full form shows other names than the sheet.
+- Angol cím of an Asian work lists every English title. MAL Synonyms and MyDramaList Also Known As mix languages, so the plan only shows them; pass the English ones as `english_titles` (`--english-title`).
+- An anime or other Asian sheet is not created without a full premiere date (year, month, day).
 - Full-create is create, then the same repair.
-- Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, Wikipedia, official site, IMDb. Other services in the MAL Streaming Platforms box are not added, because MAL does not say whether the title is available in Hungary. The plan lists them in skipped_streaming_links. Add one with snitt_apply_link only when the user asks for it.
+- Add links only when the source gives the URL: MAL, AniDB, AniList, Crunchyroll if available, Wikipedia, official site, IMDb. Other services in the MAL Streaming Platforms box are not added automatically, because MAL does not say whether the title is available in Hungary. The plan lists them in skipped_streaming_links. Add one with snitt_apply_link when the title is surely available there in Hungary and the URL is its own page, not the service's home page.
 - A series gets the sorozat genre.
 - Follow https://snitt.hu/sugo/filmadatlap, https://snitt.hu/sugo/cimkek, https://snitt.hu/sugo/alapok, and https://snitt.hu/sugo/hibak-az-oldalon.
 - Artist pages https://snitt.hu/sugo/filmadatlap-muveszek and https://snitt.hu/sugo/muveszek: read tools list crew and cast and fetch artist pages; artist writes are later work. Anime cast order source is Anime News Network, and only for order.
@@ -211,6 +220,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 - 2nd Key Animation → animátor only when treated as animation drawing; if unsure, skip.
 - Skip a MAL role that maps to more than one job or to none, including Script, Series Composition, Sound Director, Art Director, Assistant Producer, Associate Producer, Planning, Background Art, Color Design, Sound Effects, Storyboard, Episode Director, and theme-song roles.
 - Snitt stored name order wins. When the artist is new, use family name first without a comma.
+- Before a person is added, the name is searched, and when nobody has exactly that name, the surname too. If the surname is on Snitt, nothing is saved without `confirm_new_artist=true`. Two artist pages with the same name are always refused, and so is a save when the search fails.
 - Add one person and one job at a time. If one person has two unambiguous jobs, add both rows. Do not re-add a person already on the sheet for the same job.
 - Crew delete uses the sampled Törlés control: POST /kozremukodesek/<id> with body _method=delete, XHR headers, and X-CSRF-Token from the page. The browser confirm text is Biztosan törlöd? Refuse without allow_save. With allow_save, delete only that contribution id, then re-fetch the sheet crew list. Do not store or log cookies or the token.
 - Tag lookup reads the saved catalog, including warning tags. The catalog comes from https://snitt.hu/cimkek/osszes and https://snitt.hu/cimkek/figyelmezteto. The usage note is the text shown on the tag page; a tag with no note stays empty. When a plain and a warning tag share a name, lookup by name and tag add use the plain tag; the tag list shows both. Warning tags have their own tools: `snitt_list_warnings`, `snitt_plan_add_warning`, `snitt_apply_warning`. The sheet page does not list them; they are at `/filmek/<slug>/warnings`. Catalog file: `src/snitt_client/data/snitt-tag-catalog.json`.
@@ -219,6 +229,7 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 
 | Tool | Role |
 |------|------|
+| `snitt_guide` | the repair workflow and rules (SKILL.md), whole or one `section`; call it before editing a sheet |
 | `snitt_fetch_sheet` | GET + parse sheet, with `basic_data`: titles, years, premieres, length, age rating, producers (Gyártó), IMDb id |
 | `snitt_resolve_tag` | saved catalog tag, including warning tag and usage note |
 | `snitt_resolve_genre` | műfaj id from API |
@@ -252,13 +263,13 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_fetch_episode` | GET `/epizodok/<id>/szerkesztes` modal fields |
 | `snitt_fetch_contribution` | GET `/kozremukodesek/<id>` role, artist, and film |
 | `snitt_fetch_artist` | GET `/muveszek/<slug>` name, nationality, author_data rows |
-| `snitt_search_artists` | GET `/kereses?q=` and authors API (`q` required; empty → 403) |
+| `snitt_search_artists` | GET `/kereses?q=` and authors API (`q` required; empty → 403); `surname_matches` when nobody has exactly this name |
 | `snitt_plan_add_crew` | dry-run GET new-crew form; known fields; no POST |
-| `snitt_apply_add_crew` | POST sampled crew Hozzáadás when `allow_save=true`, then re-fetch crew |
+| `snitt_apply_add_crew` | POST sampled crew Hozzáadás when `allow_save=true`, then re-fetch crew; a possible new spelling needs `confirm_new_artist=true` |
 | `snitt_plan_delete_crew` | dry-run GET crew edit page and sampled Törlés control; no POST |
 | `snitt_apply_delete_crew` | POST sampled crew Törlés when `allow_save=true`, then re-fetch crew |
 | `snitt_plan_add_cast` | dry-run GET single new-cast form; known fields; no POST |
-| `snitt_apply_add_cast` | POST sampled cast Hozzáadás when `allow_save=true`, then re-fetch cast |
+| `snitt_apply_add_cast` | POST sampled cast Hozzáadás when `allow_save=true`, then re-fetch cast; a possible new spelling needs `confirm_new_artist=true` |
 | `snitt_plan_edit_cast` | dry-run GET of the cast-row Menü gear Mentés form; a missing field is not editable |
 | `snitt_apply_edit_cast` | POST cast Mentés for a role change on an own row, or to fill in an empty role on another user's row, when `allow_save=true`; then re-fetch cast |
 | `snitt_plan_delete_cast` | dry-run GET of the same gear form; reports Törlés when that control is present |
@@ -270,8 +281,8 @@ MCP initialize instructions and the create, repair, and full-create tool descrip
 | `snitt_apply_set_main_cast` | refuses until a sanitized set_main sample exists |
 | `snitt_plan_set_cast_episodes` | dry-run GET `contribution[episodes_pattern]`; no PATCH |
 | `snitt_apply_set_cast_episodes` | refuses until a sanitized Mentés sample exists |
-| `snitt_plan_update_episode` | dry-run Mentés (`POST …/setup`, titles + air date) |
-| `snitt_apply_update_episode` | gated Mentés (`allow_save=true`); `ok` is false when a requested field is locked |
+| `snitt_plan_update_episode` | dry-run Mentés (titles + air date); refuses an original title in the wrong form |
+| `snitt_apply_update_episode` | gated Mentés (`allow_save=true`); `ok` is false when a requested field is locked or another field changed |
 | `snitt_plan_add_streaming` | dry-run POST `…/streaming?service=<id>` |
 | `snitt_apply_streaming` | gated POST (`allow_save=true`) |
 | `snitt_verify_sheet` | re-fetch; optional `expected_tag` |
@@ -385,7 +396,7 @@ Direct Sheets API reads (no CSV). Sync Snitt → sheet not wired yet. Full OAuth
 - `src/snitt_anidb/` — paced AniDB UDP client + `snitt-anidb-mcp`
 - `src/snitt_crunchyroll/` — unofficial Crunchyroll client + `snitt-crunchyroll-mcp`
 - `tests/fixtures/` — sanitized HTML/JSON samples
-- `.claude/skills/snitt-adatlap/` — agent skill for Snitt sheets, shared by Claude Code and Cursor
+- `.claude/skills/` — agent skills for Snitt sheets, shared by Claude Code, Cursor, and Grok Build
 - `docs/agent-mcp.md` — home server setup of the agent server; with `docs/snitt-agent-mcp.service.example` (systemd) and `docs/snitt-agent.md.example` (subagent)
 - `requirements-agent.txt` — pinned packages of the agent server, exported from `uv.lock`
 - `docs/google-sheets-oauth.md` — first-run browser OAuth

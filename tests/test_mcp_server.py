@@ -84,12 +84,9 @@ def _call(mcp, name: str, arguments: dict) -> dict:
     return result
 
 
-def test_crew_job_rule_is_in_initialize_and_tool_descriptions() -> None:
+def test_crew_job_rule_is_in_tool_descriptions() -> None:
     """Another chat must see the crew job rule without this Project conversation."""
-    from snitt_client.mcp_server import SHEET_RULE_CREW
-
     mcp = create_mcp(client_factory=_fixture_factory)
-    assert SHEET_RULE_CREW in (mcp.instructions or "")
     tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     for name in ("snitt_plan_add_crew", "snitt_apply_add_crew"):
         description = tools[name].description or ""
@@ -100,14 +97,9 @@ def test_crew_job_rule_is_in_initialize_and_tool_descriptions() -> None:
         assert "family name first without a comma" in description
 
 
-def test_gyarto_rule_is_in_initialize_and_create_repair_descriptions() -> None:
+def test_gyarto_rule_is_in_create_repair_descriptions() -> None:
     """Another chat must see the Gyártó source rule and the IMDb Company Credits URL."""
-    from snitt_client.mcp_server import SHEET_RULE_GYARTO
-
     mcp = create_mcp(client_factory=_fixture_factory)
-    assert SHEET_RULE_GYARTO in (mcp.instructions or "")
-    assert "background browser" in (mcp.instructions or "")
-    assert "challenge or captcha" in (mcp.instructions or "")
     tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     for name in (
         "snitt_plan_create_sheet",
@@ -127,12 +119,9 @@ def test_gyarto_rule_is_in_initialize_and_create_repair_descriptions() -> None:
         assert "Do not copy MAL producers or OMDb Production" in description
 
 
-def test_locked_field_rule_is_in_initialize_and_repair_full_create_descriptions() -> None:
+def test_locked_field_rule_is_in_repair_full_create_descriptions() -> None:
     """Another chat must see that a filled field missing from the edit form is locked, not a hard error."""
-    from snitt_client.mcp_server import SHEET_RULE_LOCKED
-
     mcp = create_mcp(client_factory=_fixture_factory)
-    assert SHEET_RULE_LOCKED in (mcp.instructions or "")
     tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     for name in (
         "snitt_plan_repair",
@@ -166,12 +155,9 @@ def test_book_mentes_rule_is_in_repair_and_full_create_descriptions() -> None:
         assert "Locked fields absent from the form are not posted" in description
 
 
-def test_crew_delete_rule_is_in_initialize_and_tool_descriptions() -> None:
+def test_crew_delete_rule_is_in_tool_descriptions() -> None:
     """Another chat must see the crew delete rule without this Project conversation."""
-    from snitt_client.mcp_server import SHEET_RULE_CREW_DELETE
-
     mcp = create_mcp(client_factory=_fixture_factory)
-    assert SHEET_RULE_CREW_DELETE in (mcp.instructions or "")
     tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     for name in ("snitt_plan_delete_crew", "snitt_apply_delete_crew"):
         description = tools[name].description or ""
@@ -184,12 +170,11 @@ def test_crew_delete_rule_is_in_initialize_and_tool_descriptions() -> None:
         assert "Do not store or log cookies or the token" in description
 
 
-def test_cast_rule_is_in_initialize_and_tool_descriptions() -> None:
+def test_cast_rule_is_in_tool_descriptions() -> None:
     """Another chat must see the cast query, create, edit, and delete rule without this Project conversation."""
     from snitt_client.mcp_server import SHEET_RULE_CAST
 
     mcp = create_mcp(client_factory=_fixture_factory)
-    assert SHEET_RULE_CAST in (mcp.instructions or "")
     tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     for name in (
         "snitt_list_cast",
@@ -302,12 +287,11 @@ def test_session_not_accepted_as_tool_argument() -> None:
     assert "SNITT_COOKIE" not in props
 
 
-def test_tag_catalog_rule_is_in_initialize_and_tool_descriptions() -> None:
+def test_tag_catalog_rule_is_in_tool_descriptions() -> None:
     """Another chat must see that tag lookup reads the saved catalog, including warning tags."""
     from snitt_client.mcp_server import SHEET_RULE_TAGS
 
     mcp = create_mcp(client_factory=_fixture_factory)
-    assert SHEET_RULE_TAGS in (mcp.instructions or "")
     tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     for name in ("snitt_resolve_tag", "snitt_list_tags", "snitt_plan_add_tag", "snitt_apply_tag", "snitt_plan_add_warning", "snitt_apply_warning"):
         description = tools[name].description or ""

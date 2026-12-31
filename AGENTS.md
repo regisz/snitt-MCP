@@ -6,6 +6,8 @@ Közös fájl a Groknak, a Cursornak és a Claude Code-nak. A `CLAUDE.md` csak e
 
 - **Snitt-adatlap** ellenőrzése, kitöltése vagy javítása (linkek, címkék, műfajok, figyelmeztető címkék, szereplők, stáb, leírás, IMDb):
   `.claude/skills/snitt-adatlap/SKILL.md`. Akkor is olvasd el, ha skillként nem töltődött be. Balázs döntései ott vannak, ne ide másold őket.
+- **Egy adatlap szokásos javítása lépésenként, önellenőrzéssel:** `.claude/skills/snitt-adatlap-javitas/SKILL.md`. Ugyanezt adja a `snitt_guide`
+  eszköz is. A fájl valódi helye `src/snitt_client/data/skills/`, a másik csak szimlink.
 - **Anime befejezése, értékelése, véleménye:** `.cursor/rules/anime-finish-sync-checklist.mdc`
 - **Kedvenc jelölése:** `.cursor/rules/anime-favorite-sync.mdc`
 - **Mezők, Gyártó, MAL-munkakörök és az MCP eszközei:** `README.md`, „Sheet rules” és „Tool names”.
@@ -26,7 +28,7 @@ Ha két leírás ellentmond egymásnak, szólj, és ne válassz csendben.
 - Új Snitt-írást csak a valódi űrlap alapján építs be: legyen terv, `allow_save` kapu és mentés utáni visszaolvasás.
 - Ha MCP-eszköz, eszközleírás vagy az MCP kezdő leírása változik, emeld a `SNITT_MCP_CATALOG_REV` értékét a `README.md`-ben és a
   `docs/cursor-mcp.json.example` fájlban, és szólj Balázsnak, hogy a saját `mcp.json`-jában is emelje.
-- Adatlapszabály változásakor a skillt, a `README.md`-t és az `mcp_server.py` szabályait együtt módosítsd.
+- Adatlapszabály változásakor a két skillt, a `README.md`-t és az `mcp_server.py` szabályait együtt módosítsd.
 - A címkék egyetlen forrása a `src/snitt_client/data/snitt-tag-catalog.json`.
 - A futó MCP-szerver csak újraindítás után használja az új kódot.
 - A `snitt-agent-mcp` (Simeon a home-serveren) csak a felsorolt Snitt-címeket engedi át. Új olvasott oldalt az `agent_server.py` `SNITT_PATH_RE` mintájába,

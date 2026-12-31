@@ -23,6 +23,7 @@ def plan_full_create(
     mdl_id: str | None = None,
     imdb_id: str | None = None,
     hungarian_title: str | None = None,
+    english_titles: list[str] | None = None,
     image_file: str | None = None,
     description: str | None = None,
     genres: list[str] | None = None,
@@ -38,6 +39,7 @@ def plan_full_create(
     :param str | None mdl_id: MyDramaList id-slug.
     :param str | None imdb_id: Optional IMDb id.
     :param str | None hungarian_title: Hungarian title when one exists.
+    :param list[str] | None english_titles: Further English titles for Angol cím.
     :param str | None image_file: Caller-chosen local poster file.
     :param str | None description: Caller-supplied Hungarian description.
     :param list[str] | None genres: Caller-supplied extra genre names.
@@ -54,6 +56,7 @@ def plan_full_create(
         mdl_id=mdl_id,
         imdb_id=imdb_id,
         hungarian_title=hungarian_title,
+        english_titles=english_titles,
         source_transport=transport,
     )
     existing = find_existing_sheet_for_plan(client, create)

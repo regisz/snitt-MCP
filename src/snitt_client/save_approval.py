@@ -47,7 +47,7 @@ WRITE_PATHS: tuple[tuple[re.Pattern[str], dict[str, str]], ...] = tuple(
         (r"/filmek/[^/]+/kedvenc-filmek", {"": "kedvencnek jelölés"}),
         (r"/filmek/[^/]+/trailerek", {"": "trailer hozzáadása"}),
         (r"/filmek/[^/]+/kozremukodesek", {"": "szereplő vagy stábtag hozzáadása"}),
-        (r"/filmek/[^/]+/setup", {"patch": "adatlap módosítása"}),
+        (r"/filmek/[^/]+(?:/setup)?", {"patch": "adatlap módosítása"}),
         (r"/ertekelesek", {"": "vélemény írása"}),
         (r"/ertekelesek/set_rating", {"patch": "értékelés"}),
         (r"/ertekelesek/\d+", {"delete": "értékelés és vélemény TÖRLÉSE (nem vonható vissza)"}),
@@ -57,7 +57,7 @@ WRITE_PATHS: tuple[tuple[re.Pattern[str], dict[str, str]], ...] = tuple(
             "delete": "szereplő vagy stábtag TÖRLÉSE (nem vonható vissza)", "patch": "szereplő vagy stábtag módosítása",
         }),
         (r"/kozremukodesek/\d+/update_voices", {"patch": "szerep vagy hang módosítása"}),
-        (r"/epizodok/\d+/setup", {"patch": "epizód módosítása"}),
+        (r"/epizodok/\d+(?:/setup)?", {"patch": "epizód módosítása"}),
         (r"/linkek/\d+", {"patch": "link módosítása"}),
     )
 )

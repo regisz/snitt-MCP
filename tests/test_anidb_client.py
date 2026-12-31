@@ -168,13 +168,22 @@ def test_lookup_episode_maps_snitt_fields() -> None:
     assert result["episode"]["aired"] == "20231009"
     assert result["episode"]["type"] == "1"
     assert result["snitt_fields"]["english_title"] == "English Title"
-    assert result["snitt_fields"]["original_title"] == "Romaji Title (漢字)"
+    assert result["snitt_fields"]["original_title"] == "漢字 (Romaji Title)"
+    assert result["snitt_fields"]["original_title_formatted"] == "漢字 (Romaji Title)"
     assert result["snitt_fields"]["original_air_date"] == "2023-10-09"
     sent = transport.sent[1].decode()
     assert sent.startswith("EPISODE ")
     assert not sent.startswith("EP ")
     assert "aid=42" in sent
     assert "epno=1" in sent
+
+
+def test_lookup_episode_without_the_original_title_gives_no_formatted_title() -> None:
+    transport = MockUdpTransport()
+    transport.queue("200 sess LOGIN ACCEPTED", "240 EPISODE\n99|42|24|0|0|1|Episode 1|||20231009|1")
+    result = _client(transport).lookup_episode(aid=42, epno=1)
+    assert result["snitt_fields"]["original_title_formatted"] is None
+    assert result["snitt_fields"]["original_title"] == ""
 
 
 def test_plan_and_gated_mark_watched() -> None:

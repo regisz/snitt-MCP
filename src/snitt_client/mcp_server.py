@@ -10,8 +10,10 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+from snitt_client.artist_names import artist_problem
 from snitt_client.client import SnittClient, SnittClientError
 from snitt_client.create_sources import SourceReadError
+from snitt_client.guide import SKILL_NAME, guide_prompt, guide_section, guide_sections, guide_text
 from snitt_client.session import SessionConfigError
 from snitt_client.source_links import OTHER_STREAMING_RULE
 
@@ -19,6 +21,7 @@ ClientFactory = Callable[[], SnittClient]
 _TOOL_ERRORS = (SessionConfigError, SnittClientError, SourceReadError, OSError, httpx.HTTPError)
 
 TOOL_NAMES: tuple[str, ...] = (
+    "snitt_guide",
     "snitt_fetch_sheet",
     "snitt_resolve_tag",
     "snitt_resolve_genre",
@@ -105,7 +108,7 @@ TOOL_NAMES: tuple[str, ...] = (
 # MCP clients (e.g. Cursor) may skip approval prompts for tools with this hint.
 _READ_ONLY = ToolAnnotations(readOnlyHint=True)
 
-# Sheet rules shown to other chats in MCP initialize instructions and in create/repair/full-create descriptions.
+# Sheet rules shown to other chats in the tool descriptions.
 SHEET_RULE_ANIME = (
     "Anime sheet data comes from MAL; show the IMDb link when one exists. "
     "The help line do not use IMDb is for Asian live-action sheets sourced from MyDramaList, DramaWiki, and AsianWiki, "
@@ -199,19 +202,35 @@ TRAILER_RULE = (
     "Only a YouTube URL works. Give voice (spoken language) and subtitle (only when the video has subtitles) as Hungarian language "
     "names, such as japán or angol. Do not guess the video or its languages."
 )
+ARTIST_CHECK_RULE = (
+    "The name is searched first. When nobody has exactly this name but the surname is on Snitt, nothing is saved and candidates lists the "
+    "possible other spellings; pass confirm_new_artist=true only when none of them is this person. Two artist pages with the same name are "
+    "always refused. "
+)
+EPISODE_TITLE_RULE = (
+    "original_title is checked before the save, because the field locks. On an Asian sheet (japán, koreai, kínai, tajvani, thai, ...; also "
+    "anime and donghua) it is <original script> (<transcription>), such as 鑑定士は不遇職 (Kanteishi wa Fuguushoku); an original title in "
+    "Latin letters stands alone. On any other sheet the transcription is needed only beside a Hungarian title, in the "
+    "same order, such as Матрица (Matritsa). The sheet's genres and nationalities decide; asian overrides them."
+)
 SHEET_RULE_TAGS = (
     "Tag lookup reads the saved catalog, including warning tags. The catalog comes from https://snitt.hu/cimkek/osszes and "
     "https://snitt.hu/cimkek/figyelmezteto. The usage note is the text shown on the tag page; a tag with no note stays empty. When a plain "
     "and a warning tag share a name, lookup by name and tag add use the plain tag; the tag list shows both. Warning tags "
     "have their own tools: snitt_list_warnings, snitt_plan_add_warning, snitt_apply_warning. The sheet page does not list them."
 )
-SHEET_RULES = " ".join((
-    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_LOCKED, SHEET_RULE_FULL_CREATE, SHEET_RULE_LINKS,
-    SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST, SHEET_RULE_CAST, SHEET_RULE_CREW, SHEET_RULE_CREW_DELETE,
-    SHEET_RULE_TAGS,
-))
+# Every tool description repeats the rules of its own step, so the text that a client loads first stays short.
+INSTRUCTIONS = (
+    "Snitt.hu sheet tools. Before you fix or edit a snitt.hu sheet, call snitt_guide first: it has the workflow and the rules. "
+    "Prefer plan_* dry-runs first. Writes require allow_save=true and only when Balázs explicitly allowed the change. "
+    "Session comes from SNITT_COOKIE or ~/.snitt-hu-downloader.cfg — never from tool args."
+)
+SHEET_RULE_ASIAN_CREATE = (
+    "An anime or other Asian sheet is created only when the source gives the full premiere date. Its Angol cím lists every English title: "
+    "pass the ones that the source page does not label as English in english_titles; the plan notes show the candidates."
+)
 CREATE_SHEET_RULES = " ".join((
-    SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
+    SHEET_RULE_ANIME, SHEET_RULE_ASIAN_CREATE, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_SOROZAT, SHEET_RULE_SUGO, SHEET_RULE_ARTIST,
 ))
 REPAIR_SHEET_RULES = " ".join((
     SHEET_RULE_ANIME, SHEET_RULE_GYARTO, SHEET_RULE_DURATION, SHEET_RULE_LOCKED, SHEET_RULE_BOOK_MENTES, SHEET_RULE_LINKS,
@@ -249,15 +268,27 @@ def create_mcp(
     factory = client_factory or _client_factory(config_path)
     mcp = FastMCP(
         name="snitt",
-        instructions=(
-            instructions_prefix
-            + "Snitt.hu sheet tools. Prefer plan_* dry-runs first. "
-            "Writes require allow_save=true and only when Balázs explicitly allowed the change. "
-            "Session comes from SNITT_COOKIE or ~/.snitt-hu-downloader.cfg — never from tool args. "
-            + SHEET_RULES
-        ),
+        instructions=instructions_prefix + INSTRUCTIONS,
         **server_options,
     )
+
+    @mcp.tool(
+        name="snitt_guide",
+        description=(
+            "Egy snitt.hu adatlap javítása vagy szerkesztése előtt először ezt hívd meg. Visszaadja a munkafolyamatot és a szabályokat (SKILL.md). "
+            "A section egy szakaszt ad vissza, számmal (4) vagy a címe részletével (Névkeresés). Read-only."
+        ),
+        annotations=_READ_ONLY,
+    )
+    def snitt_guide(section: str | None = None) -> dict[str, Any]:
+        try:
+            return {"ok": True, "guide": guide_section(section) if section else guide_text(), "sections": guide_sections()}
+        except (OSError, ValueError) as exc:
+            return _error_payload(exc)
+
+    @mcp.prompt(name=SKILL_NAME, title="Snitt-adatlap javítása", description="Egy snitt.hu adatlap szokásos javítása, a végén önellenőrzéssel.")
+    def snitt_repair_prompt(url: str) -> str:
+        return guide_prompt(url)
 
     @mcp.tool(name="snitt_fetch_sheet", description=FETCH_SHEET_DESCRIPTION, annotations=_READ_ONLY)
     def snitt_fetch_sheet(slug: str) -> dict[str, Any]:
@@ -733,19 +764,22 @@ def create_mcp(
         description=(
             "Search artists with GET /kereses?q= and GET /api/authors_with_names_and_birthdays_deathdays.json?q=. "
             "Non-empty q required (empty authors API → 403). Read-only. "
+            "When nobody has exactly this name, surname_matches lists the artists with the same surname, the most similar first: Snitt may store "
+            "the person in another spelling. The surname is the first word of q; for a name in given-name-first order pass surname. "
             "Snitt stored name order wins. When the artist is new, use family name first without a comma."
         ),
         annotations=_READ_ONLY,
     )
-    def snitt_search_artists(q: str) -> dict[str, Any]:
+    def snitt_search_artists(q: str, surname: str | None = None) -> dict[str, Any]:
         try:
             with factory() as client:
-                found = client.search_artists(q)
+                found = client.search_artists(q, surname=surname)
                 return {
                     "ok": True,
                     "q": q.strip(),
                     "search_hits": [hit.to_dict() for hit in found["search_hits"]],
                     "api_matches": [hit.to_dict() for hit in found["api_matches"]],
+                    "surname_matches": [hit.to_dict() for hit in found["surname_matches"]],
                 }
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
@@ -769,16 +803,20 @@ def create_mcp(
         name="snitt_apply_add_crew",
         description=(
             "POST sampled crew Hozzáadás to /filmek/<slug>/kozremukodesek only when allow_save=true, then re-fetch the crew list. "
-            "Default refuses writes. " + SHEET_RULE_CREW
+            "Default refuses writes. " + ARTIST_CHECK_RULE + SHEET_RULE_CREW
         ),
     )
-    def snitt_apply_add_crew(slug: str, name: str, job: str, allow_save: bool = False) -> dict[str, Any]:
+    def snitt_apply_add_crew(
+        slug: str, name: str, job: str, allow_save: bool = False, confirm_new_artist: bool = False,
+    ) -> dict[str, Any]:
         if not allow_save:
             return {"ok": False, "error": "Refusing write without allow_save=true", "dry_run_hint": "Use snitt_plan_add_crew first"}
         try:
             with factory() as client:
                 plan = client.plan_add_crew(slug, name, job)
-                result = client.apply_add_crew(plan, allow_save=True)
+                if not plan.already_present and (problem := artist_problem(plan.artist, confirm_new_artist=confirm_new_artist)):
+                    return {"ok": False, "error": problem, "candidates": plan.artist["candidates"], "plan": plan.to_dict()}
+                result = client.apply_add_crew(plan, allow_save=True, confirm_new_artist=confirm_new_artist)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
@@ -839,16 +877,20 @@ def create_mcp(
         name="snitt_apply_add_cast",
         description=(
             "POST sampled cast Hozzáadás to /filmek/<slug>/kozremukodesek only when allow_save=true, then re-fetch the cast list. "
-            "Default refuses writes. Only the sampled fields are sent. " + SHEET_RULE_CAST
+            "Default refuses writes. Only the sampled fields are sent. " + ARTIST_CHECK_RULE + SHEET_RULE_CAST
         ),
     )
-    def snitt_apply_add_cast(slug: str, name: str, role: str, allow_save: bool = False) -> dict[str, Any]:
+    def snitt_apply_add_cast(
+        slug: str, name: str, role: str, allow_save: bool = False, confirm_new_artist: bool = False,
+    ) -> dict[str, Any]:
         if not allow_save:
             return {"ok": False, "error": "Refusing write without allow_save=true", "dry_run_hint": "Use snitt_plan_add_cast first"}
         try:
             with factory() as client:
                 plan = client.plan_add_cast(slug, name, role)
-                result = client.apply_add_cast(plan, allow_save=True)
+                if not plan.already_present and (problem := artist_problem(plan.artist, confirm_new_artist=confirm_new_artist)):
+                    return {"ok": False, "error": problem, "candidates": plan.artist["candidates"], "plan": plan.to_dict()}
+                result = client.apply_add_cast(plan, allow_save=True, confirm_new_artist=confirm_new_artist)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
         except _TOOL_ERRORS as exc:
             return _error_payload(exc)
@@ -1049,9 +1091,9 @@ def create_mcp(
     @mcp.tool(
         name="snitt_plan_update_episode",
         description=(
-            "Dry-run Mentés plan for episode titles/air date (POST /epizodok/<id>/setup). "
+            "Dry-run Mentés plan for episode titles/air date. "
             "Omit unchanged fields; magyar only when a Hungarian title exists. "
-            "Skipped keys = not on current Mentés form (use hibajavítás manually)."
+            "Skipped keys = not on current Mentés form (use hibajavítás manually). " + EPISODE_TITLE_RULE
         ),
     )
     def snitt_plan_update_episode(
@@ -1062,6 +1104,7 @@ def create_mcp(
         written_by: str | None = None,
         directed_by: str | None = None,
         original_air_date: str | None = None,
+        asian: bool | None = None,
     ) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -1073,6 +1116,7 @@ def create_mcp(
                     written_by=written_by,
                     directed_by=directed_by,
                     original_air_date=original_air_date,
+                    asian=asian,
                 )
                 return {"ok": True, "dry_run": True, "plan": plan.to_dict()}
         except _TOOL_ERRORS as exc:
@@ -1083,7 +1127,8 @@ def create_mcp(
         description=(
             "POST episode Mentés only when allow_save=true, then re-fetch verify. "
             "Default refuses writes. Prefer snitt_plan_update_episode first. "
-            "A locked field is not written: ok is false when any requested field is locked, and nothing is posted when all are."
+            "A locked field is not written: ok is false when any requested field is locked, and nothing is posted when all are. "
+            "ok is also false when a field that was not requested changed. " + EPISODE_TITLE_RULE
         ),
     )
     def snitt_apply_update_episode(
@@ -1095,6 +1140,7 @@ def create_mcp(
         written_by: str | None = None,
         directed_by: str | None = None,
         original_air_date: str | None = None,
+        asian: bool | None = None,
         slug: str | None = None,
     ) -> dict[str, Any]:
         if not allow_save:
@@ -1113,6 +1159,7 @@ def create_mcp(
                     written_by=written_by,
                     directed_by=directed_by,
                     original_air_date=original_air_date,
+                    asian=asian,
                 )
                 result = client.save_update_episode(plan, allow_save=True, slug=slug)
                 return {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}
@@ -1558,6 +1605,7 @@ def create_mcp(
         mdl_id: str | None = None,
         imdb_id: str | None = None,
         hungarian_title: str | None = None,
+        english_titles: list[str] | None = None,
     ) -> dict[str, Any]:
         try:
             with factory() as client:
@@ -1567,6 +1615,7 @@ def create_mcp(
                     mdl_id=mdl_id,
                     imdb_id=imdb_id,
                     hungarian_title=hungarian_title,
+                    english_titles=english_titles,
                 )
                 return {"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()}
         except _TOOL_ERRORS as exc:
@@ -1586,6 +1635,7 @@ def create_mcp(
         mdl_id: str | None = None,
         imdb_id: str | None = None,
         hungarian_title: str | None = None,
+        english_titles: list[str] | None = None,
         allow_save: bool = False,
     ) -> dict[str, Any]:
         if not allow_save:
@@ -1603,6 +1653,7 @@ def create_mcp(
                     mdl_id=mdl_id,
                     imdb_id=imdb_id,
                     hungarian_title=hungarian_title,
+                    english_titles=english_titles,
                 )
                 result = client.apply_create_sheet(plan, allow_save=True)
                 return {"ok": result.ok, "saved": bool(result.ok), "plan": plan.to_dict(), "result": result.to_dict()}
@@ -1672,6 +1723,7 @@ def create_mcp(
         mdl_id: str | None = None,
         imdb_id: str | None = None,
         hungarian_title: str | None = None,
+        english_titles: list[str] | None = None,
         image_file: str | None = None,
         description: str | None = None,
         genres: list[str] | None = None,
@@ -1686,6 +1738,7 @@ def create_mcp(
                     mdl_id=mdl_id,
                     imdb_id=imdb_id,
                     hungarian_title=hungarian_title,
+                    english_titles=english_titles,
                     image_file=image_file,
                     description=description,
                     genres=genres,
@@ -1710,6 +1763,7 @@ def create_mcp(
         mdl_id: str | None = None,
         imdb_id: str | None = None,
         hungarian_title: str | None = None,
+        english_titles: list[str] | None = None,
         image_file: str | None = None,
         description: str | None = None,
         genres: list[str] | None = None,
@@ -1732,6 +1786,7 @@ def create_mcp(
                     mdl_id=mdl_id,
                     imdb_id=imdb_id,
                     hungarian_title=hungarian_title,
+                    english_titles=english_titles,
                     image_file=image_file,
                     description=description,
                     genres=genres,

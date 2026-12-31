@@ -165,6 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     search_artists = sub.add_parser("search-artists", help="Search artists via /kereses and authors API (read-only)")
     search_artists.add_argument("--q", required=True, help="Artist name query (empty/whitespace refused)")
+    search_artists.add_argument("--surname", help="Surname in --q when it is not the first word")
 
     plan_add_crew = sub.add_parser("plan-add-crew", help="Dry-run new crew form (GET only; no POST)")
     plan_add_crew.add_argument("--slug", required=True)
@@ -176,6 +177,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_add_crew.add_argument("--name", required=True)
     apply_add_crew.add_argument("--job", required=True)
     apply_add_crew.add_argument("--allow-save", action="store_true")
+    apply_add_crew.add_argument("--confirm-new-artist", action="store_true", help="Nobody with the same surname on Snitt is this person")
 
     plan_del_crew = sub.add_parser("plan-delete-crew", help="Dry-run crew Törlés (GET only; no POST)")
     plan_del_crew.add_argument("--slug", required=True)
@@ -196,6 +198,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_add_cast.add_argument("--name", required=True)
     apply_add_cast.add_argument("--role", required=True)
     apply_add_cast.add_argument("--allow-save", action="store_true")
+    apply_add_cast.add_argument("--confirm-new-artist", action="store_true", help="Nobody with the same surname on Snitt is this person")
 
     plan_edit_cast = sub.add_parser("plan-edit-cast", help="Dry-run cast edit for fields still on the live form (GET only)")
     plan_edit_cast.add_argument("--slug", required=True)
@@ -265,6 +268,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan_episode.add_argument("--written-by")
     plan_episode.add_argument("--directed-by")
     plan_episode.add_argument("--original-air-date", help="YYYY-MM-DD")
+    plan_episode.add_argument("--asian", action=argparse.BooleanOptionalAction, help="Override what the sheet's labels say about the title rules")
 
     apply_episode = sub.add_parser("apply-update-episode", help="Save episode Mentés (requires --allow-save)")
     apply_episode.add_argument("--episode-id", type=int, required=True)
@@ -274,6 +278,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_episode.add_argument("--written-by")
     apply_episode.add_argument("--directed-by")
     apply_episode.add_argument("--original-air-date", help="YYYY-MM-DD")
+    apply_episode.add_argument("--asian", action=argparse.BooleanOptionalAction, help="Override what the sheet's labels say about the title rules")
     apply_episode.add_argument("--slug", help="Optional slug for CSRF from sheet")
     apply_episode.add_argument("--allow-save", action="store_true")
 
@@ -389,6 +394,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="IMDb title id or URL. Non-anime Gyártó reads companycredits/?ref_=tt_dt_cmpy, then a background browser if needed",
     )
     plan_create.add_argument("--hungarian-title", help="Official Hungarian title when one exists")
+    plan_create.add_argument("--english-title", action="append", default=[], help="Further English title; repeatable")
 
     apply_create = sub.add_parser("apply-create", help="Create a new sheet (requires --allow-save)")
     apply_create.add_argument("--kind", required=True, choices=("anime", "asian", "english"))
@@ -396,6 +402,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_create.add_argument("--mdl-id")
     apply_create.add_argument("--imdb-id")
     apply_create.add_argument("--hungarian-title")
+    apply_create.add_argument("--english-title", action="append", default=[], help="Further English title; repeatable")
     apply_create.add_argument("--allow-save", action="store_true")
 
     plan_poster = sub.add_parser("plan-poster", help="Dry-run poster plan for an existing sheet (no upload)")
@@ -431,6 +438,7 @@ def _add_full_create_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--mdl-id")
     parser.add_argument("--imdb-id")
     parser.add_argument("--hungarian-title")
+    parser.add_argument("--english-title", action="append", default=[], help="Further English title; repeatable")
     parser.add_argument("--image-file", help="Caller-chosen local poster file")
     parser.add_argument("--description", help="Caller-supplied Hungarian description")
     parser.add_argument("--genre", action="append", default=[], help="Caller genre name; repeatable")
@@ -597,7 +605,7 @@ def main(argv: list[str] | None = None) -> int:
                 artist = client.fetch_artist(args.slug)
                 return _print_json({"ok": True, "artist": artist.to_dict()})
             if args.command == "search-artists":
-                found = client.search_artists(args.q)
+                found = client.search_artists(args.q, surname=args.surname)
                 return _print_json({
                     "ok": True,
                     "q": args.q.strip(),
@@ -605,6 +613,7 @@ def main(argv: list[str] | None = None) -> int:
                     "api_count": len(found["api_matches"]),
                     "search_hits": [hit.to_dict() for hit in found["search_hits"]],
                     "api_matches": [hit.to_dict() for hit in found["api_matches"]],
+                    "surname_matches": [hit.to_dict() for hit in found["surname_matches"]],
                 })
             if args.command == "plan-add-crew":
                 plan = client.plan_add_crew(args.slug, args.name, args.job)
@@ -613,7 +622,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.allow_save:
                     return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
                 plan = client.plan_add_crew(args.slug, args.name, args.job)
-                result = client.apply_add_crew(plan, allow_save=True)
+                result = client.apply_add_crew(plan, allow_save=True, confirm_new_artist=args.confirm_new_artist)
                 return _print_json(
                     {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()},
                     exit_code=0 if result.ok else 1,
@@ -637,7 +646,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not args.allow_save:
                     return _print_json({"ok": False, "error": "Refusing write without --allow-save"}, exit_code=2)
                 plan = client.plan_add_cast(args.slug, args.name, args.role)
-                result = client.apply_add_cast(plan, allow_save=True)
+                result = client.apply_add_cast(plan, allow_save=True, confirm_new_artist=args.confirm_new_artist)
                 return _print_json(
                     {"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()},
                     exit_code=0 if result.ok else 1,
@@ -712,6 +721,7 @@ def main(argv: list[str] | None = None) -> int:
                     written_by=args.written_by,
                     directed_by=args.directed_by,
                     original_air_date=args.original_air_date,
+                    asian=args.asian,
                 )
                 return _print_json({"ok": True, "dry_run": True, "plan": plan.to_dict()})
             if args.command == "apply-update-episode":
@@ -725,6 +735,7 @@ def main(argv: list[str] | None = None) -> int:
                     written_by=args.written_by,
                     directed_by=args.directed_by,
                     original_air_date=args.original_air_date,
+                    asian=args.asian,
                 )
                 result = client.save_update_episode(plan, allow_save=True, slug=args.slug)
                 return _print_json({"ok": result.ok, "plan": plan.to_dict(), "result": result.to_dict()}, exit_code=0 if result.ok else 1)
@@ -867,6 +878,7 @@ def main(argv: list[str] | None = None) -> int:
                     mdl_id=args.mdl_id,
                     imdb_id=args.imdb_id,
                     hungarian_title=args.hungarian_title,
+                    english_titles=args.english_title,
                 )
                 return _print_json({"ok": True, "dry_run": True, "saved": False, "plan": plan.to_dict()})
             if args.command == "apply-create":
@@ -881,6 +893,7 @@ def main(argv: list[str] | None = None) -> int:
                     mdl_id=args.mdl_id,
                     imdb_id=args.imdb_id,
                     hungarian_title=args.hungarian_title,
+                    english_titles=args.english_title,
                 )
                 try:
                     result = client.apply_create_sheet(plan, allow_save=True)
@@ -908,6 +921,7 @@ def main(argv: list[str] | None = None) -> int:
                     mdl_id=args.mdl_id,
                     imdb_id=args.imdb_id,
                     hungarian_title=args.hungarian_title,
+                    english_titles=args.english_title,
                     image_file=args.image_file,
                     description=args.description,
                     genres=args.genre,
@@ -927,6 +941,7 @@ def main(argv: list[str] | None = None) -> int:
                     mdl_id=args.mdl_id,
                     imdb_id=args.imdb_id,
                     hungarian_title=args.hungarian_title,
+                    english_titles=args.english_title,
                     image_file=args.image_file,
                     description=args.description,
                     genres=args.genre,

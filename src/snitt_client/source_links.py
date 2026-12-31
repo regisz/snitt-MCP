@@ -25,8 +25,9 @@ LINK_RULE_NOTE = (
 )
 OTHER_STREAMING = "other streaming"
 OTHER_STREAMING_RULE = (
-    "Other services in the MAL Streaming Platforms box are not added, because MAL does not say whether the title is available in "
-    "Hungary. The plan lists them in skipped_streaming_links. Add one with snitt_apply_link only when the user asks for it."
+    "Other services in the MAL Streaming Platforms box are not added automatically, because MAL does not say whether the title is "
+    "available in Hungary. The plan lists them in skipped_streaming_links. Add one with snitt_apply_link when the title is surely "
+    "available there in Hungary and the URL is its own page, not the service's home page."
 )
 EPISODE_APPLY_REFUSED = (
     "Episode create apply is refused: GET /filmek/<slug>/epizodok/uj and POST /filmek/<slug>/epizodok are verified, "

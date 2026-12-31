@@ -306,8 +306,8 @@ class AniDBClient:
         kanji = episode.get("kanji") or ""
         titles = snitt_episode_title_fields(
             english_title=eng or romaji,
-            original_script_title=kanji or None,
-            original_latin_title=romaji or None,
+            original_script_title=kanji,
+            romaji_title=romaji,
         )
         aired = (episode.get("aired") or "").strip()
         air_iso = None
@@ -321,9 +321,7 @@ class AniDBClient:
             "snitt_fields": {
                 **titles,
                 "original_air_date": air_iso,
-                "original_title_formatted": format_original_title(
-                    latin_title=romaji or eng, script_title=kanji or None
-                ),
+                "original_title_formatted": format_original_title(kanji, romaji),
             },
             "reply": reply.to_dict(),
             "notes": [

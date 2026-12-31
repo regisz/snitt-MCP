@@ -48,7 +48,7 @@ where = ["src"]
 include = ["snitt_client*", "snitt_google_sheets*", "snitt_anidb*", "snitt_crunchyroll*"]
 
 [tool.setuptools.package-data]
-snitt_client = ["data/*.json"]
+snitt_client = ["data/*.json", "data/skills/*/SKILL.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -176,6 +176,8 @@ def test_apply_add_crew_posts_sampled_fields_and_returns_crew() -> None:
             return httpx.Response(200, text=html)
         if path == "/filmek/nyarido-szamitas/kozremukodesek/uj":
             return httpx.Response(200, text=(FIXTURES / "form_crew_nyarido_fragment.html").read_text(encoding="utf-8"))
+        if path in {"/kereses", "/api/authors_with_names_and_birthdays_deathdays.json"}:
+            return httpx.Response(200, text="[]")
         return httpx.Response(404, text="missing")
 
     with SnittClient(cookie_header="browser=test", transport=httpx.MockTransport(handler)) as client:
