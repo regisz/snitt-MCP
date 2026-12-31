@@ -106,11 +106,29 @@ def test_mal_episode_fixture_plans_four_rows() -> None:
     episodes, next_urls = parse_mal_episode_list_html(html, page_url="https://myanimelist.net/anime/55651/episode")
     assert [item["episode_number"] for item in episodes] == [1, 2, 3, 4]
     assert episodes[0]["english_title"] == "Formulas for the Moon and Stars"
-    assert episodes[0]["original_title"].replace("\xa0", " ") == "Tsuki to hoshi no suushiki (月と星の数式)"
+    assert episodes[0]["original_title"] == episodes[0]["fields"]["episode[original_title]"] == "月と星の数式 (Tsuki to hoshi no suushiki)"
+    assert all(item["original_title_note"] is None for item in episodes)
     assert episodes[0]["fields"]["episode[title]"] == ""
     assert episodes[0]["fields"]["episode[original_air_date(1i)]"] == "2023"
     assert episodes[0]["apply_allowed"] is False
     assert next_urls == []
+
+
+def test_mal_episode_without_the_original_script_leaves_the_title_empty() -> None:
+    html = """<table class="episode_list"><tr class="episode-list-data"><td class="episode-number" data-raw="1">1</td>
+        <td class="episode-title"><a>Wind</a><span class="di-ib">Kaze no Uta</span></td></tr></table>"""
+    [episode], _next_urls = parse_mal_episode_list_html(html, page_url="https://myanimelist.net/anime/1/episode")
+    assert episode["original_title"] is None
+    assert episode["fields"]["episode[original_title]"] == ""
+    assert "'Kaze no Uta'" in episode["original_title_note"]
+
+
+def test_mal_recap_badge_is_not_the_original_title() -> None:
+    html = """<table class="episode_list"><tr class="episode-list-data"><td class="episode-number" data-raw="27">27</td>
+        <td class="episode-title fs12"><span class="fl-r di-ib pr4 icon-episode-type-bg">Recap</span><a>Interlude Party</a>
+        <br/><span class="di-ib">Hazama no Utage (狭間の宴)</span></td></tr></table>"""
+    [episode], _next_urls = parse_mal_episode_list_html(html, page_url="https://myanimelist.net/anime/5114/episode")
+    assert episode["original_title"] == "狭間の宴 (Hazama no Utage)"
 
 
 def test_full_create_plan_lists_source_links_and_series_episodes() -> None:

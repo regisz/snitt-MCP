@@ -14,6 +14,7 @@ from snitt_client.episode_titles import (
     format_original_title,
     is_asian_sheet,
     mal_episode_to_snitt_fields,
+    original_title_from_mal,
     parse_snitt_air_date_text,
     validate_original_title,
 )
@@ -219,3 +220,21 @@ def test_episode_plan_checks_the_original_title_by_the_sheet() -> None:
             client.plan_update_episode(1002356, original_title="Matritsa (Матрица)")
     with _titled_episode_client("japán", menu="") as client, pytest.raises(SnittClientError, match="asian=true"):
         client.plan_update_episode(1002356, original_title="少女 (Shoujo)")
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Itazura Ookami to Waraenai Joudan\xa0(いたずら狼と笑えない冗談)", "いたずら狼と笑えない冗談 (Itazura Ookami to Waraenai Joudan)"),
+    ("Shukumei (Zenpen) (宿命(前編))", "宿命(前編) (Shukumei (Zenpen))"),
+    ("いたずら狼 (Itazura Ookami)", "いたずら狼 (Itazura Ookami)"),
+    ("Love Letter (LOVE LETTER)", "LOVE LETTER"),
+    ("Kaze no Uta (Part 1)", None),
+    ("Kaze no Uta", None),
+    ("風の歌", None),
+    ("風 (歌)", None),
+    ("", None),
+    (None, None),
+])
+def test_mal_episode_subtitle_becomes_the_snitt_form(text: str | None, expected: str | None) -> None:
+    assert original_title_from_mal(text) == expected
+    if expected:
+        assert validate_original_title(expected, asian=True) is None

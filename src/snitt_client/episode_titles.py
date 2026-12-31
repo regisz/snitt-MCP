@@ -89,6 +89,24 @@ def format_original_title(native: str | None, romaji: str | None) -> str | None:
     return f"{native} ({romaji})"
 
 
+def original_title_from_mal(text: str | None) -> str | None:
+    """Turn a MAL episode subtitle, ``<romaji> (<original script>)``, into the ``Eredeti cím`` that ``format_original_title`` builds.
+
+    :param str | None text: Subtitle from the MAL episode list.
+    :returns: The formatted title, or None when MAL gives only one of the two parts or it is not clear which part is which.
+    :rtype: str | None
+    """
+    parts = _split_last_parentheses(" ".join((text or "").split()))
+    if parts is None:
+        return None
+    romaji, native = parts
+    if has_non_latin(romaji) and not has_non_latin(native):
+        romaji, native = native, romaji
+    if not has_non_latin(native) and native.casefold() != romaji.casefold():
+        return None
+    return format_original_title(native, romaji)
+
+
 def validate_original_title(value: str, asian: bool) -> str | None:
     """Check the form of an episode's ``Eredeti cím`` by the Snitt help.
 

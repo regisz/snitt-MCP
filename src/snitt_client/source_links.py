@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urljoin, urlparse
 from bs4 import BeautifulSoup
 
 from snitt_client.create_sources import MalAnimeRecord, SourceClient, SourceReadError, parse_mal_aired_start
+from snitt_client.episode_titles import original_title_from_mal
 
 LINK_RULE: tuple[str, ...] = (
     "MAL",
@@ -202,7 +203,7 @@ def parse_mal_episode_list_html(html: str, *, page_url: str) -> tuple[list[dict[
     """Parse ``table.episode_list`` rows and pagination links.
 
     Verified row markup on 2026-12-22: ``tr.episode-list-data``, ``td.episode-number``, ``td.episode-title a``, ``span.di-ib``, and
-    ``td.episode-aired``.
+    ``td.episode-aired``. MAL writes ``<romaji> (<original script>)``; the planned Eredeti cím is ``<original script> (<romaji>)``.
 
     :param str html: MAL episode list HTML.
     :param str page_url: URL of this list page, used to resolve pagination hrefs.
@@ -220,12 +221,13 @@ def parse_mal_episode_list_html(html: str, *, page_url: str) -> tuple[list[dict[
         number = int(raw_number)
         title_cell = row.select_one("td.episode-title")
         english = ""
-        original = ""
+        mal_original = ""
         if title_cell is not None:
             link = title_cell.select_one("a")
             english = link.get_text(" ", strip=True) if link else ""
-            span = title_cell.select_one("span.di-ib")
-            original = span.get_text(" ", strip=True) if span else ""
+            span = title_cell.select_one("span.di-ib:not(.icon-episode-type-bg)")  # That class is the Filler or Recap badge.
+            mal_original = " ".join(span.get_text(" ", strip=True).split()) if span else ""
+        original = original_title_from_mal(mal_original)
         aired = row.select_one("td.episode-aired")
         aired_text = aired.get_text(" ", strip=True) if aired else ""
         fields = {
@@ -233,7 +235,7 @@ def parse_mal_episode_list_html(html: str, *, page_url: str) -> tuple[list[dict[
             "episode[is_special]": "0",
             "episode[title]": "",
             "episode[english_title]": english,
-            "episode[original_title]": original,
+            "episode[original_title]": original or "",
             "episode[written_by]": "",
             "episode[directed_by]": "",
         }
@@ -247,7 +249,11 @@ def parse_mal_episode_list_html(html: str, *, page_url: str) -> tuple[list[dict[
             {
                 "episode_number": number,
                 "english_title": english or None,
-                "original_title": original or None,
+                "original_title": original,
+                "original_title_note": (
+                    f"MAL gives {mal_original!r}, which does not have both the original script and the transcription; use AniDB."
+                    if mal_original and not original else None
+                ),
                 "aired_text": aired_text or None,
                 "hungarian_title": None,
                 "fields": fields,
