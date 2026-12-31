@@ -98,7 +98,8 @@ Ha a mű egy szolgáltatónál Magyarországon is nézhető, a Snitt streamingje
 
 ## Amit csak a Snitt adminjai tudnak
 
-Zárolt mező javítása, az évadok összekötése („Folytatások”) és a szereplők sorrendje. Ezekhez hibajelzés kell az adatlapról, forrással. Írd meg a szövegét,
+Zárolt mező javítása, az évadok összekötése („Folytatások”) és a szereplők sorrendje. Ezekhez hibajelzés kell az adatlapról
+(`https://snitt.hu/filmek/<slug>/hibak/uj`, művésznél `https://snitt.hu/muveszek/<slug>/hibak/uj`), forrással. A linket írd a szöveg fölé. Írd meg a szövegét,
 de beküldeni csak Balázs jóváhagyásával szabad.
 
 ## Hivatalos súgó

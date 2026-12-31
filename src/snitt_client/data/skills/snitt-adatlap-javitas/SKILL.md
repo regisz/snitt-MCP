@@ -132,6 +132,10 @@ A szolgáltatót csak akkor vedd fel, ha biztosan ő forgalmazza Magyarországon
   - **Hibajavítás** (pl. epizód zárolt mezője): az admin csak jóváhagyja, a rendszer automatikusan átírja. A javítandó mezőbe (pl. „Eredeti cím (itt javítandó)”) a **HELYES, végleges érték** kerül, pontosan úgy, ahogy az adatlapon meg kell jelennie. A „Megjegyzés a javításhoz” mezőbe csak a rövid indoklás vagy forrás kerül (nem kötelező). Soha ne a rossz értéket írd a mezőbe, és ne a megjegyzésbe a jót.
   - Hibajavítás szövegének formája: `Mező: <helyes érték>` és külön sorban `Megjegyzés: <forrás/indoklás>`, epizódonként a javítás linkjével.
   - **Hibajelentés**: kézzel dolgozzák fel, szabad szöveg.
+- **Beküldési link.** Minden hibajelentés szövege fölé írd oda, hol lehet beküldeni:
+  - film vagy sorozat: `https://snitt.hu/filmek/<slug>/hibak/uj`
+  - művész: `https://snitt.hu/muveszek/<slug>/hibak/uj`
+- **Forrás.** A hibajelentés szövegében mindig legyen forrás, lehetőleg linkkel, mert az űrlap minden esetben kéri. Ha nincs forrásod, ne találj ki: jelezd a felhasználónak, hogy hiányzik.
 - Minden problémáról külön jelentést írj.
 - Tegező hangnemben, tényeket közölj, ne utasítsd az admint.
 - A javaslatot ebben a stílusban írd: „Szerintem akkor a jelenlegi X-et lenne érdemes megtartani és átnevezni Y-ra, és akkor a születésnap megmarad.”
@@ -156,7 +160,8 @@ A zárójelentést NEM írhatod emlékezetből. A végén az alábbiakat ebben a
    - a rész nem lett-e „spec”.
 
    **Ázsiai/nem ázsiai:** nézd át, hogy [ÁZSIAI] szabályt csak ázsiai lapon alkalmaztál-e, nem ázsiain pedig egyiket sem.
-10. **Hibajavítás-szövegek:** ha írtál ilyet, ellenőrizd, hogy a mezőbe szánt érték a helyes, végleges érték-e, és a megjegyzésben csak forrás/indoklás van-e.
+10. **Hibajelentések:** mindegyik fölött ott van-e a beküldési link a helyes sluggal, és van-e a szövegében forrás.
+    **Hibajavítás-szövegek:** ha írtál ilyet, ellenőrizd, hogy a mezőbe szánt érték a helyes, végleges érték-e, és a megjegyzésben csak forrás/indoklás van-e.
 11. **Kétség:** ha bármelyik ponton bizonytalan vagy, ne írd a jelentésbe „kész”-ként; jelezd nyitott kérdésként.
 
 ## 10. Zárójelentés formája
@@ -165,7 +170,7 @@ Rövid, tagolt összefoglaló magyarul:
 
 - **Elvégezve:** linkek, streaming, szereplők (darabszám), stáb (darabszám), epizódok, trailer, plakát.
 - **Kihagyva:** elemek okkal.
-- **Hibajelentést igényel:** külön pontokban. Ha kéri, megírod a szöveget.
+- **Hibajelentést igényel:** külön pontokban, mindegyiknél a beküldési linkkel (8. pont). Ha kéri, megírod a szöveget.
 - **Rád vár:** például trailer nyelve vagy a plakát jóváhagyása.
 
 A végén egy sor: „Önellenőrzés: friss lekérdezésekkel egyeztetve, eltérés nincs”. Vagy ha van eltérés, sorold fel.
