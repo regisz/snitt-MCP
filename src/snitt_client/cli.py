@@ -407,8 +407,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     plan_poster = sub.add_parser("plan-poster", help="Dry-run poster plan for an existing sheet (no upload)")
     plan_poster.add_argument("--slug", required=True)
-    plan_poster.add_argument("--mal-id", type=int, help="Optional MAL anime id; image_url is a candidate only")
-    plan_poster.add_argument("--image-url", help="Caller-chosen candidate image URL")
+    plan_poster.add_argument("--mal-id", type=int, help="MAL anime id; its large image is used when no URL or file is given")
+    plan_poster.add_argument("--image-url", help="https image URL; downloaded only by apply-poster")
     plan_poster.add_argument("--image-file", help="Caller-chosen local image file")
 
     apply_poster = sub.add_parser("apply-poster", help="Upload a poster (requires --allow-save)")

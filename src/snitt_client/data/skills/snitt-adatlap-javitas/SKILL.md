@@ -113,7 +113,9 @@ A szolgáltatót csak akkor vedd fel, ha biztosan ő forgalmazza Magyarországon
   - Ha a válaszában nem említ feliratot, felirat nélkül veszed fel, és ezt jelzed.
   - A trailer utólag nem szerkeszthető.
 - **Plakát.** Előbb futtasd a `snitt_list_posters` lekérdezést. Ha van plakát, nem kell másik.
-  - Ha nincs, az `apply_poster` csak a felhasználó gépén lévő helyi képfájllal működik, URL-lel nem. Kérd tőle a fájlt.
+  - Ha nincs, az `apply_poster` eszköznek elég egy kép-URL (`image_url`, csak https) vagy a `mal_id`: utóbbinál a MAL nagy méretű képét tölti fel. Helyi fájl (`image_file`) is megadható. A kép JPG, PNG vagy WEBP lehet, legfeljebb 5 MB.
+  - Előbb futtasd a `snitt_plan_poster` lekérdezést: a `chosen` mutatja, melyik kép menne fel. A linkjét tedd a tervbe, hogy a felhasználó megnézhesse, és csak a jóváhagyása után töltsd fel.
+  - Az eszköz nem tudja, hivatalos-e a plakát. Ha a kép nem az (lásd a 11. részt), vagy nem ehhez az évadhoz való, kérj másikat.
 
 ## 8. Hibajelentések (admin: Gwener)
 
@@ -156,7 +158,7 @@ Rövid, tagolt összefoglaló magyarul:
 - **Elvégezve:** linkek, streaming, szereplők (darabszám), stáb (darabszám), epizódok, trailer, plakát.
 - **Kihagyva:** elemek okkal.
 - **Hibajelentést igényel:** külön pontokban. Ha kéri, megírod a szöveget.
-- **Rád vár:** például trailer nyelve vagy plakátfájl.
+- **Rád vár:** például trailer nyelve vagy a plakát jóváhagyása.
 
 A végén egy sor: „Önellenőrzés: friss lekérdezésekkel egyeztetve, eltérés nincs”. Vagy ha van eltérés, sorold fel.
 

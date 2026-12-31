@@ -72,10 +72,12 @@ snitt plan-repair --slug suisei-no-gargantia --premiere 2013-04-07 --only premie
 snitt apply-full-create --kind anime --mal-id 55651
 snitt apply-repair --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
 
-# dry-run poster plan (GET form; MAL image_url is a candidate only; no upload)
+# dry-run poster plan (GET form; no download, no upload); with only --mal-id the large MAL image is chosen
 snitt plan-poster --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
 # apply-poster without --allow-save refuses and does not upload
 snitt apply-poster --slug tonikaku-kawaii-joshikou-hen-2023 --image-file ./poster.jpg
+# with --allow-save it downloads an https URL (or the large MAL image of --mal-id), uploads it, and deletes the temporary file
+snitt apply-poster --slug tonikaku-kawaii-joshikou-hen-2023 --mal-id 55651
 snitt list-descriptions --slug nyarido-szamitas
 
 # streaming + links (GET / dry-run; no POST)
@@ -139,7 +141,7 @@ snitt apply-mark-watched --slug grancrest-senki --episode-label "1x01"
       "command": "/home/balage/devel-magan/snitt-mcp/.venv/bin/snitt-mcp",
       "args": [],
       "env": {
-        "SNITT_MCP_CATALOG_REV": "62"
+        "SNITT_MCP_CATALOG_REV": "63"
       }
     },
     "snitt-sheets": {
@@ -171,7 +173,7 @@ Optional: `SNITT_COOKIE` / `GOOGLE_SHEETS_SERVICE_ACCOUNT_FILE` / AniDB ENV unde
 
 4. Reload MCP / restart Cursor; tools under `snitt`, `snitt-sheets`, `snitt-anidb`, and `snitt-crunchyroll`.
 
-When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `62` because of `snitt_guide`, the title and new-artist checks, and `english_titles`) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
+When tools are added, tool annotations change, or initialize instructions or tool descriptions change, bump local `mcp.json` `snitt.env.SNITT_MCP_CATALOG_REV` (example uses `63` because a poster can come from a URL or a MAL id) so Cursor invalidates a stale `tools/list` fingerprint — Reload alone may not rediscover.
 
 ## MCP for an unattended agent (home server)
 
@@ -305,8 +307,8 @@ The initialize instructions are short and point to `snitt_guide`. The tool descr
 | `snitt_apply_delete_review` | gated DELETE (`allow_save=true`) |
 | `snitt_plan_create_sheet` | dry-run new sheet from MAL / MyDramaList / IMDb; sheet rules; no POST |
 | `snitt_apply_create_sheet` | gated POST `/filmek` (`allow_save=true`); search refuse; 302 Location verify; sheet rules |
-| `snitt_plan_poster` | dry-run poster form GET; MAL `image_url` candidate only; no upload |
-| `snitt_apply_poster` | gated multipart POST (`allow_save=true`); refuse if poster exists; 302 + cover verify |
+| `snitt_plan_poster` | dry-run poster form GET; `chosen` is the image that apply would use; no download, no upload |
+| `snitt_apply_poster` | gated multipart POST (`allow_save=true`) of `image_file`, an https `image_url`, or the large MAL image of `mal_id`; refuse if poster exists; 302 + cover verify |
 | `snitt_plan_full_create` | dry-run create, then the same repair plan for the sheet create would produce; sheet rules; no POST |
 | `snitt_apply_full_create` | gated create, then the existing repair path (`allow_save=true`); episode create refuses; sheet rules |
 | `snitt_plan_repair` | dry-run existing-sheet repair; lists missing source links; optional `imdb_id`, `premiere` and `only`; sheet rules; no new sheet; no POST |

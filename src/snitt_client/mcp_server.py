@@ -202,6 +202,10 @@ TRAILER_RULE = (
     "Only a YouTube URL works. Give voice (spoken language) and subtitle (only when the video has subtitles) as Hungarian language "
     "names, such as japán or angol. Do not guess the video or its languages."
 )
+POSTER_IMAGE_RULE = (
+    "image_file (a local path) or image_url (https only), else the large MAL image of mal_id. It is not checked whether it is an official "
+    "poster, so look at it first."
+)
 ARTIST_CHECK_RULE = (
     "The name is searched first. When nobody has exactly this name but the surname is on Snitt, nothing is saved and candidates lists the "
     "possible other spellings; pass confirm_new_artist=true only when none of them is this person. Two artist pages with the same name are "
@@ -1663,8 +1667,8 @@ def create_mcp(
     @mcp.tool(
         name="snitt_plan_poster",
         description=(
-            "Dry-run poster plan for an existing sheet slug. GET form only. "
-            "MAL image_url is a candidate, not a verified official poster. No upload."
+            "Dry-run poster plan for an existing sheet slug. GET form only; no download and no upload. chosen is the image that apply would "
+            "use: " + POSTER_IMAGE_RULE
         ),
     )
     def snitt_plan_poster(
@@ -1683,7 +1687,8 @@ def create_mcp(
     @mcp.tool(
         name="snitt_apply_poster",
         description=(
-            "POST a poster only when allow_save=true, with a local image_file, if the sheet has no poster yet. "
+            "POST a poster only when allow_save=true, if the sheet has no poster yet. The image is " + POSTER_IMAGE_RULE + " A URL is "
+            "downloaded to a temporary file, checked by its content (JPG, PNG, or WEBP, up to 5 MB), and deleted at the end. "
             "Success is 302 to the sheet and a /system/covers/ image. Default refuses writes."
         ),
     )

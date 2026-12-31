@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import re
+import tempfile
+import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin, urlparse
@@ -11,7 +14,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from snitt_client.client import SnittClient, SnittClientError
-from snitt_client.create_sources import SourceClient, SourceReadError
+from snitt_client.create_sources import SOURCE_USER_AGENT, SourceClient, SourceReadError
 from snitt_client.models import PosterPlan, SaveResult
 
 POSTER_POST_VERIFIED = (
@@ -23,6 +26,11 @@ _SHEET_SLUG_RE = re.compile(r"^/filmek/([^/?#]+)/?$")
 _LABEL_MAX_BYTES = 5 * 1024 * 1024
 _JPEG_MAGIC = b"\xff\xd8\xff"
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+_DOWNLOAD_TIMEOUT = httpx.Timeout(15.0)
+_DOWNLOAD_MAX_SECONDS = 60
+_DOWNLOAD_MAX_REDIRECTS = 5
+_MAL_IMAGE_RE = re.compile(r"^(https://cdn\.myanimelist\.net/images/anime/\d+/\d+)[a-z]?\.(?:jpg|webp)(?:\?.*)?$")
+_URL_SOURCES = frozenset({"caller_image_url", "mal_image_url"})
 _CONTENT_TYPES = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 
 
@@ -37,14 +45,13 @@ def plan_poster(
 ) -> PosterPlan:
     """GET the poster form and build a dry-run plan. Does not upload.
 
-    MAL ``image_url`` is offered only as a candidate. The caller chooses the file
-    with ``image_url`` or ``image_file``. Neither choice is treated as a verified
-    official poster.
+    The poster is ``image_file``, else ``image_url``, else the large MAL image of ``mal_id``. An image from a URL is downloaded only by the
+    apply. None of them is treated as a verified official poster.
 
     :param SnittClient client: Logged-in Snitt client used for the form GET.
     :param str slug: Existing sheet slug.
-    :param int | None mal_id: Optional MAL anime id whose image_url is a candidate.
-    :param str | None image_url: Caller-chosen candidate URL.
+    :param int | None mal_id: Optional MAL anime id. Its large image is used when no URL or file is given.
+    :param str | None image_url: Caller-chosen https image URL.
     :param str | None image_file: Caller-chosen local file path.
     :param httpx.BaseTransport | None source_transport: Optional MAL HTTP transport.
     :rtype: PosterPlan
@@ -65,25 +72,32 @@ def plan_poster(
                 mal = sources_http.fetch_mal_anime(mal_id)
             except SourceReadError as exc:
                 raise SnittClientError(str(exc)) from exc
+        large_url = mal_large_image_url(mal.image_url)
         if mal.image_url:
             candidate = {
                 "source": "mal",
                 "mal_id": mal.mal_id,
                 "image_url": mal.image_url,
+                "large_image_url": large_url,
                 "official_poster_verified": False,
                 "note": "MAL image_url is a candidate file only, not a verified official Snitt poster.",
             }
-            sources_note = f"MAL {mal.mal_id} image_url offered as a candidate; caller must choose."
+            sources_note = (
+                f"MAL {mal.mal_id} large image {large_url} is used when no image_url or image_file is given." if large_url
+                else f"MAL {mal.mal_id} image {mal.image_url} has no known large version; pass image_url to use it."
+            )
         else:
             sources_note = f"MAL {mal.mal_id} page had no verified image_url; no candidate offered."
     chosen = _chosen_file(image_url=image_url, image_file=image_file)
+    if chosen is None and candidate and candidate["large_image_url"]:
+        chosen = _url_choice("mal_image_url", candidate["large_image_url"])
     notes = [
-        "Poster upload is separate from create. Apply needs allow_save and a caller-chosen local image_file.",
+        "Poster upload is separate from create. Apply needs allow_save and an image: image_file, image_url, or mal_id.",
         "Form label: Kép (legfeljebb 5 MB, JPG, PNG vagy WEBP). cover[image] is required.",
         "Modal GET has no authenticity_token; the full-page GET used here includes hidden authenticity_token.",
         "Help text on milyen-plakatot-tolthetek-fel is content guidance; this plan does not judge official status.",
         sources_note,
-        "Caller choice is recorded only when image_url or image_file is passed. MAL candidate is not auto-selected.",
+        "The plan downloads nothing. Apply downloads a URL, checks from its content that it is JPG, PNG, or WEBP up to 5 MB, and deletes it.",
         "Apply refuses when the sheet coverbox or poster list already has a /system/covers/ image.",
         POSTER_POST_VERIFIED,
     ]
@@ -113,8 +127,8 @@ def plan_poster(
 def apply_poster(client: SnittClient, plan: PosterPlan, *, allow_save: bool) -> SaveResult:
     """POST the verified multipart poster form, then re-fetch the sheet cover.
 
-    Refuses without allow_save, without a local image_file, and when the sheet
-    already has a poster. Success is the verified 302 Location sheet plus a
+    Refuses without allow_save, without a chosen image, and when the sheet
+    already has a poster. An image URL is downloaded to a temporary file, which is deleted at the end. Success is the verified 302 Location sheet plus a
     ``/system/covers/`` image in ``div.coverbox``.
 
     :param SnittClient client: Logged-in Snitt client.
@@ -125,13 +139,34 @@ def apply_poster(client: SnittClient, plan: PosterPlan, *, allow_save: bool) -> 
     if not allow_save:
         raise SnittClientError("Refusing save: pass allow_save=True only with explicit permission.")
     chosen = plan.chosen or {}
-    if chosen.get("source") != "caller_image_file":
-        raise SnittClientError("Refusing poster upload: apply needs a caller-chosen local image_file from the Mentés sample.")
-    if not chosen.get("label_type_ok") or not chosen.get("label_size_ok"):
-        raise SnittClientError("Refusing poster upload: local file is outside the form label JPG/PNG/WEBP and 5 MB.")
+    from_url = chosen.get("source") in _URL_SOURCES
+    if not from_url and chosen.get("source") != "caller_image_file":
+        raise SnittClientError("Refusing poster upload: pass image_file, image_url, or a mal_id whose page has an image.")
+    if not from_url:
+        _require_label_limits(chosen)
     existing = existing_poster_urls(client, plan.slug)
     if existing:
         raise SnittClientError(f"Refusing poster upload: sheet already has a poster {existing[0]}.")
+    if not from_url:
+        return _upload_poster(client, plan)
+    with tempfile.TemporaryDirectory(prefix="snitt-poster-") as folder:
+        path = download_poster(chosen["value"], Path(folder), transport=client.source_transport)
+        downloaded = _chosen_file(image_url=None, image_file=str(path)) or {}
+        _require_label_limits(downloaded)
+        result = _upload_poster(client, replace(plan, chosen=downloaded))
+    result.verify_details.update(
+        image_url=chosen["value"], downloaded_bytes=downloaded["bytes"], detected_type=downloaded["detected_type"],
+    )
+    return result
+
+
+def _require_label_limits(chosen: dict[str, Any]) -> None:
+    if not chosen.get("label_type_ok") or not chosen.get("label_size_ok"):
+        raise SnittClientError("Refusing poster upload: the image is outside the form label JPG/PNG/WEBP and 5 MB.")
+
+
+def _upload_poster(client: SnittClient, plan: PosterPlan) -> SaveResult:
+    """POST the local file of ``plan.chosen`` and read the cover back."""
     form_fields, file_part = _poster_post_parts(client, plan)
     response = client._client.post(plan.path, data=form_fields, files=file_part, follow_redirects=False)
     location = response.headers.get("location")
@@ -165,6 +200,57 @@ def apply_poster(client: SnittClient, plan: PosterPlan, *, allow_save: bool) -> 
         verified=verified,
         verify_details=details,
     )
+
+
+def mal_large_image_url(image_url: str | None) -> str | None:
+    """Return the large version of a MAL anime image: ``.../136453.jpg`` → ``.../136453l.jpg``.
+
+    :param str | None image_url: Image URL from the MAL page.
+    :returns: The URL, or None when the address is not a MAL anime image.
+    :rtype: str | None
+    """
+    match = _MAL_IMAGE_RE.match(image_url or "")
+    return f"{match.group(1)}l.jpg" if match else None
+
+
+def download_poster(url: str, folder: Path, *, transport: httpx.BaseTransport | None = None) -> Path:
+    """Download an image into ``folder``. No Snitt cookie is sent, and the content decides about type and size.
+
+    :param str url: https image URL. Every redirect must be https too.
+    :param Path folder: Existing folder for the file.
+    :param httpx.BaseTransport | None transport: Optional HTTP transport (tests).
+    :returns: Path of the file, named after the detected type.
+    :rtype: Path
+    :raises SnittClientError: When the download fails, takes too long, is over 5 MB, or is not a JPG, PNG, or WEBP image.
+    """
+    deadline = time.monotonic() + _DOWNLOAD_MAX_SECONDS
+    data = bytearray()
+    try:
+        with httpx.Client(timeout=_DOWNLOAD_TIMEOUT, transport=transport, headers={"User-Agent": SOURCE_USER_AGENT}) as http:
+            for _hop in range(_DOWNLOAD_MAX_REDIRECTS + 1):
+                with http.stream("GET", _https_url(url)) as response:
+                    if response.is_redirect:
+                        url = urljoin(url, response.headers["location"])
+                        continue
+                    if response.status_code != 200:
+                        raise SnittClientError(f"Poster download failed: HTTP {response.status_code} for {url}")
+                    for chunk in response.iter_bytes():
+                        data += chunk
+                        if len(data) > _LABEL_MAX_BYTES:
+                            raise SnittClientError(f"Poster download refused: {url} is over 5 MB.")
+                        if time.monotonic() > deadline:
+                            raise SnittClientError(f"Poster download refused: {url} took over {_DOWNLOAD_MAX_SECONDS} seconds.")
+                    break
+            else:
+                raise SnittClientError(f"Poster download failed: more than {_DOWNLOAD_MAX_REDIRECTS} redirects.")
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        raise SnittClientError(f"Poster download failed for {url}: {exc or type(exc).__name__}") from exc
+    kind = _image_kind(bytes(data))
+    if kind is None:
+        raise SnittClientError(f"Poster download refused: the content of {url} is not a JPG, PNG, or WEBP image.")
+    path = folder / f"poster.{'jpg' if kind == 'jpeg' else kind}"
+    path.write_bytes(data)
+    return path
 
 
 def existing_poster_urls(client: SnittClient, slug: str) -> list[str]:
@@ -271,17 +357,20 @@ def _normalize_slug(slug: str) -> str:
     return value
 
 
+def _https_url(url: str) -> str:
+    parsed = urlparse(url.strip())
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise SnittClientError(f"Only an https image URL is accepted, not {url!r}.")
+    return url.strip()
+
+
+def _url_choice(source: str, url: str) -> dict[str, Any]:
+    return {"source": source, "value": _https_url(url), "official_poster_verified": False, "downloaded": False}
+
+
 def _chosen_file(*, image_url: str | None, image_file: str | None) -> dict[str, Any] | None:
     if image_url:
-        parsed = urlparse(image_url.strip())
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            raise SnittClientError(f"image_url must be an http(s) URL: {image_url!r}")
-        return {
-            "source": "caller_image_url",
-            "value": image_url.strip(),
-            "official_poster_verified": False,
-            "downloaded": False,
-        }
+        return _url_choice("caller_image_url", image_url)
     if image_file:
         path = Path(image_file).expanduser()
         if not path.is_file():
