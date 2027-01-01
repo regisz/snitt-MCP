@@ -15,10 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = "https://snitt.hu/filmek/fangkai-nage-nuwu"
 
 
-def test_the_project_skill_is_a_link_to_the_packaged_file() -> None:
-    link = ROOT / ".claude" / "skills" / SKILL_NAME / "SKILL.md"
-    assert link.is_symlink()
-    assert link.resolve() == SKILL_PATH
+def test_the_project_skill_points_to_the_packaged_file() -> None:
+    """A symlink would be a broken skill on Windows, where Git checks it out as a text file."""
+    skill = ROOT / ".claude" / "skills" / SKILL_NAME / "SKILL.md"
+    assert not skill.is_symlink()
+    text, packaged = skill.read_text(encoding="utf-8"), SKILL_PATH.read_text(encoding="utf-8")
+    header = packaged[: packaged.index("\n---\n") + len("\n---\n")]
+    assert header.startswith("---\nname: ") and text.startswith(header)
+    assert f"`{SKILL_PATH.relative_to(ROOT).as_posix()}`" in text and "`snitt_guide`" in text
     package_data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["setuptools"]["package-data"]["snitt_client"]
     package = ROOT / "src" / "snitt_client"
     assert SKILL_PATH in {path for pattern in package_data for path in package.glob(pattern)}

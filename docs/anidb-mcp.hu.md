@@ -43,7 +43,7 @@ Nem titkos azonosítók (ENV vagy `~/.config/snitt/anidb.cfg`):
 
 1. **A folyamat memóriája** — az `anidb_set_password` MCP-eszköz (csak `{ok, ready}` a válasza; a jelszót nem írja ki és nem naplózza), vagy ha ebben a folyamatban már betöltődött.
 2. **Secret Service / KWallet** — előbb `secret-tool` (libsecret), aztán tartalékként `kwallet-query`.
-3. **Helyi fájl** — `~/.config/snitt/anidb.pass` (sima szöveg, **`0600`** jog kötelező; ha más is olvashatja, elutasítja). Ez nem azonos az azonosítókat tartalmazó `anidb.cfg` fájllal.
+3. **Helyi fájl** — `~/.config/snitt/anidb.pass` (sima szöveg, **`0600`** jog kötelező; ha más is olvashatja, elutasítja). Windowson ehelyett a fájl hozzáférési listáját (ACL) nézi: csak neked, a SYSTEM-nek és a rendszergazdáknak lehet hozzáférése. Ez nem azonos az azonosítókat tartalmazó `anidb.cfg` fájllal.
 4. **`getpass`** — csak interaktív parancssorban (`AniDBClient(interactive=True)` / `snitt-anidb session-status`).
 5. **Elavult végső lehetőség:** `ANIDB_PASS` vagy a cfg `pass`/`password` mezője — még beolvassa, de új beállításhoz ne használd.
 
@@ -86,6 +86,13 @@ Ha a Secret Service üres, natív KWallet-bejegyzés is használható: tárca `k
 ```bash
 install -m 600 /dev/null ~/.config/snitt/anidb.pass
 # a weboldal jelszava egyedül, egy sorban (idézőjel nélkül); soha ne commitold
+```
+
+Windowson (PowerShell); a felhasználói mappádban lévő fájl jogai általában eleve megfelelők:
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.config\snitt"
+notepad "$env:USERPROFILE\.config\snitt\anidb.pass"
 ```
 
 Azonosító cfg (jelszó nélkül):

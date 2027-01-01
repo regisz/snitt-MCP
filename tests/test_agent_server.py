@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
 import pytest
 
+from snitt_anidb.windows_acl import is_private_file
 from snitt_client.agent_keys import AgentStore
 from snitt_client.agent_server import SNITT_PATH_RE, SOURCE_HOSTS, ReadOnlyTransport, redact
 from snitt_client.client import SnittClient, SnittClientError
@@ -72,6 +75,24 @@ def test_key_file_is_private_and_has_no_key(tmp_path: Path) -> None:
         store.add_key("Simeon")
     store.set_saves_paused(True)
     path = tmp_path / "state" / "agent.json"
-    assert path.stat().st_mode & 0o777 == 0o600 and path.parent.stat().st_mode & 0o777 == 0o700
+    if sys.platform == "win32":
+        assert is_private_file(path) and is_private_file(path.parent)
+    else:
+        assert path.stat().st_mode & 0o777 == 0o600 and path.parent.stat().st_mode & 0o777 == 0o700
     assert key not in path.read_text(encoding="utf-8")
     assert len(store.read()["keys"]) == 1 and store.saves_paused()
+
+
+def test_parallel_edits_wait_for_each_other(tmp_path: Path) -> None:
+    names = [f"agent-{number}" for number in range(12)]
+    with ThreadPoolExecutor(max_workers=len(names)) as pool:
+        list(pool.map(lambda name: AgentStore(tmp_path / "state").add_key(name), names))
+    assert sorted(row["name"] for row in AgentStore(tmp_path / "state").read()["keys"].values()) == sorted(names)
+
+
+def test_lock_is_released_after_a_failed_edit(tmp_path: Path) -> None:
+    store = AgentStore(tmp_path / "state")
+    with pytest.raises(RuntimeError, match="stop"), store.edit() as data:
+        data["saves_paused"] = True
+        raise RuntimeError("stop")
+    assert store.saves_paused() is False

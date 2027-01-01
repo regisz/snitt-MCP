@@ -191,7 +191,8 @@ Two skills are in `.claude/skills/`, where Claude Code, Cursor, and Grok Build l
 
 - `snitt-adatlap`: tag rules, which crew to add, and Balázs's decisions.
 - `snitt-adatlap-javitas`: the step-by-step repair of a sheet, with a self-check at the end. The file is
-  `src/snitt_client/data/skills/snitt-adatlap-javitas/SKILL.md`, inside the package, so the home server has it too; `.claude/skills/` has a link to it.
+  `src/snitt_client/data/skills/snitt-adatlap-javitas/SKILL.md`, inside the package, so the home server has it too. The file in `.claude/skills/` only points to it
+  (not a symlink, because Git on Windows does not create one by default); its header must match, and a test checks that.
   Other clients get the same text from the `snitt_guide` tool and the `snitt-adatlap-javitas` prompt (argument: `url`).
 
 ## Sheet rules

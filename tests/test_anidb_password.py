@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -77,11 +79,31 @@ def test_lookup_kwallet_success(monkeypatch: pytest.MonkeyPatch) -> None:
     assert lookup_kwallet("testuser") == "kwallet-secret"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX mode bits")
 def test_read_pass_file_requires_0600(tmp_path: Path) -> None:
     path = tmp_path / "anidb.pass"
     path.write_text("file-secret\n", encoding="utf-8")
     os.chmod(path, 0o644)
     assert read_pass_file(path) is None
+    os.chmod(path, 0o600)
+    assert read_pass_file(path) == "file-secret"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows ACL")
+@pytest.mark.parametrize("sid", ["S-1-5-32-545", "S-1-1-0"], ids=["Users", "Everyone"])
+def test_read_pass_file_rejects_access_for_others_on_windows(tmp_path: Path, sid: str) -> None:
+    path = tmp_path / "anidb.pass"
+    path.write_text("file-secret\n", encoding="utf-8")
+    assert read_pass_file(path) == "file-secret"
+    subprocess.run(["icacls", str(path), "/grant", f"*{sid}:(R)"], check=True, capture_output=True)
+    assert read_pass_file(path) is None
+    subprocess.run(["icacls", str(path), "/remove:g", f"*{sid}"], check=True, capture_output=True)
+    assert read_pass_file(path) == "file-secret"
+
+
+def test_read_pass_file_ignores_byte_order_mark(tmp_path: Path) -> None:
+    path = tmp_path / "anidb.pass"
+    path.write_text("file-secret\n", encoding="utf-8-sig")
     os.chmod(path, 0o600)
     assert read_pass_file(path) == "file-secret"
 

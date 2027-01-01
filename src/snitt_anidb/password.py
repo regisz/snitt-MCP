@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 # libsecret attributes for ``secret-tool store|lookup``
@@ -71,7 +72,7 @@ def _helper_env() -> dict[str, str]:
     :rtype: dict[str, str]
     """
     env = dict(os.environ)
-    if env.get("DBUS_SESSION_BUS_ADDRESS"):
+    if env.get("DBUS_SESSION_BUS_ADDRESS") or not hasattr(os, "getuid"):  # no per-user bus on Windows
         return env
     uid = os.getuid()
     runtime = Path(env.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}")
@@ -219,10 +220,28 @@ def lookup_kwallet(username: str) -> str | None:
     return secret or None
 
 
-def read_pass_file(path: Path | None = None) -> str | None:
-    """Read ``~/.config/snitt/anidb.pass`` when mode is owner-only (``0600``-class).
+def _is_owner_only(path: Path) -> bool:
+    """Return whether other users have no access to ``path``.
 
-    Rejects the file if group/other permission bits are set. Does not create the file.
+    POSIX: no group/other permission bits. Windows: the ACL grants access only to the
+    current user, SYSTEM and Administrators.
+
+    :param Path path: Existing file.
+    :rtype: bool
+    :raises OSError: If the permissions cannot be read.
+    """
+    if sys.platform == "win32":
+        from snitt_anidb.windows_acl import is_private_file
+
+        return is_private_file(path)
+    return not path.stat().st_mode & _INSECURE_MODE_MASK
+
+
+def read_pass_file(path: Path | None = None) -> str | None:
+    """Read ``~/.config/snitt/anidb.pass`` when only its owner has access (``0600``-class).
+
+    Rejects the file if other users have access. Does not create the file.
+    A UTF-8 byte order mark, which some Windows editors write, is not part of the password.
 
     :param Path | None path: Optional override (or ``ANIDB_PASS_FILE``).
     :rtype: str | None
@@ -231,10 +250,9 @@ def read_pass_file(path: Path | None = None) -> str | None:
     try:
         if not target.is_file():
             return None
-        mode = target.stat().st_mode & 0o777
-        if mode & _INSECURE_MODE_MASK:
+        if not _is_owner_only(target):
             return None
-        secret = target.read_text(encoding="utf-8").strip()
+        secret = target.read_text(encoding="utf-8-sig").strip()
     except OSError:
         return None
     return secret or None

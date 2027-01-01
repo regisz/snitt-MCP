@@ -43,7 +43,7 @@ Non-secret identity (ENV or `~/.config/snitt/anidb.cfg`):
 
 1. **Process memory** — MCP tool `anidb_set_password` (result `{ok, ready}` only; never echoed/logged) or a previous resolve in this process.
 2. **Secret Service / KWallet** — `secret-tool` first (libsecret), then optional `kwallet-query` fallback.
-3. **Local file** — `~/.config/snitt/anidb.pass` (plain text, **mode `0600`** required; rejected if group/other bits are set). Not the identity `anidb.cfg`.
+3. **Local file** — `~/.config/snitt/anidb.pass` (plain text, **mode `0600`** required; rejected if group/other bits are set). On Windows the file's ACL is checked instead: only you, SYSTEM and Administrators may have access. Not the identity `anidb.cfg`.
 4. **`getpass`** — interactive CLI only (`AniDBClient(interactive=True)` / `snitt-anidb session-status`).
 5. **Deprecated last resort:** `ANIDB_PASS` or cfg `pass`/`password` — still read, but do not use for new setups.
 
@@ -86,6 +86,13 @@ Optional native KWallet entry if Secret Service is empty: wallet `kdewallet`, fo
 ```bash
 install -m 600 /dev/null ~/.config/snitt/anidb.pass
 # put the website password alone on one line (no quotes); never commit this file
+```
+
+On Windows (PowerShell); a file in your user folder normally has the right permissions already:
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.config\snitt"
+notepad "$env:USERPROFILE\.config\snitt\anidb.pass"
 ```
 
 Identity cfg (no password):

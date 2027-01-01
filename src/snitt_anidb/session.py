@@ -18,7 +18,7 @@ DEFAULT_PROTOVER = 3
 
 PASSWORD_REQUIRED_MSG = (
     "AniDB password not available; call anidb_set_password, or store it via secret-tool "
-    "(service=snitt-anidb) / ~/.config/snitt/anidb.pass (mode 0600). "
+    "(service=snitt-anidb) / ~/.config/snitt/anidb.pass (mode 0600; on Windows no access for other users). "
     "Legacy ANIDB_PASS / cfg pass is deprecated last-resort only — never put it in mcp.json."
 )
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -156,6 +157,7 @@ def test_cli_exits_3_without_getpass(locked: list[str], monkeypatch, capsys) -> 
     assert out["code"] == "wallet_locked"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no D-Bus user bus")
 def test_helper_env_fills_in_user_bus(monkeypatch, tmp_path: Path) -> None:
     import socket
 

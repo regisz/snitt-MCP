@@ -2,20 +2,50 @@
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import json
 import os
 import secrets
+import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
+
 SCOPE = "snitt"
+_LOCK_RETRY_SECONDS = 0.02
+
+
+@contextmanager
+def _exclusive(handle: IO[str]) -> Iterator[None]:
+    """Hold an exclusive lock on an open file, waiting until the other holder releases it.
+
+    :param IO[str] handle: Lock file, opened for writing.
+    :rtype: Iterator[None]
+    """
+    if sys.platform != "win32":
+        fcntl.flock(handle, fcntl.LOCK_EX)  # closing the file releases it
+        yield
+        return
+    while True:
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            break
+        except PermissionError:  # held by someone else; LK_LOCK would give up after 10 seconds
+            time.sleep(_LOCK_RETRY_SECONDS)
+    try:
+        yield
+    finally:
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def key_hash(key: str) -> str:
@@ -45,8 +75,7 @@ class AgentStore:
 
     @contextmanager
     def _locked(self) -> Iterator[None]:
-        with os.fdopen(os.open(self._lock_path, os.O_RDWR | os.O_CREAT, 0o600), "r+") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        with os.fdopen(os.open(self._lock_path, os.O_RDWR | os.O_CREAT, 0o600), "r+") as lock, _exclusive(lock):
             yield
 
     def read(self) -> dict[str, Any]:

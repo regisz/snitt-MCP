@@ -7,7 +7,7 @@ Közös fájl a Groknak, a Cursornak és a Claude Code-nak. A `CLAUDE.md` csak e
 - **Snitt-adatlap** ellenőrzése, kitöltése vagy javítása (linkek, címkék, műfajok, figyelmeztető címkék, szereplők, stáb, leírás, IMDb):
   `.claude/skills/snitt-adatlap/SKILL.md`. Akkor is olvasd el, ha skillként nem töltődött be. Balázs döntései ott vannak, ne ide másold őket.
 - **Egy adatlap szokásos javítása lépésenként, önellenőrzéssel:** `.claude/skills/snitt-adatlap-javitas/SKILL.md`. Ugyanezt adja a `snitt_guide`
-  eszköz is. A fájl valódi helye `src/snitt_client/data/skills/`, a másik csak szimlink.
+  eszköz is. Az útmutató valódi helye `src/snitt_client/data/skills/`, ott szerkeszd; a másik fájl csak odamutat, de a fejlécük egyezzen.
 - **Anime befejezése, értékelése, véleménye:** `.cursor/rules/anime-finish-sync-checklist.mdc`
 - **Kedvenc jelölése:** `.cursor/rules/anime-favorite-sync.mdc`
 - **Mezők, Gyártó, MAL-munkakörök és az MCP eszközei:** `README.md`, „Sheet rules” és „Tool names”.

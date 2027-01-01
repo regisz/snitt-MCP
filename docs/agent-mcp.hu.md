@@ -148,6 +148,7 @@ Ha a szolgáltatásfájl is változott, másold be újra az 1. lépés `install`
 
 ## Fejlesztőknek
 
+- A szerver fejlesztéshez Windowson is elindul. A `SNITT_AGENT_STATE_DIR` a felhasználói mappádban legyen: ott a fájlmód nem működik, a kulcsokat a mappa jogai védik.
 - Az eszközök a `create_mcp()`-ből jönnek. Az új `readOnlyHint` vagy `snitt_plan_*` eszköz magától megjelenik. A `snitt_apply_*` eszköz jóváhagyással jelenik meg.
 - Ha egy olvasó eszköz új Snitt-oldalt nyit meg, vedd fel a `SNITT_PATH_RE` mintába (`agent_server.py`), különben a szerver elutasítja.
 - Új mentés címe a `WRITE_PATHS` listába kell (`save_approval.py`). Ha számmal jelölt elemet módosít, a `describe_target` nevezze meg.

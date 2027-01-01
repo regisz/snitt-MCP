@@ -149,6 +149,7 @@ If the service file changed too, copy it again with the `install` command of ste
 
 ## For developers
 
+- The server also starts on Windows, for development. Put `SNITT_AGENT_STATE_DIR` in your user folder: file modes do not work there, the folder's permissions protect the keys.
 - The tools come from `create_mcp()`. A new `readOnlyHint` or `snitt_plan_*` tool appears by itself. A `snitt_apply_*` tool appears with approval.
 - If a read tool opens a new Snitt page, add that page to `SNITT_PATH_RE` (`agent_server.py`), or the server refuses it.
 - The address of a new save goes into `WRITE_PATHS` (`save_approval.py`). If it changes an item given by number, `describe_target` should name it.
